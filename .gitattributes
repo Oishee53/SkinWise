@@ -1,0 +1,6 @@
+# Keep LF line endings so shell scripts and Dockerfiles work inside Linux containers (Windows/WSL2).
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.webp binary
+*.pdf binary
