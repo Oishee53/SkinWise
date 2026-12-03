@@ -10,7 +10,12 @@ SkinWise is an AI skincare agent. It checks safety first, then searches and chec
 
 ## Planning
 
-- Phase 1 Discover: problem statement, research and open questions (not started).
+- Phase 1 Discover (in progress), in `20-skinwise-mvp/1-discovery/`:
+  - Step 1 problem statement: done (`01-problem.md`).
+  - Step 2 flow trace: done (`02-flow-trace.md`).
+  - Step 3 research: first pass done (`research/`).
+  - Step 4 grilling: not started.
+  - Step 5 open questions: not started.
 - Flowchart lanes to turn into docs:
   - Lane A: start and safety (A1 to A6): profile, safety questions, safety gate, see a dermatologist, age rules.
   - Lane B/C: AI works, then results (B1, C1 to C6): AI search and checks, find or replace one product, build a routine, patch test, review my routine, ingredients explained, routine check.
@@ -19,8 +24,8 @@ SkinWise is an AI skincare agent. It checks safety first, then searches and chec
 
 ## Next
 
-- Write the problem in 3 sentences (Phase 1).
-- List open questions for the owner (Phase 1).
+- Grilling session (Phase 1, step 4).
+- Open questions list for the owner (Phase 1, step 5).
 
 ## Document map
 
