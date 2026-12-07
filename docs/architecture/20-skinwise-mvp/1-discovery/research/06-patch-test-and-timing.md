@@ -8,11 +8,12 @@ Status: first pass.
 | Point | Source | Confidence |
 |---|---|---|
 | Test new products on a small area of skin first to predict a reaction | [AAD: How to test skin care products](https://www.aad.org/public/everyday-care/skin-care-secrets/prevent-skin-problems/test-skin-care-products) | High (AAD) |
-| Twice a day for 7 to 10 days, on a small spot | Secondary article quoting an AAD dermatologist; **not seen on the AAD page itself** | Medium |
+| Twice a day for 7 to 10 days, on a coin-sized (US quarter) spot such as the inner arm or elbow crook, using the usual amount; wash-off products stay on as long as normal (about 5 minutes for a cleanser) | AAD page, read 2026-12-07 | High |
+| On a reaction: wash off, stop using; a cool compress or petroleum jelly may soothe; see a dermatologist if severe and not improving | AAD page | High |
 | A home patch test catches quick reactions but not all long-term irritation or allergy | Secondary (dermatologist quoted) | Medium |
 | Widespread redness, swelling, blistering or intense itching -> see a dermatologist | AAD page | High |
 
-**Action:** open the AAD page directly and copy the exact steps (spot location, days, wash-off products). The flowchart's "quarter-sized spot, inner arm or elbow, 5 minutes for wash-off" must be checked against it. Flowchart already notes "to be verified".
+**Checked:** the flowchart's patch test steps match the AAD page.
 
 ## How long before judging a product (check-in timing)
 

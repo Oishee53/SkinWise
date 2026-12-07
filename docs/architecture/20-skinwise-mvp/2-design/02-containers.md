@@ -1,0 +1,48 @@
+# Containers (runtime view)
+
+This is the Docker plan for Phase 5.
+
+| Service | Image base | Port on your machine | Depends on | Volume | Healthcheck |
+|---|---|---|---|---|---|
+| `web` | `node:22-slim` (Vite dev server) | `127.0.0.1:5173` | `api` healthy | source mounted; `node_modules` named volume | HTTP GET `/` |
+| `api` | `python:3.12-slim` (uvicorn) | none | `db` healthy | source mounted | HTTP GET `/api/health` |
+| `db` | `postgres:16` | none | | `pgdata` | `pg_isready` |
+| `api-test` | backend `test` stage | none | `db` healthy | | profile `test` |
+| `web-test` | frontend `test` stage | none | | | profile `test` |
+| `e2e` | Playwright official image (pinned) | none | `web`, `api` | | profile `e2e` |
+
+- The browser talks only to `web`; `web` forwards `/api` to `http://api:8000`.
+- Tests use a separate database name so they never touch your data.
+- `make e2e` runs as a separate Compose project with an override file that forces `LLM_PROVIDER=fake`, `PRODUCT_SOURCE=fake`, an empty API key and a test database, whatever `.env` says. `api-test` forces the same.
+- The `api` container runs database migrations and loads reference data before the server starts. `/api/health` checks the database and schema version.
+- An unknown value for a mode variable stops startup. In fake mode every screen shows a "demo data" banner.
+- Both Dockerfiles have stages `base`, `deps`, `dev`, `test` and run as a non-root user.
+- No cache or worker container in version 1.
+
+## Environment variables (`.env.example`)
+
+| Variable | Example | Used by | Secret |
+|---|---|---|---|
+| `POSTGRES_PASSWORD` | `change-me` | db, api | yes |
+| `DATABASE_URL` | `postgresql+psycopg://skinwise:change-me@db:5432/skinwise` | api | yes |
+| `ANTHROPIC_API_KEY` | empty | api | **yes** |
+| `LLM_PROVIDER` | `fake` or `claude` | api | no |
+| `LLM_MODEL` | `claude-opus-5-5` | api | no |
+| `PRODUCT_SOURCE` | `fake` or `skinnora` | api | no |
+| `SCRAPE_USER_AGENT` | `SkinWisePrototype/0.1` | api | no |
+| `SCRAPE_MIN_INTERVAL_SECONDS` | `1` | api | no |
+| `AI_DAILY_CALL_LIMIT` | `200` | api | no |
+
+The defaults are `fake`, so the project runs and tests pass with no key and no internet access to the shop.
+
+The real AI needs a Claude API key from the Claude Console (paid, separate from a claude.ai subscription). The owner sets a monthly spend limit there (suggested $50), creates the key and puts it in `.env`. It is never pasted into chat or committed. Needed from slice 3.
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `make up` | Build and start the stack |
+| `make test` | Lint, types, backend and frontend tests |
+| `make e2e` | Browser journeys |
+| `make seed` | Warm the product cache (the ingredient table is loaded at startup) |
+| `make shell`, `make logs`, `make reset` | Shell, logs, wipe data |

@@ -28,19 +28,24 @@ Status: first pass from primary sources (NHS, AAD). A dermatologist must confirm
 
 ## Not yet verified (search again)
 
-- **Changing mole or sore that won't heal.** Expected source: NHS "moles" page and AAD "ABCDEs of melanoma". Not found in this pass.
-- **Eye injury from a product.** Need a source for chemical eye exposure first aid.
 - **Fever with spreading rash.** Need an adult source (only a child-specific one found).
+
+## Added 2026-12-07 (from search summaries of the NHS pages)
+
+| Symptom | Source | What the source says |
+|---|---|---|
+| Mole that changed size, shape or colour, is painful, itchy, inflamed, bleeding or crusty; new mark not gone after a few weeks | [NHS: Moles](https://www.nhs.uk/conditions/moles/) | See a GP. The exact phrase "sore that won't heal" was not found. |
+| Chemical in the eye | [NHS: Eye injuries](https://www.nhs.uk/conditions/eye-injuries/) | Get medical help; keep rinsing with water for a strong chemical and take the container. |
 
 ## Mapping to the flowchart
 
 | Flowchart red flag | Covered by | Outcome |
 |---|---|---|
 | Face or lip swelling, trouble breathing | NHS angioedema | Emergency |
-| Eye injury | not yet | Emergency (to confirm) |
+| Eye injury | NHS eye injuries | Emergency (to confirm) |
 | Pain, pus, swelling or fever | NHS cellulitis | Dermatologist / urgent doctor |
 | Fast-spreading rash | NHS / HSE cellulitis | Dermatologist / urgent doctor |
-| Changing mole, sore that won't heal | not yet | Dermatologist |
+| Changing mole, sore that won't heal | NHS moles | Dermatologist |
 | Severe or painful acne, no progress | AAD acne | Dermatologist |
 
 ## Open questions for the owner

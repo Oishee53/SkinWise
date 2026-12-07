@@ -10,33 +10,42 @@ SkinWise is an AI skincare agent. It checks safety first, then searches and chec
 
 ## Planning
 
-- Phase 1 Discover (in progress), in `20-skinwise-mvp/1-discovery/`:
+- Phase 2 Design (done, decisions accepted by the owner 2026-12-07):
+  - Flows: `20-skinwise-mvp/2-design/01-flows.md`
+  - Containers: `20-skinwise-mvp/2-design/02-containers.md`
+  - Decisions: `20-skinwise-mvp/3-decisions/01-decisions.md`
+- Phase 1 Discover (done), in `20-skinwise-mvp/1-discovery/`:
   - Step 1 problem statement: done (`01-problem.md`).
   - Step 2 flow trace: done (`02-flow-trace.md`).
   - Step 3 research: first pass done (`research/`).
-  - Step 4 grilling: not started.
-  - Step 5 open questions: not started.
+  - Step 4 grilling: done (`03-grilling-notes.md`).
+  - Step 5 open questions: written (`04-open-questions.md`), to be sent to the supervisor.
 - Flowchart lanes to turn into docs:
   - Lane A: start and safety (A1 to A6): profile, safety questions, safety gate, see a dermatologist, age rules.
   - Lane B/C: AI works, then results (B1, C1 to C6): AI search and checks, find or replace one product, build a routine, patch test, review my routine, ingredients explained, routine check.
   - Lane D: after you start (D1 to D3): reaction chat, what we found.
   - Lane E: follow-up check-in.
 
+- Phase 3 Decide (in progress):
+  - Design review done 2026-12-07: `20-skinwise-mvp/3-decisions/02-design-review.md`
+  - Inputs and questions: `20-skinwise-mvp/2-design/03-inputs.md`
+
 ## Next
 
-- Grilling session (Phase 1, step 4).
-- Open questions list for the owner (Phase 1, step 5).
+- Owner answers decisions D-13 to D-16.
+- Supervisor answers the open questions (by 12 December).
+- The supervisor's written "go".
 
 ## Document map
 
 | File | Purpose | Status |
 |---|---|---|
-| `01-vision-and-goals.md` | Why SkinWise exists, who it is for | To write (Phase 1 to 2) |
-| `02-system-architecture.md` | Components, flows, containers | To write (Phase 2) |
-| `03-domain-model.md` | Profile, product, routine, reaction, check-in | To write (Phase 2) |
-| `05-guardrails-and-security.md` | Safety rules, red flags, age rules, privacy | To write (Phase 2) |
-| `06-reliability-and-scalability.md` | Failures, retries, limits | To write (Phase 2) |
-| `07-testing-strategy.md` | Unit, contract, component, browser tests | To write (Phase 2) |
+| [`01-vision-and-goals.md`](01-vision-and-goals.md) | Why SkinWise exists, who it is for | Draft |
+| [`02-system-architecture.md`](02-system-architecture.md) | Components, API, pipeline, AI, product data | Draft |
+| [`03-domain-model.md`](03-domain-model.md) | Profile, product, routine, reaction, check-in | Draft |
+| [`05-guardrails-and-security.md`](05-guardrails-and-security.md) | Safety rules, AI guardrails, security, privacy | Draft |
+| [`06-reliability-and-scalability.md`](06-reliability-and-scalability.md) | Failures, retries, limits | Draft |
+| [`07-testing-strategy.md`](07-testing-strategy.md) | Unit, contract, component, browser tests | Draft |
 | `08-implementation-roadmap.md` | Slices and order | To write (Phase 4) |
 | `13-coding-standards.md` | How code is written | Done |
 

@@ -1,8 +1,8 @@
 # 13 Coding standards
 
-Applies to all SkinWise code. Language-specific sections will be filled in once the stack is decided in Phase 2.
+Applies to all SkinWise code.
 
-**Stack: TBD (decided in Phase 2 / 3).** Candidates: Python backend (FastAPI) and a TypeScript frontend.
+**Stack:** Python 3.12 (FastAPI) backend and a React + TypeScript frontend. Details in [02-system-architecture.md](02-system-architecture.md).
 
 ## 1. Size and structure
 
@@ -22,7 +22,7 @@ Applies to all SkinWise code. Language-specific sections will be filled in once 
 ## 3. Comments
 
 - Code explains *what*; comments explain *why* (a rule, a source, a trade-off).
-- Every safety rule cites its source or decision doc, for example `# Rule: under 13 -> no recommendations (see 3-decisions/age-rules.md)`.
+- Every safety rule cites its source or decision doc, for example `# R-AGE-01: under 18 is turned away (see 05-guardrails-and-security.md)`.
 - No commented-out code. No TODO without a linked slice or issue.
 
 ## 4. Types
@@ -30,7 +30,7 @@ Applies to all SkinWise code. Language-specific sections will be filled in once 
 - Strict types everywhere.
   - Python: full type hints, `mypy --strict` (or pyright strict) must pass. Validate input at boundaries with Pydantic models.
   - TypeScript: `"strict": true`, no `any`, no non-null `!` assertions without a comment.
-- Use enums or literal types for fixed sets: age band, skin type, severity, action (KEEP, REDUCE, SWAP, STOP).
+- Use enums or literal types for fixed sets: age band, skin type, outcome, routine status.
 
 ## 5. Error handling
 
@@ -51,7 +51,7 @@ Applies to all SkinWise code. Language-specific sections will be filled in once 
 - All model calls go through one module, so prompts, model IDs and timeouts live in one place.
 - Every call has a timeout, a retry limit and a defined failure result.
 - Model output is parsed into typed structures and validated. Invalid output is an error, not something to "make work".
-- Product claims must come from cited sources; uncited claims are marked as not verified.
+- Product facts and ingredient claims must come from cited sources; uncited claims are marked as not verified. AI ranking reasons are opinion and are labelled "AI explanation".
 
 ## 8. Secrets and config
 
@@ -61,7 +61,7 @@ Applies to all SkinWise code. Language-specific sections will be filled in once 
 ## 9. Tests
 
 - Tests are written before the code, error cases first.
-- One behaviour per test; test names describe the behaviour (`test_under_13_gets_no_recommendations`).
+- One behaviour per test; test names describe the behaviour (`test_under_18_is_turned_away`).
 - No skipped tests in a finished slice.
 - Tests run in Docker (`make test`).
 

@@ -1,0 +1,71 @@
+# 03 Domain model
+
+```mermaid
+erDiagram
+  USER ||--o| SKIN_PROFILE : has
+  USER ||--o{ SAFETY_ASSESSMENT : answers
+  USER ||--o{ SEARCH_RUN : starts
+  SEARCH_RUN ||--o{ RECOMMENDATION : returns
+  PRODUCT ||--o{ RECOMMENDATION : "appears in"
+  USER ||--o{ ROUTINE_ITEM : uses
+  PRODUCT ||--o{ ROUTINE_ITEM : "is"
+  USER ||--o{ REACTION_REPORT : reports
+  ROUTINE_ITEM ||--o{ CHECK_IN : "followed by"
+  INGREDIENT ||--o{ INGREDIENT_ALIAS : "also called"
+  USER ||--o{ SESSION : "logs in"
+  USER ||--o{ PRODUCT_EXCLUSION : excludes
+  PRODUCT ||--o{ PRODUCT_EXCLUSION : "is"
+```
+
+## Entities
+
+| Entity | Main fields | Sensitive |
+|---|---|---|
+| User | email, password hash, age band, failed-login count, created | yes |
+| SkinProfile | skin type, top goal, other concerns, avoid list, budget | some |
+| SafetyAssessment | answers, outcome, fired rule ids, rules version, session id, time | **health data** |
+| Product | source link, name, brand, category, price, stock, ingredient text, parsed ingredients, price fetched at, ingredients fetched at | no |
+| Ingredient | INCI name, what it does, note, tags, source link, reviewed on | no |
+| IngredientAlias | other name that means the same ingredient | no |
+| Session | token hash, user, created, expires | yes |
+| SearchRun | path, category, assessment id, profile version, step, status, tries, failure reason, time (no typed text) | some |
+| Recommendation | rank, reason, caution, "AI used" yes or no | no |
+| RoutineItem | status, patch test start, in use since | some |
+| ProductExclusion | user, product, time (no symptoms) | some |
+| ReactionReport | symptoms, onset, strength, suspects; exists only if the user ticked save | **health data** |
+| CheckIn | due date, answered at, answer choice; details only with consent | **health data** |
+
+## Fixed value sets
+
+| Name | Values |
+|---|---|
+| AgeBand | `18-49`, `50+` (under 18 is never stored) |
+| Outcome (strongest first) | `EMERGENCY`, `SEE_DERMATOLOGIST`, `PROCEED_WITH_CAUTION`, `PROCEED` |
+| Path | `FIND`, `REPLACE`, `BUILD`, `UNCLEAR` |
+| Category | `CLEANSER`, `MOISTURISER`, `SUNSCREEN`, `TARGETED` |
+| IngredientTag | `RETINOID`, `EXFOLIATING_ACID`, `HYDROQUINONE`, `BENZOYL_PEROXIDE`, `FRAGRANCE`, `MINERAL_UV_FILTER` |
+| SearchStatus | `RUNNING`, `DONE`, `NO_MATCH`, `FAILED` |
+| RoutineStatus | `PATCH_TESTING`, `IN_USE`, `STOPPED` |
+
+## Rules that always hold
+
+1. Search, choose and start need [the safety gate](05-guardrails-and-security.md): the newest assessment is `PROCEED` or `PROCEED_WITH_CAUTION`, from this session, under 12 hours old.
+2. The strongest fired outcome wins.
+3. A recommendation points only to a product with parsed ingredients that are within the cache age limits.
+4. A user has at most one routine item in `PATCH_TESTING`.
+5. Reaction reports and check-in details are stored only when the user ticks to save them.
+6. Deleting a user deletes every row that belongs to them.
+
+## Routine item changes
+
+| From | To | Only when |
+|---|---|---|
+| (new) | `PATCH_TESTING` | Gate passes; no other item is being tested |
+| `PATCH_TESTING` | `IN_USE` | Gate passes; at least 7 days since the test began |
+| `PATCH_TESTING` or `IN_USE` | `STOPPED` | Always allowed; a reaction on this item does it |
+
+`STOPPED` is final. Any other change is refused.
+
+## Ingredient knowledge table
+
+C5 text comes from the reviewed `Ingredient` table, not from the AI (D-06). It starts with the 30 or so ingredients most common in the cached products, each with a source, and grows later. An ingredient not in the table shows "no verified information". This table is for explanation only: exclusions use [the ingredient safety lists](05-guardrails-and-security.md).
