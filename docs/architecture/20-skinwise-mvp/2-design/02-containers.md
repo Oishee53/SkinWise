@@ -35,7 +35,7 @@ This is the Docker plan for Phase 5.
 
 The defaults are `fake`, so the project runs and tests pass with no key and no internet access to the shop.
 
-The real AI needs a Claude API key from the Claude Console (paid, separate from a claude.ai subscription). The owner sets a monthly spend limit there (suggested $50), creates the key and puts it in `.env`. It is never pasted into chat or committed. Needed from slice 3.
+The real AI needs a Claude API key from the Claude Console (paid, separate from a claude.ai subscription). The owner sets a monthly spend limit there (suggested $50), creates the key and puts it in `.env`. It is never pasted into chat or committed. Needed from slice 4.
 
 ## Commands
 

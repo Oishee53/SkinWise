@@ -28,7 +28,7 @@ Status: first pass. Not legal advice; a lawyer should confirm before launch.
 
 - Collect only what the current request needs (A1 already says "fields appear only when they matter").
 - Every sensitive question can be skipped (A2 already says this).
-- Reaction history and check-ins are saved only with an explicit tick, and can be deleted any time (D2, E already say this).
+- Reaction history and check-ins are saved only with an explicit tick, and can be deleted any time (D2, E already say this). *Changed by the owner on 2026-12-08 (D-14): reporting saves it, with a notice before sending. Needs a legal check before real users.*
 - No health data in logs (already in coding standards section 5).
 - Decide where data is stored (Bangladesh or abroad) before choosing a cloud provider or LLM provider, because prompts sent to an LLM contain health data.
 

@@ -43,6 +43,22 @@ Status: DONE. 4 rounds answered; no changes requested to the shared understandin
 | Q20 | Login | **Yes.** Email and password, hashed; no email verification or reset. | |
 | Q21 | Report | **Yes.** Playbook docs are the source; short report assembled in the last 3 days. | |
 
+## Scope change (owner, 2026-12-08)
+
+The owner's overview, in short:
+
+- Korean and Japanese skincare products, scraped from the web.
+- Recommendations need the full picture: skin type and condition (oily, dry, combination, acne-prone, dehydrated), climate, goal, current routine, allergies, pregnancy safety.
+- The whole routine must work together: compatibility, balance (a drying product offset by a hydrating one), sunscreen when an ingredient raises sun sensitivity.
+- Tell the user about ingredient risks; show the full ingredient list and what each ingredient does.
+- Feedback after some time, then an alternative product or plan.
+- Possibly parallel agents.
+- Two buttons: replace a product in an existing routine, or suggest a whole routine from scratch.
+
+Accepted cuts: free-text requests, AI guess at a reaction's cause, Japanese products until a shop is found. Design effects: D-17 to D-21.
+
+Source check, 2026-12-08: EWG's Skin Deep page and CosDNA refused automated reading (HTTP 403); incidecoder.com redirected to `inkeedecoder.com`, which was not followed; none of their terms were read. Skinnora's home page listed many Korean brands and one Japanese-looking product (hair care); its full catalogue was not checked.
+
 ## Product data after Q19
 
 Checked 2026-12-07:

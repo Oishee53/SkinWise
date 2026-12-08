@@ -1,6 +1,6 @@
 # 04 Open questions for the supervisor
 
-SkinWise: an AI skincare agent for adults (18+) in Bangladesh. Fixed rules decide safety; red flags end the journey with "get help" or "see a dermatologist". Prototype with test data only. Deadline: 31 December 2026.
+SkinWise: an AI skincare agent for adults (18+) in Bangladesh, using Korean products. A user with a routine can replace a product that fits it; a user without one gets a whole routine, started one product at a time. Fixed rules decide safety; red flags end the journey with "get help" or "see a dermatologist". Prototype with test data only. Deadline: 31 December 2026.
 
 **How to answer:** write "OK" to accept the suggested answer, or write your own. Please reply by **12 December** so design and approval stay on schedule.
 
@@ -8,12 +8,12 @@ SkinWise: an AI skincare agent for adults (18+) in Bangladesh. Fixed rules decid
 
 | # | Question | Suggested answer | Your answer |
 |---|---|---|---|
-| 1 | Who reviews and signs the medical safety rules? | You name one dermatologist or pharmacist. Until they sign, test users only. | |
-| 2 | Are the version 1 scope and build order acceptable? In order: Docker skeleton; profile, safety questions, safety gate, doctor screen; AI search and one product; ingredients; patch test and reaction chat; reaction findings; check-in; full routine plan only if time. | Yes. Whatever is finished and tested on 31 December is version 1. | |
-| 3 | May some health-related text (test data only) be sent to a foreign AI API (Claude)? The user's typed request and reaction symptoms are sent; pregnancy, medicine and condition answers are not. | Yes for the prototype. No name, email or photos. Decide again before any real user. | |
+| 1 | Who reviews and signs the medical safety rules? | You name one dermatologist or pharmacist. Until they sign, test data only. | |
+| 2 | Are the version 1 scope and build order acceptable? In order: Docker skeleton; skin profile, safety questions, safety gate, doctor screen; current routine and its check; replace a product with ingredient explanations; whole routine from scratch; patch test, reaction stop and a typed chat for reporting reactions; check-in. Later: Japanese products, free-text requests, an AI guess at a reaction's cause. | Yes. Whatever is finished and tested on 31 December is version 1. | |
+| 3 | May these be sent to a foreign AI API (Claude), test data only: skin details (type, acne-prone, sensitive, goals), ingredient names, and the message a user types to report a reaction (with the names of their routine products)? Pregnancy, medicine and condition answers are not sent, though a typed message could mention them. | Yes for the prototype. No name, email or photos. Decide again before any real user. | |
 | 4 | Are UK NHS, US AAD and EU ingredient lists acceptable sources for the rules? | Yes, unless there is a Bangladeshi clinical source you prefer. | |
 | 5 | Is a written report or presentation needed besides the working app? | The project docs plus a short final report. | |
-| 23 | One success goal is "5 to 10 test users finish find, patch test and check-in". Patch test plus first check-in takes 17 to 20 days, too long to fit after building. May we change it? | Yes: show it with scripted walkthroughs on test accounts, moving the date forward in the app. | |
+| 23 | May version 1 have no real test users? Patch test plus first check-in takes 17 to 20 days, too long to fit after building. | Yes: the developer tests it on test accounts, moving the date forward in the app. | |
 
 ## B. Medical rules (for the reviewer)
 
@@ -23,7 +23,7 @@ SkinWise: an AI skincare agent for adults (18+) in Bangladesh. Fixed rules decid
 | 7 | Salicylic acid and benzoyl peroxide in pregnancy: allowed up to what percent? | Exclude both until the reviewer sets a limit. | |
 | 8 | After isotretinoin, how long before exfoliants, retinoids or peels? (Sources say 6 or 6 to 12 months.) | 12 months, the more careful value. | |
 | 9 | The user has a prescription skin product: what may SkinWise add? | No actives; only gentle cleanser, moisturiser, sunscreen; "ask your prescriber". | |
-| 10 | Who writes and signs the ingredient safety lists (which names count as a retinoid, acid and so on) and the clash and timing rules? | We draft with sources; the reviewer signs. | |
+| 10 | Who signs the ingredient safety lists (which names count as a retinoid, acid and so on) and the routine rules? Draft: no retinoid with acids; vitamin C in the morning and retinoid at night; no benzoyl peroxide with a retinoid at the same time; one strong active per time of day; a moisturiser with drying products; sunscreen with retinoids or acids. | We add sources; the reviewer corrects and signs. | |
 | 11 | Check-in timing | Basic products: day 10. Acne actives: week 6 and 12. Dark-mark products: week 8. | |
 | 12 | Patch test: mandatory for every product? How long? | Yes, every product; twice a day for 7 to 10 days (as on the AAD page). | |
 | 13 | Users 50+: any special rule? | Prefer gentle, hydrating products; no other change. | |
@@ -45,10 +45,10 @@ SkinWise: an AI skincare agent for adults (18+) in Bangladesh. Fixed rules decid
 |---|---|---|---|
 | 19 | Is the Personal Data Protection Ordinance 2025 in force, and must health data stay in Bangladesh? | Needs a legal check before real users. | |
 | 20 | How long is reaction history kept? | Until the user deletes it, at most 12 months without activity. | |
-| 21 | Product data: fetched from Skinnora on request with a cache (permission held by the project owner). Any other approved shop? | Skinnora only in version 1. SkincareBD blocks automated access, so it is not used. | |
+| 21 | Product data: Korean products fetched from Skinnora on request with a cache (permission held by the project owner). Any other approved shop, for example for Japanese products? | Skinnora only in version 1, Korean products only. Ingredient meanings come from our own reviewed table. | |
 
 ## Our own remaining research (no answer needed from you)
 
 - An adult source for fever with a spreading rash.
-- Sources for the rules on recent skin procedures, eczema and rosacea, other skin conditions, and sunscreen with acids.
+- Sources for the rules on recent skin procedures, eczema and rosacea, other skin conditions, and the routine rules in question 10.
 - Official DGDA cosmetics rules.

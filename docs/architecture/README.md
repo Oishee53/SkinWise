@@ -2,7 +2,7 @@
 
 Start here. Files are numbered so you can read them in order: why, what, how, how we test, how we build.
 
-SkinWise is an AI skincare agent. It checks safety first, then searches and checks products, then helps the user build or review a routine and follow up on reactions.
+SkinWise is an AI skincare agent for Korean skincare products. It checks safety first, then either fits a replacement into the user's routine or builds a routine from scratch, and follows up. Scope updated 2026-12-08.
 
 ## Done
 
@@ -30,9 +30,11 @@ SkinWise is an AI skincare agent. It checks safety first, then searches and chec
   - Design review done 2026-12-07: `20-skinwise-mvp/3-decisions/02-design-review.md`
   - Inputs and questions: `20-skinwise-mvp/2-design/03-inputs.md`
 
+  - Scope change 2026-12-08 recorded (D-17 to D-22); not yet reviewed.
+
 ## Next
 
-- Owner answers decisions D-13 to D-16.
+- Design review of the new scope.
 - Supervisor answers the open questions (by 12 December).
 - The supervisor's written "go".
 

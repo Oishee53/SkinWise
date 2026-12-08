@@ -6,6 +6,8 @@ Date: 2026-12-07. Four independent reviewers read the documents: security (SEC),
 
 **Status words:** Fixed (in the design docs), Owner (needs a decision below), Later (deferred, with when), Not adopted (with why).
 
+**Scope changed on 2026-12-08, after this review** (D-17 to D-21): two buttons, current routine, compatibility rules, parallel shortlists, Korean products. Those parts have **not** been reviewed. The new scope also drops free-text requests and the AI reaction guess (SIM-6, now largely adopted) and replaces D-16. Slice numbers below refer to the old order, and the cost estimate no longer holds. The owner then answered D-14 differently: reports are saved without a tick and the product is shown with a warning, which replaces the SEC-12 fix. The owner also chose a typed reaction chat read by the AI (D-22), so findings that relied on "no free text goes to the AI" need a fresh look.
+
 ## Main problems found
 
 1. A later red flag did not cancel an earlier "proceed", so products could still be searched.

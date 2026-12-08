@@ -25,12 +25,27 @@ flowchart TD
   O -->|EMERGENCY| EM["Call 999 now. End"]
   O -->|SEE_DERMATOLOGIST| D["A4: reason, what to bring. End"]
   O -->|PROCEED_WITH_CAUTION| PC["Show what is excluded and why"]
-  O -->|PROCEED| N[Continue]
+  O -->|PROCEED| N["Two buttons: I have a routine / Start from scratch"]
   PC -->|continue| N
   C -->|"API or database error"| FC["Cannot check safety: no products, 999 text"]
 ```
 
-## 3. Request and search (A1, B1, C1)
+## 3. "I have a routine" (routine entry and check)
+
+```mermaid
+flowchart TD
+  A[Add each current product] -->|"found by name"| K[Product from our catalogue]
+  A -->|"not found: paste ingredient list"| P[Matched against safety lists]
+  A -->|"name only"| U[Marked unknown]
+  K --> CHK["GET /api/routine/check"]
+  P --> CHK
+  U --> CHK
+  CHK -->|"warnings with reasons, and what could not be checked"| R[Routine screen]
+  R -->|"choose a product to replace, or a category to add"| S[Search, flow 4]
+  R -->|"a block rule is broken"| SC["Offer: Start from scratch"]
+```
+
+## 4. Search (B1, then C1 or C2)
 
 ```mermaid
 sequenceDiagram
@@ -39,21 +54,21 @@ sequenceDiagram
   participant D as Database
   participant S as Skinnora
   participant L as Claude
-  B->>A: POST /api/intent (free text)
-  A->>L: read_request (text only)
-  L-->>A: path, warning-sign flag
-  A-->>B: path, or buttons, or the safety question
-  B->>A: POST /api/searches (path, category)
-  A->>D: check the safety gate (newest assessment), create run
+  B->>A: POST /api/searches (mode, category)
+  A->>D: check the safety gate, load profile and routine, create run
   A-->>B: 202 search id
   A->>D: load cached products
   A->>S: fetch missing or old pages
   S-->>A: pages
   A->>D: store products
-  Note over A: code filters, ingredient check, history
-  A->>L: rank_and_explain (candidates)
-  L-->>A: ordered ids and reasons
-  Note over A: validate ids, routine-fit check (max 3 tries)
+  Note over A: code filters, ingredient check, history, fit filter
+  par one call per category
+    A->>L: shortlist (candidates)
+    L-->>A: ordered ids, reasons for top 3
+  end
+  A->>L: compose_routine (from scratch only)
+  L-->>A: one id per category
+  Note over A: validate ids, routine check (retry compose once, else code picks)
   A->>D: store recommendations
   B->>A: GET /api/searches/{id} (poll)
   A-->>B: step, status, results
@@ -62,53 +77,61 @@ sequenceDiagram
 | What can fail | Result |
 |---|---|
 | No valid assessment | 403, go to the safety questions |
-| Free text mentions a warning sign (keyword list or AI) | Explicit yes/no question; yes is recorded as a stop and ends as in flow 2 |
-| AI cannot read the text | Keyword check still runs; then path buttons |
 | Skinnora down and cache too old, or pages cannot be parsed | `FAILED`: "product information is unavailable" |
-| Unexpected error, restart or 180-second deadline | `FAILED`: "try again" |
-| Nothing passes filters | `NO_MATCH` with what to change |
-| AI ranking fails | Labelled non-AI order |
-| Three routine-fit failures | Stop and explain |
+| Nothing passes filters | `NO_MATCH`; suggest changing budget or category only |
+| One category finds nothing (from scratch) | Routine with that place empty, and why |
+| A shortlist call fails | That category by price, labelled |
+| Compose fails or breaks a rule twice | Code picks the cheapest compatible set, labelled |
+| Unexpected error, restart or 300-second deadline | `FAILED`: "try again" |
 
-## 4. Choose, ingredients, patch test (C1, C5, C2*)
+## 5. Choose, ingredients, patch test (C1, C2, C5, C2*)
 
 ```mermaid
 flowchart TD
-  C1[C1 result] -->|"Ingredients: GET /api/products/id/ingredients"| C5["C5: reviewed table text, allergens marked"]
+  C1["Result: C1 replacement or C2 routine"] -->|"Ingredients: GET /api/products/id/ingredients"| C5["C5: what each does, risk notes, allergens marked"]
   C5 -->|back| C1
-  C1 -->|"Choose: POST /api/routine-items"| CHK{"Gate and filters still pass?"}
-  CHK -->|no| EXP["Refused: say why, check safety or search again"]
-  CHK -->|yes| PT["C2*: patch test, status PATCH_TESTING"]
-  C1 -->|"Exclude: POST /api/exclusions"| EX[Store exclusion, new search]
-  PT -->|"at least 7 days, no reaction: PATCH"| U[IN_USE, set check-in date]
-  PT -->|"reaction: PATCH"| D1[Flow 5]
-  PT -->|"another test already running"| W["Refused: finish that one first"]
   C5 -->|"ingredient not in table"| NV["No verified information"]
+  C1 -->|"Choose: POST /api/routine-items"| CHK{"Gate, filters and routine check still pass?"}
+  CHK -->|no| EXP["Refused: say why, check safety or search again"]
+  CHK -->|yes| PT["C2*: first product PATCH_TESTING; later steps PLANNED"]
+  C1 -->|"Exclude: POST /api/exclusions"| EX[Store exclusion, new search]
+  PT -->|"at least 7 days, no reaction"| U[IN_USE, set check-in date]
+  PT -->|reaction| D1[Flow 6]
+  PT -->|"another test already running"| W["Refused: finish that one first"]
+  U -->|"check-in done"| NEXT["Next planned product can be patch tested"]
 ```
 
-## 5. Reaction (D1, D2)
+## 6. Reaction (D1)
 
 ```mermaid
 flowchart TD
-  H[Having a reaction?] -->|first question| RF{Red flag?}
-  RF -->|"swelling, breathing, eye injury, faint or confused"| EM["Emergency. Chat ends"]
-  RF -->|"blisters, severe pain, widespread redness, intense itching, spreading, pus, fever"| DR["See a doctor. Chat ends"]
+  H[Having a reaction?] --> C["Chat opens: type here. Warning signs listed above, each tappable"]
+  C -->|"tap: swelling, breathing, eye injury, faint or confused"| EM["Emergency. Chat ends"]
+  C -->|"tap: blisters, severe pain, widespread redness, intense itching, spreading, pus, fever"| DR["See a doctor. Chat ends"]
   EM -->|"record stop: POST /api/safety/assessments"| ST[(Blocks search and choose)]
   DR -->|"record stop"| ST
-  RF -->|no| Q["Which products, symptoms, when, how strong"]
-  Q -->|"POST /api/reactions (stores nothing)"| O["Code orders suspects: newest first; the tested item becomes STOPPED"]
-  O -->|explain_reaction| X["D2: best guess, not a diagnosis, what to do now"]
-  O -->|"AI fails"| T["Template text, labelled"]
-  X -->|"tick save: POST /api/reaction-history"| SV[(Store report)]
-  X -->|"Exclude product"| EX[Store exclusion]
-  X -->|"gentler alternatives"| SR["Safety check, then search"]
-  X -->|"getting worse"| DR
-  Q -->|"free text keyword, asked once"| AGAIN{"Safety question again"}
-  AGAIN -->|yes| DR
-  AGAIN -->|no| O
+  ST -->|"then, below the help text: which product?"| RX["Report saved, product excluded"]
+  C -->|"type"| M["User types what happened. Says: saved, deletable, read by an AI"]
+  M -->|"POST /api/reactions"| K["Message saved; code keyword check; AI reads product and symptoms"]
+  K -->|"warning sign found by either"| AGAIN{"Explicit safety question"}
+  AGAIN -->|yes| WS["Emergency or doctor screen, as the rule says"]
+  AGAIN -->|no| P
+  K -->|"no warning sign"| P{"Product and symptoms clear?"}
+  K -->|"AI fails or call limit"| L["Pick product and symptoms from lists"]
+  P -->|no| L
+  P -->|yes| O["Report recorded; product STOPPED; fixed advice; Change or Delete"]
+  L --> O
+  O -->|"find another"| SR["Safety check, then search"]
+  O -->|"getting worse"| DR
 ```
 
-## 6. Check-in (E)
+A stop reached this way is recorded like any other. If the keyword check finds a warning sign, the question is shown at once, without waiting for the AI.
+
+"Change" corrects the product or symptoms. The product chosen by mistake returns to its earlier status.
+
+The reaction button is available on every screen. SkinWise does not guess the cause in version 1. If the product is shown again later, it carries a warning that repeats the report (R-HIST-01). After a red flag, the product is excluded; if the user does not say which, the one being patch tested is.
+
+## 7. Check-in (E)
 
 ```mermaid
 flowchart TD
@@ -117,12 +140,12 @@ flowchart TD
   Q -->|yes| RF{"Red-flag question"}
   RF -->|yes| STOP["Record stop; emergency or doctor screen"]
   RF -->|no| E["How is it going?"]
-  E -->|working well| N[Next step or done]
+  E -->|working well| N["Next planned product, or done"]
   E -->|"no change, under 8 weeks"| W[Keep going, set a later date]
   E -->|"no change, 8 weeks or more"| DERM["R-DERM-05: see a dermatologist, record stop"]
-  E -->|irritation| D1[Flow 5]
-  E -->|stopped| S["STOPPED, exclude, offer a new search"]
+  E -->|irritation| D1[Flow 6]
+  E -->|"stopped or not suitable"| S["STOPPED, exclude, search for an alternative"]
   E -->|"save fails"| R["Say it was not saved, keep the answers on screen"]
 ```
 
-Check-in dates (question 11): cleanser, moisturiser and sunscreen day 10 after the patch test. A `TARGETED` product follows the user's top goal: acne week 6 and 12, dark marks week 8, anything else week 6.
+Check-in dates (question 11): cleanser, moisturiser and sunscreen day 10 after the patch test. A `TARGETED` product follows the user's top goal: acne week 6 and 12, dark marks week 8, anything else week 6. The next planned product unlocks after the **first** check-in.

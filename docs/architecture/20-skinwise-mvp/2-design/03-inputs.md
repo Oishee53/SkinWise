@@ -42,21 +42,50 @@ Pre-filled from last time.
 | Field | Choices | Used by |
 |---|---|---|
 | Age band (at registration) | under 18, 18 to 49, 50+ | R-AGE-01; 50+ waits for question 13 |
-| Skin type | oily, dry, combination, normal, not sure | AI ranking |
-| Top goal, plus up to 2 other concerns | breakouts, dark marks, dryness, oiliness, uneven or dull skin, sun protection | AI ranking, check-in dates |
+| Skin type | oily, dry, combination, normal, not sure | AI shortlist |
+| Acne-prone? Dehydrated (tight or flaky)? Sensitive? | yes, no, not sure | AI shortlist |
+| Top goal, plus up to 2 other concerns | breakouts, dark marks, dryness, oiliness, uneven or dull skin, fine lines, sun protection | AI shortlist, check-in dates |
+| Weather now | hot and humid, cool and dry (pre-selected by month) | AI shortlist |
+| Mostly in air-conditioning? | yes, no | AI shortlist |
 | Avoid list | pick-list of common allergens, plus typed entries | R-ALG-01 |
 | Budget | most BDT per product | Hard filter |
-| Looking for | cleanser, moisturiser, sunscreen, targeted | Search category |
 
 - A typed avoid entry that matches no known name is kept and matched as exact text, and the user is told it was not recognised.
 - Version 1 has no "2 quick questions" for skin type: the user picks "not sure".
-- Sensitive skin drives no rule yet (open question 22).
+- Sensitive skin drives no exclusion yet (open question 22).
 - "Prefer mineral sunscreen" (R-PREG-01) is applied by code: matching sunscreens are listed first after the AI orders them.
+
+## The two buttons
+
+| Button | Then asks |
+|---|---|
+| I have a routine | Current products, then which one to replace or which category to add |
+| Start from scratch | Nothing more |
+
+## Current routine (per product)
+
+| Field | Choices |
+|---|---|
+| Category | cleanser, moisturiser, sunscreen, targeted, other (toner, essence and so on) |
+| When used | morning, evening, both |
+| Which product | pick from our catalogue by name; or paste the ingredient list; or name only (marked unknown) |
 
 ## Reaction chat (D1)
 
-After the red-flag question: which products (from the routine, or typed); symptoms (stinging, redness, itching, burning, dryness, breakouts); started after minutes, hours or days; strength 1 to 5; eased after washing; one free-text box.
+The chat opens straight to typing: the user writes what happened, at most 500 characters, in English (D-22). Above the box the warning signs are always listed (the emergency ones and the see-a-doctor ones), each tappable. Available any time. The screen says before sending that the message is saved, can be deleted, and is read by an AI service.
 
-## Not decided until slice 3
+What the AI reads out of the message, each from a fixed set:
 
-Which Skinnora category pages map to each category. This needs a look at the real site.
+| Field | Values | If not stated |
+|---|---|---|
+| Product | one from the user's routine | Ask the user to pick |
+| Symptoms | stinging, redness, itching, burning, dryness, breakouts, and the warning signs | Ask the user to pick |
+| Started after | minutes, hours, days | Left empty |
+| Strength | 1 to 5 | Left empty |
+| Eased after washing | yes, no | Left empty |
+
+The same fields as pick lists are the fallback when the AI cannot be used.
+
+## Not decided until slice 4
+
+Which Skinnora category pages map to each category, and the list of Korean brands. Both need a look at the real site.

@@ -40,6 +40,7 @@ All rules live in one file, `backend/app/domain/safety_rules.py`, each with id, 
 | R-COND-02 | Any other known skin condition | No targeted actives | **No source yet** | for reviewer |
 | R-ALG-01 | Ingredient on the user's avoid list | Exclude the product | User statement | |
 | R-ING-01 | No readable ingredient list | Exclude the product | Flowchart C6 | |
+| R-HIST-01 | The user earlier reported a reaction to this product | Show it only with a warning repeating their report; list it after unmarked products; never put it in a from-scratch routine. If the report was a red flag, exclude it | Owner decision D-14 | |
 
 ### Routine and use rules
 
@@ -47,8 +48,23 @@ All rules live in one file, `backend/app/domain/safety_rules.py`, each with id, 
 |---|---|---|
 | R-ONE-01 | One new product at a time | Flowchart; AAD warns frequent switching can worsen acne |
 | R-PATCH-01 | Patch test twice a day for 7 to 10 days on a coin-sized spot (inner arm or elbow) before face use | [AAD testing products](https://www.aad.org/public/everyday-care/skin-care-secrets/prevent-skin-problems/test-skin-care-products) |
-| R-SUN-01 | A routine with an exfoliating acid or retinoid must include morning sunscreen | **Source to add** |
-| R-D1-01 | Reaction chat and check-in start with the red-flag question, built from the same rule file as A2; yes ends the chat | Flowchart; rules R-EMG and R-DERM |
+| R-D1-01 | Check-in starts with the red-flag question. The reaction chat opens straight to typing, with the warning signs listed above the box, each tappable. Both are built from the same rule file as A2; a yes or a tapped sign ends the chat. **Differs from the flowchart** for the chat (D-22) | Flowchart; owner decision D-22; rules R-EMG and R-DERM |
+
+### Routine compatibility rules (draft)
+
+"Strong active" means a retinoid, exfoliating acid, salicylic acid or benzoyl peroxide. A **block** means SkinWise never suggests such a combination; a **warning** is shown to the user.
+
+| Id | Rule | Effect | Source |
+|---|---|---|---|
+| R-CLASH-01 | Retinoid and an exfoliating or salicylic acid in the same routine | Block | **No source yet** |
+| R-CLASH-02 | Vitamin C with a retinoid | Allowed only as vitamin C in the morning and retinoid in the evening | Flowchart C6 |
+| R-CLASH-03 | Benzoyl peroxide and a retinoid at the same time of day | Block | **No source yet** |
+| R-LOAD-01 | More than one strong active at the same time of day | Block | **No source yet** |
+| R-BAL-01 | A drying cleanser or targeted product (salicylic acid, benzoyl peroxide, strong sulfates) | The routine must include a moisturiser; a cleanser without these is preferred next to a drying targeted product | **No source yet** |
+| R-SUN-01 | Retinoid or acid | A morning sunscreen must be in the routine, started before the active | **Source to add** |
+| R-UNK-01 | A current product has no readable ingredient list | Say the check is incomplete; add no strong active | Careful default |
+
+Problems in the user's **current** routine are shown as warnings with the reason; SkinWise does not change anything on its own. If a block rule is broken, the screen offers "Start from scratch".
 
 A rule marked "no source yet" stays in the prototype only and must be sourced or removed before real users.
 
@@ -56,7 +72,8 @@ A rule marked "no source yet" stays in the prototype only and must be sourced or
 
 Exclusion rules never depend on the C5 explanation table. Their names and synonyms are constants in `backend/app/domain/ingredient_lists.py`, with a source and sign-off like the rules, so they cannot be empty or unloaded.
 
-- Lists: retinoids, hydroquinone, exfoliating acids, salicylic acid (including its common salts and willow bark), benzoyl peroxide, fragrance (the words "fragrance" and "parfum" plus the named EU allergens).
+- Lists: retinoids, hydroquinone, exfoliating acids, salicylic acid (including its common salts and willow bark), benzoyl peroxide, vitamin C and its derivatives, drying cleansing agents, fragrance (the words "fragrance" and "parfum" plus the named EU allergens).
+- The user's own pasted ingredient lists are matched against the same lists.
 - Label names are normalised before matching: case, spacing, percentages, bracketed alternatives such as "Aqua (Water)". Commas inside a name ("1,2-Hexanediol") do not split it.
 - "No targeted actives" means: no `TARGETED` category, and no ingredient from the retinoid, acid, hydroquinone or benzoyl peroxide lists. "Basics only" means cleanser, moisturiser and sunscreen that pass this.
 - A list is **readable** only if it comes from the page's labelled full-ingredient section, there is exactly one such section, it has at least 5 names and no "..." or "etc.". Otherwise R-ING-01 excludes the product.
@@ -84,9 +101,11 @@ Exclusion rules never depend on the C5 explanation table. Their names and synony
 |---|---|
 | AI recommends an unsafe product | It only sees products that passed the code filters; unknown ids are rejected |
 | Instructions hidden in a product page or user text | Passed as data in a separate field; no tools are given to the model; output must fit a schema |
-| Free text mentions a warning sign | A code keyword list runs first on every free-text box, whether or not the AI works. On A1 the AI flag can also raise it. Either one makes the app ask the explicit yes/no safety question once for that text; neither can clear a flag. The reaction chat and check-in use the keyword list only |
+| Typed text mentions a warning sign | A code keyword list runs on the reaction message and the check-in text box. On the reaction message the AI also looks. Either one makes the app ask the explicit yes/no safety question once for that text; neither can clear a flag. The keyword check works when the AI is down. Check-in text does not go to the AI |
+| AI misreads a reaction message | Output is limited to fixed sets and to ids of the user's own routine items; the app shows what it recorded, with Change and Delete; unclear means the user picks |
+| User types instructions into the reaction chat | The only possible output is a reaction record. The AI cannot change the profile, allergies, safety answers or results, and writes nothing the user sees |
 | AI sounds like a doctor | Results are labelled "AI explanation" and "not a diagnosis"; the prompt asks for short reasons and code trims them |
-| AI text contradicts safety advice | Patch test and safety cautions are written by code. AI text containing a link is dropped. Only length-capped names and ingredient tokens in a checked format are sent to the AI |
+| AI text contradicts safety advice | Patch test and safety cautions are written by code. AI text containing a link is dropped. The search jobs send only length-capped names and ingredient tokens in a checked format |
 | AI fails or refuses | Labelled non-AI result; see 06 |
 
 ## Security
@@ -111,6 +130,9 @@ Exclusion rules never depend on the C5 explanation table. Their names and synony
 
 - Test data only. No real users until the legal questions (19, 20) are answered.
 - Safety answers stay in our database and are not sent to the AI.
-- Free text and reaction symptoms **are** sent to the AI; the screens say so and ask the user not to type names or phone numbers.
+- Skin details, goals, climate and ingredient names **are** sent to the AI.
+- The typed reaction message and the names of the user's routine products **are also** sent to the AI (D-22). The message is health data and may contain anything the user writes; the screen says so before sending. No other typed text is sent.
 - No health data in logs. Users can delete their account and all data.
-- Reaction symptoms and check-in details are stored only after the user ticks save. Typed A1 text is never stored.
+- Reporting a reaction saves it: there is no separate "save" button (D-14). The screen says so **before** the user sends it, and every report can be deleted. Deleting a report also removes its warning. Check-in details are saved the same way.
+- The user's current routine is stored and can be deleted.
+- Ingredient risk notes are information with a source, not a safety score. EWG-style scores never decide what is excluded.
