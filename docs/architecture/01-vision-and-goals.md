@@ -33,7 +33,10 @@ Adults 18 and over, in Bangladesh, with mild everyday skin concerns, who read En
 
 Japanese products (until a shop is found), typing a search request in free text, general skincare chat (the chat records reactions only, D-22), an AI guess at what caused a reaction, teen mode, label photo reading, Bangla, push or email reminders, selling products, deployment.
 
-## Build order (D-18)
+## Build order (D-18, amended by D-25)
+
+The list below is the original grouping. The order to follow is in [08-implementation-roadmap.md](08-implementation-roadmap.md): the whole loop (find, patch test, reaction, check-in) first, then ingredient explanations, the AI shortlist, the typed reaction chat and the routine from scratch.
+
 
 1. Docker walking skeleton
 2. Account, age gate, skin profile and climate, safety questions, safety gate, doctor screen

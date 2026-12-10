@@ -8,17 +8,20 @@ Required, never pre-filled, cannot be skipped. Each is yes or no.
 
 | Question | Rule |
 |---|---|
-| Swelling of face, lips, mouth, tongue or throat? | R-EMG-01 |
-| Trouble breathing? | R-EMG-02 |
+| Swelling of face, lips, mouth, tongue or throat, a tight throat, or trouble swallowing? | R-EMG-01 |
+| Trouble breathing, or blue, grey or pale lips or skin? | R-EMG-02 |
 | Eye injury, or something harmful in the eye? | R-EMG-03 |
 | Feeling faint, dizzy or confused, with swelling or a skin infection? | R-EMG-04 |
-| Painful hot swelling, pus or fever? | R-DERM-01 |
+| A spreading rash with blisters or peeling skin, or with sores in the mouth or eyes? | R-EMG-05 |
+| A rash that does not fade when you press it? | R-EMG-06 |
+| Painful hot swollen skin or pus, together with a very high temperature or shivering? | R-EMG-07 |
+| Painful hot swelling, pus, golden crusted sores, or fever? | R-DERM-01 |
 | A rash that is spreading fast? | R-DERM-02 |
 | A mole that changed, bleeds or is crusty, or a new mark that has not gone after a few weeks? | R-DERM-03 |
 | Deep painful spots? | R-DERM-04 |
-| No improvement after 8 weeks of treatment? | R-DERM-05 |
+| Acne not better after 8 weeks of treatment? | R-DERM-05 |
 
-R-DERM-07 (reaction to a product) is asked in the reaction chat and at check-in, together with the emergency questions above.
+R-DERM-07 (reaction to a product) is asked in the reaction chat and at check-in, together with the emergency questions above. After a stop from either, the safety form asks it too, never pre-filled, until a "proceed" is saved.
 
 ## Health questions (A2)
 
@@ -31,7 +34,7 @@ Pre-filled from last time.
 | Taking isotretinoin now? | yes, no | R-DERM-06 | Not allowed |
 | Finished isotretinoin in the last 12 months? | yes, no, skip | R-ISO-01 | Same as yes |
 | Skin procedure in the last 4 weeks (peel, laser, injections, waxing)? | yes, no, skip | R-PROC-01 | Same as yes |
-| Known skin condition? | none, eczema, rosacea, other, skip | R-COND-01 or R-COND-02 | Both apply |
+| Known skin condition? | all that apply: eczema, rosacea, perioral dermatitis (rash around the mouth, nose or eyes), other; or none; or skip | Every matching rule applies: R-COND-01, R-COND-02; any perioral choice is a stop (R-DERM-08) | Both caution rules apply; a skip never triggers R-DERM-08 |
 
 - After 30 days the form opens with every section expanded and asks the user to check each answer.
 - "Is there anything new?" opens the same full form.

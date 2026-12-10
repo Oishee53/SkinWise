@@ -34,13 +34,19 @@ Each is written with the slice that builds the feature.
 - Gate: stop after proceed; proceed from another session or older than 12 hours; missing warning-sign field.
 - Every emergency rule in A2, the reaction chat and check-in.
 - Ingredient lists: name variants, commas inside names, partial or second ingredient section, block page returned as success.
-- Keyword safety check on the reaction message and check-in box, also with the AI down.
+- Keyword safety check on the reaction message, one case per warning sign, also with the AI down. An unanswered question blocks search, choose and start.
 - Typed reaction chat, with a fake AI: every warning sign is listed and tappable before anything is typed; AI fails; product unclear or not in the routine; no symptom; warning sign found only by the AI; instructions inside the message change nothing; correcting the product restores the wrong one; deleting removes the message.
 - Every routine compatibility rule: the blocking case and the allowed case; unknown current product.
+- Current products against safety answers and avoid list (R-CUR-01): each exclusion rule; skipped answer wording; no assessment, a stop, or no profile; unknown product listed as "could not check"; warning text never says stop or diagnosis.
 - From scratch: one shortlist fails; compose fails or breaks a rule twice; a category with nothing compatible.
 - A non-Korean brand never appears.
-- Past reactions: warning always shown; never in a from-scratch routine; red-flag product never shown; deleting the report removes the warning.
-- Search: restart, unexpected error, deadline; two requests at once; cache age on each side of every limit.
+- Past reactions: a reported product is never suggested, in a replace search or from scratch; deleting the report lifts this, except after a red flag.
+- Hydroquinone is never suggested to any user (R-HQ-01).
+- Perioral dermatitis stops with no products; a skipped condition does not.
+- Start using: refused when the product is now excluded or clashes with one still in use.
+- A typed product with a reaction is not suggested under the same name. An unknown current product blocks every strong active.
+- One new product at a time; a stopped plan step never locks the plan; a wrong report can be undone.
+- Search: empty or out-of-date catalogue gives `FAILED`; an unexpected error saves nothing; data age on each side of both limits; no request to the shop.
 - Routine changes that must be refused.
 - Shop addresses: other host and redirect refused.
 - Hidden instructions in a fake product page.
@@ -59,13 +65,16 @@ Date-based rules take the clock as an input, so tests can move time.
 | J4 | Choose under 18 | Turned away, nothing stored | 2 |
 | J5 | Avoid "fragrance" | No product with fragrance or named allergens | 4 |
 | J6 | Say pregnant (and separately, skip) | No retinoid or hydroquinone products | 4 |
-| J7 | Product source down | Clear message, no guesses | 4 |
+| J7 | Catalogue empty or out of date | Clear message, no guesses | 4 |
 | J8 | AI down | Labelled non-AI results | 4 |
 | J9 | Choose product, patch test, type "my lips are swelling", answer yes | Chat stops with help message | 6 |
-| J10 | Type "the serum stung a bit", then search again | Report saved; the product, if shown, carries the warning | 6 |
+| J10 | Type "the serum stung a bit", then search again | Report saved; the product is not offered again | 6 |
 | J11 | Check-in due | Each answer leads to the right next step | 7 |
 | J12 | Enter a retinoid and an acid | Warning with the reason; "Start from scratch" offered | 3 |
 | J13 | Start from scratch | A compatible routine; only the first product can be patch tested | 5 |
+| J14 | Enter a retinoid serum and no sunscreen | Warning that a morning sunscreen is needed (R-SUN-01) | 3 |
+| J16 | Choose, patch test, age 7 days, start, age to the check-in, report "stopped", find another, choose it | The whole loop works on a test account | 7 |
+| J15 | Say pregnant, then enter a serum containing retinol | "Ask your doctor or pharmacist" warning; the user is not told to stop (R-CUR-01) | 3 |
 
 ## AI quality check (by hand)
 

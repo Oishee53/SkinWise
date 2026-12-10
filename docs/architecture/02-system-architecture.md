@@ -9,7 +9,8 @@ flowchart LR
   U[Browser] -->|pages| W[web: React]
   W -->|"/api JSON, session cookie"| A[api: FastAPI]
   A -->|read and write| DB[(PostgreSQL)]
-  A -->|"fetch product pages (cached)"| S[Skinnora]
+  M["make seed, run by you"] -->|"fetch product pages"| S[Skinnora]
+  M -->|"save products"| DB
   A -->|"narrow AI jobs"| L[Claude API]
 ```
 
@@ -63,8 +64,8 @@ docs/
 | `POST /api/safety/assessments` | A2, A3 | Answers in, outcome and reasons out |
 | `GET /api/products?name=` | Routine entry | Find a product the user already owns |
 | `GET /api/routine`, `POST /api/routine/own-products`, `DELETE /api/routine/own-products/{id}` | Routine entry | The user's current products |
-| `GET /api/routine/check` | Routine entry | Clashes, balance, sunscreen, and what could not be checked |
-| `POST /api/searches`, `GET /api/searches/{id}` | B1, C1, C2 | Start a "replace" or "from scratch" search; poll steps and results |
+| `GET /api/routine/check` | Routine entry | Clashes, balance, sunscreen, warnings about the user's own limits (R-CUR-01), and what could not be checked |
+| `POST /api/searches`, `GET /api/searches/{id}` | B1, C1, C2 | Run a "replace" or "from scratch" search and return the result; read it again |
 | `GET /api/products/{id}/ingredients` | C5 | Ingredient explanations and risk notes |
 | `POST /api/routine-items`, `PATCH /api/routine-items/{id}` | C2* | Choose (by recommendation id), patch test, start, stop |
 | `POST /api/exclusions` | C1, D | Never show this product to this user again |
@@ -72,6 +73,8 @@ docs/
 | `PATCH /api/reactions/{id}` | D1 | Pick or correct the product and symptoms; answer the safety question |
 | `GET /api/reactions`, `DELETE /api/reactions/{id}` | History | See and delete past reports |
 | `GET /api/checkins/due`, `POST /api/checkins` | E | Follow-up |
+| `DELETE /api/checkins/{id}/details` | History | Delete the details of one check-in |
+| `POST /api/test-tools/age-data` | Test only | Moves this account's stored dates back by N days (D-13). Exists only when `ENABLE_TEST_TOOLS=true` |
 
 Every error has the same shape: `{ "code", "message", "next_action" }`.
 
@@ -80,7 +83,7 @@ The server enforces safety, not the screen ([the safety gate](05-guardrails-and-
 - Red-flag answers from any screen go to `POST /api/safety/assessments`.
 - Choosing a product needs the gate, a recommendation that belongs to this user, and a fresh run of the hard filters against the newest assessment, avoid list, exclusions and product data.
 - Each search records its assessment and profile version. If either has changed, its results are shown as expired.
-- "Start using" is refused before 7 days of patch test. "Stop" is always allowed.
+- "Start using" is refused before 7 days of patch test, or if the safety re-check fails. "Stop" is always allowed.
 
 ## B1 search pipeline
 
@@ -89,16 +92,16 @@ The same engine serves both buttons. "Replace" works on one category and keeps t
 | Step | Done by | What happens | If it fails |
 |---|---|---|---|
 | 1 Read profile, safety result and routine | code | Load constraints | No valid assessment: refuse |
-| 2 Find candidates | code | Category pages give product links; load cached details, fetch missing or old ones (at most 30 per category) | See [06 reliability](06-reliability-and-scalability.md) |
+| 2 Find candidates | code | Read every stored product of the category; no request goes to the shop (D-28) | None has current data: "product information is unavailable" |
 | 3 Hard filters | code | Korean brand, stock, budget, allergens, safety exclusions | Nothing left: "no safe match within your limits" |
 | 4 Check ingredients | code | Drop products without a readable list | Same as above |
-| 5 History | code | Drop excluded products; mark products the user reacted to (R-HIST-01) | |
-| 6 Fit filter | code | "Replace" only: drop candidates that clash with the products being kept | Same as above |
+| 5 History | code | Drop excluded products and products the user reported a reaction to (R-HIST-01) | |
+| 6 Fit filter | code | "Replace" only: drop candidates that add a rule break with the products being kept | Same as above |
 | 7 Shortlist | **AI**, one call per category, in parallel | Order at most 15 candidates; top 3 with reason and caution | That category uses lowest price first, labelled |
 | 8 Compose | **AI**, "from scratch" only | Pick one per category so the routine is balanced; say why they fit together | Code picks, see step 9 |
 | 9 Routine check | code | Clash, balance and sunscreen rules on the final routine | "From scratch": retry step 8 once, naming the problem; then code picks the cheapest compatible product per category, labelled. A category with nothing compatible is left empty and the screen says why |
 
-The search runs as a background task inside the API; the browser polls for progress. There is no separate queue or worker in version 1 (D-03). Step 9 replaces the flowchart's "swap, max 3 tries" (D-15).
+The search runs inside the request; there is no background task, queue or worker in version 1 (D-03, D-28). The screen shows a loading state. Step 9 replaces the flowchart's "swap, max 3 tries" (D-15).
 
 ## AI jobs
 
@@ -106,7 +109,7 @@ All calls go through `adapters/llm.py`. Nothing else imports the SDK.
 
 | Job | Input sent | Output (validated) |
 |---|---|---|
-| `shortlist` | Skin details, goals, climate, ingredient names of kept products, candidates (id, name, price, ingredient names) | All ids in order; reason and caution for the top 3 |
+| `shortlist` | Skin details, goals, climate, ingredient names of kept products (for the user's own, only names on the safety lists), candidates (id, name, price, ingredient names) | All ids in order; reason and caution for the top 3 |
 | `compose_routine` | Skin details, goals, climate, the top 3 of each category | One id per category and a short "why these work together" |
 | `read_reaction` | The typed message; id and name of each product in the user's routine | A routine item id or "unclear"; symptoms, onset, strength, eased after washing, all from fixed sets. No free text |
 
@@ -121,7 +124,7 @@ There are no free-roaming agents: each job is one call with a fixed input and a 
 | Model | `claude-opus-5-5`, set by the `LLM_MODEL` variable (D-04) |
 | Thinking and effort | Thinking is always on for this model; set `effort` to `low` and raise only if tests show a need |
 | Output | Structured output into a Pydantic model (`messages.parse`) |
-| Time limit | 30 seconds per attempt, 1 retry (SDK built in), so about 60 seconds at worst. `read_reaction`: 20 seconds, no retry, because the user is waiting |
+| Time limit | No retry, because the user is waiting and code has a fallback: `shortlist` and `compose_routine` 30 seconds, `read_reaction` 20 seconds. So a search waits at most about 30 seconds (replace) or 90 (from scratch) for the AI |
 | Refusals | Server-side fallback on (`server-side-fallback-2026-07-01`, `fallbacks="default"`) |
 | Output limit (`max_tokens`) | `shortlist` 6000, `compose_routine` 4000, `read_reaction` 2000; adjust after measuring in slices 4 and 6 |
 | Checks before use | `stop_reason` is not `refusal` or `max_tokens`; parsed object present; ids were in the input, with no duplicates and not empty |
@@ -137,9 +140,10 @@ The exact SDK call combining structured output and fallback is verified against 
 | Ingredient meaning and risk | From our own reviewed table, never scraped from EWG, CosDNA or INCIDecoder (D-21); the screen may link to them |
 | Discovery | Category and product pages only; no search or filter query strings (robots.txt) |
 | Politeness | Honest user agent `SkinWisePrototype/0.1`, at most 1 request per second, robots.txt obeyed |
+| When it is fetched | Only by `make seed`, run by you; never while a user is waiting (D-28). Run it at least once a week and the day before a demo |
+| What `make seed` reads | The category pages, up to 60 product pages per category, and every stored product not among them. It ends with an error if more than half the pages fail |
 | Stored | Name, brand, category, price, stock, ingredient text, link, times fetched. No images or marketing text. |
-| Price and stock age | Refresh after 24 hours; if refresh fails, show with "as of" date for up to 7 days |
-| Ingredient list age | Refresh after 7 days; if refresh fails, use for up to 30 days with "checked on" date; older is excluded |
+| Price and stock age | Usable for 7 days after fetching, shown with an "as of" date; then the product is not offered |
+| Ingredient list age | Usable for 30 days, shown with a "checked on" date; older is excluded |
 | Changed or vanished list | Re-checked as new; a vanished list excludes the product. A page that is not recognisably a product page (block, maintenance) never overwrites a stored record |
-| Category pages | Product links stored; refresh after 24 hours, usable for 7 days. These fetches count toward the 30 per category |
-| Warm cache | `make seed` fetches the common categories before a demo; check a few cached ingredient lists by hand against the live pages |
+| Spot check | Compare a few stored ingredient lists with the live pages by hand |

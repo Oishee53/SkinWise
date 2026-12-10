@@ -8,45 +8,50 @@
 
 ## Rule list (draft, NOT medically signed off)
 
-All rules live in one file, `backend/app/domain/safety_rules.py`, each with id, source and sign-off date. Open-question numbers refer to [04-open-questions.md](20-skinwise-mvp/1-discovery/04-open-questions.md).
+All rules live in one file, `backend/app/domain/safety_rules.py`, each with id, source and sign-off date. Sources are discussed in [09-safety-sources.md](09-safety-sources.md) (S-numbers below point to its register). "Partly" means a source backs the idea but not the exact number or scope. Open-question numbers refer to [04-open-questions.md](20-skinwise-mvp/1-discovery/04-open-questions.md).
 
 ### Stop rules
 
 | Id | When | Outcome | Source | Signed |
 |---|---|---|---|---|
-| R-AGE-01 | Under 18 | Turned away (emergency line still shown) | Owner decision | |
-| R-EMG-01 | Swelling of face, lips, mouth, tongue or throat | EMERGENCY | [NHS angioedema](https://www.nhs.uk/conditions/angioedema) | |
-| R-EMG-02 | Trouble breathing | EMERGENCY | NHS angioedema | |
+| R-AGE-01 | Under 18 | Turned away (emergency line still shown) | Owner decision: product scope. Partly: [AAD tweens and teens](https://www.aad.org/news/dermatologist-guide-skincare) | |
+| R-EMG-01 | Swelling of face, lips, mouth, tongue or throat, a tight throat, or trouble swallowing | EMERGENCY | [NHS angioedema](https://www.nhs.uk/conditions/angioedema/), [NHS anaphylaxis](https://www.nhs.uk/conditions/anaphylaxis/) | |
+| R-EMG-02 | Trouble breathing, or blue, grey or pale lips or skin | EMERGENCY | [NHS anaphylaxis](https://www.nhs.uk/conditions/anaphylaxis/) | |
 | R-EMG-03 | Eye injury or chemical in the eye | EMERGENCY | [NHS eye injuries](https://www.nhs.uk/conditions/eye-injuries/) | |
-| R-EMG-04 | Feeling faint, dizzy, passing out or confused, with swelling or a skin infection | EMERGENCY | [nidirect angioedema](https://nidirect.gov.uk/conditions/angioedema), NHS cellulitis | |
-| R-DERM-01 | Painful hot swelling, pus or fever | SEE_DERMATOLOGIST (urgent) | [NHS cellulitis](https://www.nhs.uk/conditions/cellulitis/) | |
-| R-DERM-02 | Fast-spreading rash | SEE_DERMATOLOGIST (urgent) | [HSE cellulitis](https://www2.hse.ie/conditions/cellulitis/) | |
+| R-EMG-04 | Feeling faint, dizzy, passing out or confused, with swelling or a skin infection | EMERGENCY | [nidirect angioedema](https://www.nidirect.gov.uk/conditions/angioedema), [NHS cellulitis](https://www.nhs.uk/conditions/cellulitis/) | |
+| R-EMG-05 | A spreading rash with blisters or peeling skin, or with sores in the mouth or eyes | EMERGENCY | [NHS Stevens-Johnson syndrome](https://www.nhs.uk/conditions/stevens-johnson-syndrome/) | |
+| R-EMG-06 | A rash that does not fade when pressed | EMERGENCY | [NHS sepsis](https://www.nhs.uk/conditions/sepsis/) | |
+| R-EMG-07 | Painful hot swollen skin or pus, together with a very high temperature or shivering | EMERGENCY | [NHS cellulitis](https://www.nhs.uk/conditions/cellulitis/) | |
+| R-DERM-01 | Painful hot swelling, pus, golden crusted sores, or fever | SEE_DERMATOLOGIST (urgent) | [NHS cellulitis](https://www.nhs.uk/conditions/cellulitis/), [NHS impetigo](https://www.nhs.uk/conditions/impetigo/) (partly) | |
+| R-DERM-02 | Fast-spreading rash | SEE_DERMATOLOGIST (urgent) | Partly: [NHS Stevens-Johnson syndrome](https://www.nhs.uk/conditions/stevens-johnson-syndrome/). The earlier HSE page could not be read | |
 | R-DERM-03 | Mole that changed, bleeds or is crusty, or a new mark that has not gone after a few weeks | SEE_DERMATOLOGIST | [NHS moles](https://www.nhs.uk/conditions/moles/) | |
-| R-DERM-04 | Deep painful spots (cysts, nodules) | SEE_DERMATOLOGIST | [AAD acne](https://www.aad.org/public/diseases/acne/DIY/wont-clear) | |
-| R-DERM-05 | No improvement after 8 weeks of treatment | SEE_DERMATOLOGIST | Flowchart; AAD expects some change in 4 to 6 weeks | |
-| R-DERM-06 | Taking isotretinoin now | SEE_DERMATOLOGIST (prescriber) | Pharmacist to confirm | |
-| R-DERM-07 | After a product: blisters, widespread redness, intense itching or severe pain | SEE_DERMATOLOGIST (urgent) | [AAD testing products](https://www.aad.org/public/everyday-care/skin-care-secrets/prevent-skin-problems/test-skin-care-products); "severe pain" is a careful default | |
+| R-DERM-04 | Deep painful spots (cysts, nodules) | SEE_DERMATOLOGIST | [AAD acne](https://www.aad.org/public/diseases/acne/DIY/wont-clear), [NHS acne](https://www.nhs.uk/conditions/acne/) | |
+| R-DERM-05 | **Acne** not better after 8 weeks of treatment. Never used for dark marks or other goals | SEE_DERMATOLOGIST | Partly: [AAD](https://www.aad.org/public/diseases/acne/DIY/wont-clear) expects some change in 4 to 6 weeks; [NHS](https://www.nhs.uk/medicines/benzoyl-peroxide/) allows 12. 8 weeks is a careful default | |
+| R-DERM-06 | Taking isotretinoin now | SEE_DERMATOLOGIST (prescriber) | Partly: [NHS isotretinoin](https://www.nhs.uk/medicines/isotretinoin-roaccutane/) | |
+| R-DERM-07 | After a product: blisters where it was applied, widespread redness, intense itching or severe pain | SEE_DERMATOLOGIST (urgent) | Partly: [AAD testing products](https://www.aad.org/public/everyday-care/skin-care-secrets/prevent-skin-problems/test-skin-care-products) (severe or unrelieved reaction), [FDA acne rules](https://www.ecfr.gov/api/renderer/v1/content/enhanced/current/title-21?part=333&subpart=D) (irritation). The list of signs is a careful default | |
+| R-DERM-08 | Known condition is perioral dermatitis (rash around the mouth, nose or eyes) | SEE_DERMATOLOGIST ("see a doctor or pharmacist"; no products) | [PCDS leaflet](https://www.pcds.org.uk/patient-info-leaflets/perioral-dermatitis), [BAD leaflet](https://www.skinhealthinfo.org.uk/condition/peri-oral-dermatitis) | |
 
 ### Caution rules (exclude things, then proceed)
 
 | Id | When | Effect | Source | Question |
 |---|---|---|---|---|
 | R-PREG-01 | Pregnant, breastfeeding, trying, **or skipped** | Exclude retinoids and hydroquinone; prefer mineral sunscreen | [AAD pregnancy](https://www.aad.org/public/everyday-care/skin-care-secrets/routine/pregnancy-skin-care) | 6 |
-| R-PREG-02 | Same | Also exclude salicylic acid and benzoyl peroxide until a limit is set | Careful default | 7 |
-| R-ISO-01 | Finished isotretinoin less than 12 months ago | Exclude exfoliating acids and retinoids | Sources say 6 to 12 months | 8 |
-| R-RX-01 | Uses a prescribed skin product | No targeted actives; basics only; "ask your prescriber" | Careful default | 9 |
-| R-PROC-01 | Skin procedure in the last 4 weeks | No targeted actives | **No source yet** | for reviewer |
-| R-COND-01 | Eczema or rosacea | No acids or retinoids; exclude fragrance | **No source yet** | for reviewer |
-| R-COND-02 | Any other known skin condition | No targeted actives | **No source yet** | for reviewer |
-| R-ALG-01 | Ingredient on the user's avoid list | Exclude the product | User statement | |
-| R-ING-01 | No readable ingredient list | Exclude the product | Flowchart C6 | |
-| R-HIST-01 | The user earlier reported a reaction to this product | Show it only with a warning repeating their report; list it after unmarked products; never put it in a from-scratch routine. If the report was a red flag, exclude it | Owner decision D-14 | |
+| R-PREG-02 | Same | Also exclude salicylic acid and benzoyl peroxide until a limit is set | Careful default, stricter than [NHS](https://www.nhs.uk/medicines/benzoyl-peroxide/) | 7 |
+| R-ISO-01 | Finished isotretinoin less than 12 months ago | Exclude exfoliating acids and retinoids | Partly: [JAMA Dermatology review](https://jamanetwork.com/journals/jamadermatology/fullarticle/2632046) discusses waiting times; 12 months is a careful default | 8 |
+| R-RX-01 | Uses a prescribed skin product | No targeted actives; basics only; "ask your prescriber" | Careful default; partly [NHS](https://www.nhs.uk/medicines/benzoyl-peroxide/) | 9 |
+| R-PROC-01 | Skin procedure in the last 4 weeks | No targeted actives | Partly: [AAD microneedling](https://www.aad.org/member/clinical-quality/clinical-care/emerging-diseases/viral-trends/microneedling), [chemical peel review](https://pmc.ncbi.nlm.nih.gov/articles/PMC3047741/). 4 weeks is a careful default | for reviewer |
+| R-COND-01 | Eczema or rosacea | No acids or retinoids; exclude fragrance | Partly: [AAD rosacea](https://www.aad.org/public/diseases/rosacea/triggers/tips), [AAD eczema](https://www.aad.org/public/diseases/eczema/types/atopic-dermatitis/atopic-dermatitis-coping) | for reviewer |
+| R-COND-02 | Any other known skin condition | No targeted actives | Careful default; partly [NHS psoriasis](https://www.nhs.uk/conditions/psoriasis/) | for reviewer |
+| R-ALG-01 | Ingredient on the user's avoid list | Exclude the product | User statement; [NHS contact dermatitis](https://www.nhs.uk/conditions/contact-dermatitis/) | |
+| R-ING-01 | No readable ingredient list | Exclude the product | Flowchart C6; design choice | |
+| R-HIST-01 | The user earlier reported a reaction to this product, mild or serious | Never suggest it again. A product the user typed in is matched to the shop by its normalised name (case, spacing and punctuation ignored). Deleting the report lifts this, except after a red flag, where the exclusion stays | [AAD testing products](https://www.aad.org/public/everyday-care/skin-care-secrets/prevent-skin-problems/test-skin-care-products); owner decision D-26 | |
+| R-HQ-01 | Every user, with or without safety answers | Never suggest a product containing hydroquinone | [FDA warning](https://www.fda.gov/consumers/health-fraud-scams/fda-warns-consumers-skin-products-containing-mercury-andor-hydroquinone); owner decision D-26 | |
 
 ### Routine and use rules
 
 | Id | Rule | Source |
 |---|---|---|
-| R-ONE-01 | One new product at a time | Flowchart; AAD warns frequent switching can worsen acne |
+| R-ONE-01 | One new product at a time: no new choice while a product is being patch tested, is waiting for its first check-in, or a from-scratch plan is unfinished. Replacing that same product is allowed | Flowchart; [AAD](https://www.aad.org/public/diseases/acne/DIY/wont-clear) |
 | R-PATCH-01 | Patch test twice a day for 7 to 10 days on a coin-sized spot (inner arm or elbow) before face use | [AAD testing products](https://www.aad.org/public/everyday-care/skin-care-secrets/prevent-skin-problems/test-skin-care-products) |
 | R-D1-01 | Check-in starts with the red-flag question. The reaction chat opens straight to typing, with the warning signs listed above the box, each tappable. Both are built from the same rule file as A2; a yes or a tapped sign ends the chat. **Differs from the flowchart** for the chat (D-22) | Flowchart; owner decision D-22; rules R-EMG and R-DERM |
 
@@ -56,17 +61,29 @@ All rules live in one file, `backend/app/domain/safety_rules.py`, each with id, 
 
 | Id | Rule | Effect | Source |
 |---|---|---|---|
-| R-CLASH-01 | Retinoid and an exfoliating or salicylic acid in the same routine | Block | **No source yet** |
-| R-CLASH-02 | Vitamin C with a retinoid | Allowed only as vitamin C in the morning and retinoid in the evening | Flowchart C6 |
-| R-CLASH-03 | Benzoyl peroxide and a retinoid at the same time of day | Block | **No source yet** |
-| R-LOAD-01 | More than one strong active at the same time of day | Block | **No source yet** |
-| R-BAL-01 | A drying cleanser or targeted product (salicylic acid, benzoyl peroxide, strong sulfates) | The routine must include a moisturiser; a cleanser without these is preferred next to a drying targeted product | **No source yet** |
-| R-SUN-01 | Retinoid or acid | A morning sunscreen must be in the routine, started before the active | **Source to add** |
-| R-UNK-01 | A current product has no readable ingredient list | Say the check is incomplete; add no strong active | Careful default |
+| R-CLASH-01 | Retinoid and an exfoliating or salicylic acid in the same routine | Block | [US adapalene label](https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0739d631-171b-42a8-bd55-0022b8df2d8a) (irritation precaution) |
+| R-CLASH-02 | Vitamin C with a retinoid | Allowed only as vitamin C in the morning and retinoid in the evening | Flowchart C6; partly [Cleveland Clinic](https://health.clevelandclinic.org/anti-aging-skin-care) |
+| R-CLASH-03 | Benzoyl peroxide and a retinoid at the same time of day | Block | Careful default, partly [AAD guideline summary](https://www.aafp.org/afp/2025/1100/practice-guidelines-acne-management) (mainly tretinoin) |
+| R-LOAD-01 | More than one strong active at the same time of day | Block | Partly: [FDA acne rules](https://www.ecfr.gov/api/renderer/v1/content/enhanced/current/title-21?part=333&subpart=D) |
+| R-BAL-01 | A drying cleanser or targeted product (salicylic acid, benzoyl peroxide, strong sulfates) | The routine must include a moisturiser; a cleanser without these is preferred next to a drying targeted product | Partly: [AAD retinoids](https://www.aad.org/public/everyday-care/skin-care-secrets/anti-aging/retinoid-retinol) |
+| R-SUN-01 | Retinoid or acid | A morning sunscreen must be in the routine, started before the active | [AAD retinoids](https://www.aad.org/public/everyday-care/skin-care-secrets/anti-aging/retinoid-retinol), [FDA alpha hydroxy acids](https://www.fda.gov/cosmetics/cosmetic-ingredients/alpha-hydroxy-acids) |
+| R-UNK-01 | A current product has no readable ingredient list | Say the check is incomplete; suggest and accept no product with a strong active. Recognised ingredients in a partial list still count in the clash rules | Careful default |
+| R-CUR-01 | A product the user already uses contains an ingredient that their newest safety answers exclude (R-PREG-01, R-PREG-02, R-ISO-01, R-RX-01, R-PROC-01, R-COND-01, R-COND-02), or that is on their avoid list (R-ALG-01), or hydroquinone for any user (R-HQ-01, needs no safety answers) | A warning in its own section: "Ask your doctor or pharmacist whether this suits you". It never tells the user to stop and never diagnoses. A skipped answer is worded "you did not answer, so we assume yes". Uses the newest assessment whatever its age; none, or a stop, means "answer the safety questions again to see these". Ingredient tags only: the product's category alone triggers nothing | Owner decision D-24; wording for the reviewer |
 
 Problems in the user's **current** routine are shown as warnings with the reason; SkinWise does not change anything on its own. If a block rule is broken, the screen offers "Start from scratch".
 
-A rule marked "no source yet" stays in the prototype only and must be sourced or removed before real users.
+A rule marked "partly", "careful default" or "design choice" is not fully proven by a source. It must be reviewed before real users.
+
+### Which items a check counts
+
+`STOPPED` and `PLANNED` items never count.
+
+| Check | Counts |
+|---|---|
+| Routine screen | `IN_USE` and `PATCH_TESTING` |
+| Replace search and choose | `IN_USE` and `PATCH_TESTING`, without the item being replaced. A candidate is dropped only if it **adds** a finding the kept routine does not already have |
+| New from-scratch plan | The plan's own products |
+| Start using | `IN_USE`, without the item being replaced. In a from-scratch plan, a moisturiser later in the same plan satisfies R-BAL-01 |
 
 ## Ingredient safety lists
 
@@ -82,6 +99,7 @@ Exclusion rules never depend on the C5 explanation table. Their names and synony
 ## The safety gate
 
 - A search, a product choice and "start using" are allowed only when the user's **newest** assessment (across all sessions) is PROCEED or PROCEED_WITH_CAUTION, was made in this login session, is under 12 hours old and uses the current rules version.
+- A warning sign found in a typed message and **not yet answered** fails the gate. The question is shown again until it is answered.
 - **Every stop is recorded**, whether it comes from A2, the reaction chat, check-in or the free-text safety question. It is saved as an assessment (rule ids only), so it overrides any earlier "proceed".
 - Warning-sign fields have no default. A missing field is an error, never "no". A partial submission can produce a stop, never a proceed.
 - The stop screen shows even if saving the stop fails.
@@ -93,6 +111,7 @@ Exclusion rules never depend on the C5 explanation table. Their names and synony
 - **Current warning signs are never pre-filled.** The user answers them fresh each time (D-08).
 - After 30 days the user is asked to go through every question again (answers pre-filled).
 - Skipping a question gives the careful result (D-09). Warning signs cannot be skipped.
+- After a stop from a reaction or a check-in, the form also asks the R-DERM-07 question, until a "proceed" is saved.
 - Emergency and dermatologist results end the journey. Re-answering the questions is the only way back.
 
 ## AI guardrails
@@ -101,11 +120,11 @@ Exclusion rules never depend on the C5 explanation table. Their names and synony
 |---|---|
 | AI recommends an unsafe product | It only sees products that passed the code filters; unknown ids are rejected |
 | Instructions hidden in a product page or user text | Passed as data in a separate field; no tools are given to the model; output must fit a schema |
-| Typed text mentions a warning sign | A code keyword list runs on the reaction message and the check-in text box. On the reaction message the AI also looks. Either one makes the app ask the explicit yes/no safety question once for that text; neither can clear a flag. The keyword check works when the AI is down. Check-in text does not go to the AI |
+| Typed text mentions a warning sign | A code keyword list runs on the reaction message first. A hit asks the explicit yes/no safety question at once, before any AI call; the AI also looks after a "no", or when there was no hit. Neither can clear a flag. Until the question is answered the safety gate fails. The keyword check works when the AI is down |
 | AI misreads a reaction message | Output is limited to fixed sets and to ids of the user's own routine items; the app shows what it recorded, with Change and Delete; unclear means the user picks |
 | User types instructions into the reaction chat | The only possible output is a reaction record. The AI cannot change the profile, allergies, safety answers or results, and writes nothing the user sees |
 | AI sounds like a doctor | Results are labelled "AI explanation" and "not a diagnosis"; the prompt asks for short reasons and code trims them |
-| AI text contradicts safety advice | Patch test and safety cautions are written by code. AI text containing a link is dropped. The search jobs send only length-capped names and ingredient tokens in a checked format |
+| AI text contradicts safety advice | Patch test and safety cautions are written by code. AI text containing a link is dropped. The search jobs send only length-capped names and ingredient tokens in a checked format; for the user's own products, only ingredient names found on the safety lists |
 | AI fails or refuses | Labelled non-AI result; see 06 |
 
 ## Security
@@ -133,6 +152,6 @@ Exclusion rules never depend on the C5 explanation table. Their names and synony
 - Skin details, goals, climate and ingredient names **are** sent to the AI.
 - The typed reaction message and the names of the user's routine products **are also** sent to the AI (D-22). The message is health data and may contain anything the user writes; the screen says so before sending. No other typed text is sent.
 - No health data in logs. Users can delete their account and all data.
-- Reporting a reaction saves it: there is no separate "save" button (D-14). The screen says so **before** the user sends it, and every report can be deleted. Deleting a report also removes its warning. Check-in details are saved the same way.
+- Reporting a reaction saves it: there is no separate "save" button (D-14). The screen says so **before** the user sends it, and every report can be deleted. Deleting a report lets the product be suggested again, except after a red flag (R-HIST-01). Check-in details are saved the same way.
 - The user's current routine is stored and can be deleted.
 - Ingredient risk notes are information with a source, not a safety score. EWG-style scores never decide what is excluded.

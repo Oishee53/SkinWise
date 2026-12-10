@@ -31,12 +31,26 @@ SkinWise is an AI skincare agent for Korean skincare products. It checks safety 
   - Inputs and questions: `20-skinwise-mvp/2-design/03-inputs.md`
 
   - Scope change 2026-12-08 recorded (D-17 to D-22); not yet reviewed.
+  - Split into four features on 2026-12-09 (D-23).
+
+## Features (D-23)
+
+| Feature | Build slices | Folder |
+|---|---|---|
+| A Safety base | 1, 2 | [`21-safety-base`](21-safety-base/README.md) |
+| B My routine | 3 | [`22-my-routine`](22-my-routine/README.md) |
+| C Find products | 4, 5 | [`23-find-products`](23-find-products/README.md) |
+| D After you start | 6, 7 | [`24-after-you-start`](24-after-you-start/README.md) |
+
+Build in the order A, B, C, D: each needs the one before. The shared design (flows, containers, inputs, decisions) stays in `20-skinwise-mvp`; the feature folders hold only what is specific to them, and slice docs go in each `4-build/`.
 
 ## Next
 
 - Design review of the new scope.
 - Supervisor answers the open questions (by 12 December).
-- The supervisor's written "go".
+- The supervisor's written "go" (one for all four features).
+- Phase 4 slice plan: all four features drafted ([`21-safety-base/4-build`](21-safety-base/4-build/README.md), [`22-my-routine/4-build`](22-my-routine/4-build/README.md), [`23-find-products/4-build`](23-find-products/4-build/README.md), [`24-after-you-start/4-build`](24-after-you-start/4-build/README.md)); the drafts add up to more days than are left, so decide the cut line.
+- [`08-implementation-roadmap.md`](08-implementation-roadmap.md) drafted; the loop-first build order (D-25) was accepted on 2026-12-09.
 
 ## Document map
 
@@ -48,7 +62,8 @@ SkinWise is an AI skincare agent for Korean skincare products. It checks safety 
 | [`05-guardrails-and-security.md`](05-guardrails-and-security.md) | Safety rules, AI guardrails, security, privacy | Draft |
 | [`06-reliability-and-scalability.md`](06-reliability-and-scalability.md) | Failures, retries, limits | Draft |
 | [`07-testing-strategy.md`](07-testing-strategy.md) | Unit, contract, component, browser tests | Draft |
-| `08-implementation-roadmap.md` | Slices and order | To write (Phase 4) |
+| [`08-implementation-roadmap.md`](08-implementation-roadmap.md) | Slices, order, dependencies, time | Draft |
+| [`09-safety-sources.md`](09-safety-sources.md) | Web sources behind each safety rule, and where they disagree | Draft, not clinically reviewed |
 | `13-coding-standards.md` | How code is written | Done |
 
 Each feature gets its own folder `NN-feature-name/` with `1-discovery/`, `2-design/`, `3-decisions/`, `4-build/` and `5-results/`.
