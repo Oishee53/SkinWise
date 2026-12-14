@@ -3,6 +3,8 @@
 Used by: A2 warning signs, A3 safety gate, D1 reaction chat, E check-in.
 Status: first pass from primary sources (NHS, AAD). A dermatologist must confirm the final list.
 
+**Update 2026-12-13 (D-31):** SkinWise does not show 999 or any phone number. For emergency signs it says "Go to the nearest hospital emergency department now. Do not wait." The text below is the first research record; the current rules are R-EMG-01 to 07 in [05](../../../05-guardrails-and-security.md).
+
 ## Emergency (stop everything, get emergency help)
 
 | Symptom | Source | What the source says |

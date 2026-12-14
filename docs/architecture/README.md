@@ -48,7 +48,7 @@ Build in the order A, B, C, D: each needs the one before. The shared design (flo
 
 - Design review of the new scope.
 - Supervisor answers the open questions (by 12 December).
-- The supervisor's written "go" (one for all four features).
+- The supervisor's written "go" (one for all four features): received, D-30.
 - Phase 4 slice plan: all four features drafted ([`21-safety-base/4-build`](21-safety-base/4-build/README.md), [`22-my-routine/4-build`](22-my-routine/4-build/README.md), [`23-find-products/4-build`](23-find-products/4-build/README.md), [`24-after-you-start/4-build`](24-after-you-start/4-build/README.md)); the drafts add up to more days than are left, so decide the cut line.
 - [`08-implementation-roadmap.md`](08-implementation-roadmap.md) drafted; the loop-first build order (D-25) was accepted on 2026-12-09.
 

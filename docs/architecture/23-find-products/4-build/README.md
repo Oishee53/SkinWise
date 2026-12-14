@@ -1,6 +1,6 @@
 # Feature C build plan (Phase 4 draft)
 
-**Status: draft. No code and no tests are written until the supervisor's written "go" and your "start coding".** Needs feature A and slice 3a of feature B (slice 3b is built later, D-25). This is the biggest and riskiest feature.
+**Status: draft. No code and no tests are written until your "start coding".** The supervisor's written "go" was received (D-30). Needs feature A and slice 3a of feature B (slice 3b is built later, D-25). This is the biggest and riskiest feature.
 
 Slices 4 and 5 from the build order (D-18) are cut into seven, so each one is testable on its own. The order puts a working replace loop **without the AI** first; the AI comes after.
 

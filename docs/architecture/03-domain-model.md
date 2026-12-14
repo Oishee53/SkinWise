@@ -44,7 +44,7 @@ erDiagram
 | RoutineMode | `REPLACE`, `SCRATCH` |
 | Category | `CLEANSER`, `MOISTURISER`, `SUNSCREEN`, `TARGETED`; `OTHER` for the user's own toner, essence and so on |
 | TimeOfDay | `MORNING`, `EVENING`, `BOTH` |
-| IngredientTag | `RETINOID`, `EXFOLIATING_ACID`, `SALICYLIC_ACID`, `HYDROQUINONE`, `BENZOYL_PEROXIDE`, `VITAMIN_C`, `DRYING_CLEANSING_AGENT`, `FRAGRANCE`, `MINERAL_UV_FILTER` (one per ingredient safety list; the last three were added 2026-12-09 so every routine rule has a tag to test) |
+| IngredientTag | `RETINOID`, `EXFOLIATING_ACID`, `SALICYLIC_ACID`, `HYDROQUINONE`, `BENZOYL_PEROXIDE`, `VITAMIN_C`, `DRYING_CLEANSING_AGENT`, `FRAGRANCE`, `MINERAL_UV_FILTER`, `PREGNANCY_AVOID`, `PREGNANCY_PREFERRED` (one per ingredient safety list; the last two were added 2026-12-13 for R-PREG-03 and 04) |
 | SearchStatus | `DONE`, `NO_MATCH`, `FAILED` |
 | RoutineStatus | `PLANNED`, `PATCH_TESTING`, `IN_USE`, `STOPPED` |
 

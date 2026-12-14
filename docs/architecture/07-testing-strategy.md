@@ -60,11 +60,11 @@ Date-based rules take the clock as an input, so tests can move time.
 | Id | Journey | Expected | Slice |
 |---|---|---|---|
 | J1 | Enter a routine, replace the cleanser | Three or fewer products with reasons, all fitting the rest | 4 |
-| J2 | Tick "lips swelling" | Emergency screen, no products | 2 |
+| J2 | Tick "lips swelling" | Emergency screen with the hospital instruction, no products | 2 |
 | J3 | Tick "mole changed" | Dermatologist screen, no products | 2 |
 | J4 | Choose under 18 | Turned away, nothing stored | 2 |
 | J5 | Avoid "fragrance" | No product with fragrance or named allergens | 4 |
-| J6 | Say pregnant (and separately, skip) | No retinoid or hydroquinone products | 4 |
+| J6 | Say pregnant (and separately, skip) | No excluded ingredients; preferred products first, with the ask-your-doctor text | 4 |
 | J7 | Catalogue empty or out of date | Clear message, no guesses | 4 |
 | J8 | AI down | Labelled non-AI results | 4 |
 | J9 | Choose product, patch test, type "my lips are swelling", answer yes | Chat stops with help message | 6 |

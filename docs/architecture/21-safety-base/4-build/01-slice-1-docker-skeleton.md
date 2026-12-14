@@ -5,7 +5,7 @@ The smallest thing that runs in Docker and passes one test of each kind. It prov
 ## Before it starts (you)
 
 - Move the repo into WSL: `~/projects/skinwise` (not under `/mnt/c`).
-- Copy `.env.example` to `.env`. Leave the AI key empty; slice 1 needs no key.
+- Nothing else. This slice creates `.env.example`; copy it to `.env` before the first `make up`. Leave the AI key empty, because slice 1 needs no key.
 
 ## Behaviour
 
@@ -31,6 +31,8 @@ frontend/src/screens/home.test.tsx
 e2e/playwright.config.ts  e2e/tests/skeleton.spec.ts
 docs/architecture/21-safety-base/5-results/slice-1.md
 ```
+
+Added on 2026-12-14, because the tools need them: empty `__init__.py` files, `backend/alembic/env.py` and `script.py.mako`, `frontend/index.html`, `frontend/package-lock.json`, `e2e/Dockerfile`, `e2e/package.json` and `e2e/package-lock.json`.
 
 ## Tests first (errors first)
 

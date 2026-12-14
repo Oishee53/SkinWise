@@ -1,6 +1,6 @@
 # Decisions
 
-Status: D-01 to D-12 accepted (D-03 to D-10 confirmed 2026-12-07). D-15 and D-17 to D-21 accepted 2026-12-08 with the scope change. D-13, D-14 and D-22 answered 2026-12-08; D-23 (four features) D-24 (warn about current products) and D-25 (loop-first build order) 2026-12-09; D-26 (rule changes from the safety sources) and D-27 (fixes from design review 2) and D-28 (preloaded catalogue) 2026-12-10. D-16 is replaced by D-18; D-07 is replaced by D-22. Medical rules still need a reviewer. Supervisor questions are in [04-open-questions.md](../1-discovery/04-open-questions.md).
+Status: D-01 to D-12 accepted (D-03 to D-10 confirmed 2026-12-07). D-15 and D-17 to D-21 accepted 2026-12-08 with the scope change. D-13, D-14 and D-22 answered 2026-12-08; D-23 (four features) D-24 (warn about current products) and D-25 (loop-first build order) 2026-12-09; D-26 (rule changes from the safety sources) and D-27 (fixes from design review 2) and D-28 (preloaded catalogue) 2026-12-10; D-29 (pregnancy rules) and D-30 (supervisor's "go") and D-31 (no emergency number) 2026-12-13. D-16 is replaced by D-18; D-07 is replaced by D-22. Medical rules still need a reviewer. Supervisor questions are in [04-open-questions.md](../1-discovery/04-open-questions.md).
 
 | Id | Decision | Reason | Other option | Status |
 |---|---|---|---|---|
@@ -32,6 +32,9 @@ Status: D-01 to D-12 accepted (D-03 to D-10 confirmed 2026-12-07). D-15 and D-17
 | D-26 | Five rule changes from [09-safety-sources.md](../../09-safety-sources.md): (1) new emergency signs R-EMG-05 to 07, wider R-EMG-01 and 02; (2) hydroquinone is never suggested (R-HQ-01); (3) a product with any reaction is never suggested again (**amends D-14**); (4) the 8-week stop is for acne only; (5) perioral dermatitis stops with no products (R-DERM-08), and golden crusted sores join R-DERM-01. Source links added to the rules | Public sources showed gaps; owner chose "apply all five" | Keep the rules as drafted | Accepted 2026-12-10; not clinically reviewed |
 | D-27 | Apply the safety, stuck-state and stale-text fixes of [design review 2](03-design-review-2.md). The ones that change behaviour: a waiting safety question blocks the gate; "start using" re-checks safety; one new product at a time applies to every choice; **all routine rules move into slice 3a (amends D-25)** | Review findings; owner chose "apply fixes" | Fix later; leave the gaps | Accepted 2026-12-10; the loop moves from day 20.5 to 22.5 |
 | D-28 | The catalogue is filled only by `make seed`; a search reads the database and answers in the same request, with no background task or polling. AI calls in a search are not retried. **Amends D-10 and D-03** | Saves about 1.5 days inside the loop | Fetch while the user waits | Accepted 2026-12-10. `make seed` must be run at least weekly |
+| D-29 | Pregnancy rules widened from five articles the owner supplied: AHA acids excluded too (R-PREG-02); a pregnancy avoid list (R-PREG-03); products with azelaic acid, niacinamide, vitamin C or hyaluronic acid listed first (R-PREG-04). Parabens, phthalates and fragrance not added. Shop and blog pages may only make a rule stricter or change the order | Owner's request | Follow the articles exactly, allowing low-strength acids | Accepted 2026-12-13 (owner confirmed the AHA block); the reviewer still has to sign |
+| D-30 | The supervisor gave the written "go" for all four features (D-23). Coding still waits for the owner's "start coding" | Playbook gate (Phase 3) | Start without it | Reported by the owner on 2026-12-13; the message itself is not stored here |
+| D-31 | Emergency signs (R-EMG-01 to 07) show "Go to the nearest hospital emergency department now. Do not wait." No phone number | 999 was not confirmed from an official page; the owner does not want a call instruction | "Consult a dermatologist" (the owner's first idea; rejected because it could delay urgent care); show 999 | Accepted 2026-12-13; the reviewer still has to sign |
 
 ### D-22 limits
 
@@ -51,6 +54,5 @@ Findings from the design reviews: [02-design-review.md](02-design-review.md) (20
 
 1. Supervisor: answers to the open questions, and a named reviewer for the medical rules.
 2. Weak sources: many rules are only partly supported or careful defaults (see [09](../../09-safety-sources.md), gaps). Official DGDA cosmetics rules and the NICE acne guideline could not be read.
-3. Confirm from an official page that 999 is the emergency number to show in Bangladesh.
-4. Owner: Claude Console spend limit and API key before slice 4d.
-5. Design review 2: the time and money findings (C) and cuts D2 to D6 are not decided. The plan is 31.5 days with 19 left.
+3. Owner: Claude Console spend limit and API key before slice 4d.
+4. Design review 2: the time and money findings (C) and cuts D2 to D6 are not decided. The plan is 31.5 days with 19 left.

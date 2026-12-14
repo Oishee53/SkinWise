@@ -76,10 +76,12 @@ Entering a routine does not need the safety gate. Searching, choosing and starti
 | 26 | A retinoid recognised in an unreadable list still triggers the clash rules, and the product is still listed as "could not check" | unit |
 | 27 | With any unknown product, "may a strong active be added" is no | unit |
 | 28 | Journey J14: a retinoid serum and no sunscreen shows the sunscreen warning | e2e |
+| 29 | Rosemary **oil** matches the pregnancy avoid list; rosemary **extract** does not | unit |
+| 30 | Azelaic acid is not tagged as an exfoliating acid; retinyl palmitate is tagged as a retinoid | unit |
 
 ## Done checklist
 
-- [ ] Tests 1 to 28 red first, then green; real output pasted in `5-results/slice-3a.md`.
+- [ ] Tests 1 to 30 red first, then green; real output pasted in `5-results/slice-3a.md`.
 - [ ] The lists and every name added are listed in the result file with their sources; all are marked unsigned.
 - [ ] No ingredient list or product name appears in the logs.
 - [ ] `make test` and `make e2e` pass; lint and types clean.

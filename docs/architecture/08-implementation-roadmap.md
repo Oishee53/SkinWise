@@ -1,6 +1,6 @@
 # 08 Implementation roadmap
 
-**Status: draft (Phase 4). The build order in section 2 was accepted by the owner on 2026-12-09 (D-25); the rest awaits the supervisor's "go". No code or tests exist.** The slice plans are in the `4-build/` folder of each feature: [A](21-safety-base/4-build/README.md), [B](22-my-routine/4-build/README.md), [C](23-find-products/4-build/README.md), [D](24-after-you-start/4-build/README.md). Sizes are my guesses and do not include reviews, Docker verification or fixing.
+**Status: draft (Phase 4). The build order in section 2 was accepted by the owner on 2026-12-09 (D-25); the supervisor's "go" was received (D-30). No code or tests exist.** The slice plans are in the `4-build/` folder of each feature: [A](21-safety-base/4-build/README.md), [B](22-my-routine/4-build/README.md), [C](23-find-products/4-build/README.md), [D](24-after-you-start/4-build/README.md). Sizes are my guesses and do not include reviews, Docker verification or fixing.
 
 ## 1. All slices
 
@@ -93,7 +93,7 @@ I ask before each **feature** starts coding (not before every slice) unless you 
 | You | Send the question list to the supervisor (reply due 12 December) |
 | Supervisor | Answers, a named medical reviewer, one written "go" for all four features |
 | You | Say "start coding" |
-| You | Move the repo into WSL (`~/projects/skinwise`) and copy `.env.example` to `.env` (slice 1) |
+| You | Move the repo into WSL (`~/projects/skinwise`); once slice 1 has created `.env.example`, copy it to `.env` |
 | You | Approve the Skinnora category map and Korean brand list (slice 4a) |
 | You | Claude Console spend limit and API key in `.env` (before 4d) |
 

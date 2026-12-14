@@ -1,6 +1,6 @@
 # Feature B build plan (Phase 4 draft)
 
-**Status: draft. No code and no tests are written until the supervisor's written "go" and your "start coding".** Needs feature A (slices 1, 2a, 2b, 2c) finished first. Slice 3b also needs slice 4a of feature C.
+**Status: draft. No code and no tests are written until your "start coding".** The supervisor's written "go" was received (D-30). Needs feature A (slices 1, 2a, 2b, 2c) finished first. Slice 3b also needs slice 4a of feature C.
 
 Slice 3 from the build order (D-18) was too big for one slice, so it is cut in two. Each part still goes from input to a visible result.
 

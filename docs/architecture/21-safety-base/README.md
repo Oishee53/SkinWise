@@ -20,7 +20,7 @@ Build slices (D-18): **1** Docker walking skeleton; **2** account, age gate, ski
 | Phase | State |
 |---|---|
 | 1 Discover, 2 Design | Done, in the shared folder `20-skinwise-mvp` |
-| 3 Decide + approve | Waiting for the supervisor's written "go" (D-23: one "go" for all four features) |
+| 3 Decide + approve | Supervisor's written "go" received (reported by the owner on 2026-12-13, D-30) |
 | 4 Slice + plan | **Drafted 2026-12-09** in [`4-build/`](4-build/README.md): slices 1, 2a, 2b, 2c. Not approved |
 | 5 to 10 | Not started. Phase 5 (Dockerize) is slice 1 |
 
@@ -32,5 +32,4 @@ Journeys J2, J3, J4 pass in the browser. Every safety rule has a test for each b
 
 - A named reviewer signs the safety rules (question 1). Until then, test data only.
 - Sources are in [09-safety-sources.md](../09-safety-sources.md); several rules are only partly supported. Still unread: official DGDA rules.
-- Confirm 999 from an official page before it is shown to users.
 - Move the repo into WSL before slice 1.

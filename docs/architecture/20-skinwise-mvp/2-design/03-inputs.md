@@ -29,7 +29,7 @@ Pre-filled from last time.
 
 | Question | Answers | "Yes" does | "Skip" does |
 |---|---|---|---|
-| Pregnant, breastfeeding or trying? | yes, no, skip | R-PREG-01, R-PREG-02 | Same as yes |
+| Pregnant, breastfeeding or trying? | yes, no, skip | R-PREG-01 to R-PREG-04 | Same as yes |
 | Using a prescribed skin product? | yes, no, skip | R-RX-01 | Same as yes |
 | Taking isotretinoin now? | yes, no | R-DERM-06 | Not allowed |
 | Finished isotretinoin in the last 12 months? | yes, no, skip | R-ISO-01 | Same as yes |
@@ -56,7 +56,7 @@ Pre-filled from last time.
 - A typed avoid entry that matches no known name is kept and matched as exact text, and the user is told it was not recognised.
 - Version 1 has no "2 quick questions" for skin type: the user picks "not sure".
 - Sensitive skin drives no exclusion yet (open question 22).
-- "Prefer mineral sunscreen" (R-PREG-01) is applied by code: matching sunscreens are listed first after the AI orders them.
+- "Prefer mineral sunscreen" (R-PREG-01) and "preferred ingredients first" (R-PREG-04) are applied by code, after the AI orders the products: mineral sunscreens first, then products with a preferred ingredient, then the rest.
 
 ## The two buttons
 

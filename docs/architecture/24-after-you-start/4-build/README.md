@@ -1,6 +1,6 @@
 # Feature D build plan (Phase 4 draft)
 
-**Status: draft. No code and no tests are written until the supervisor's written "go" and your "start coding".** Needs feature A, slice 3a of feature B and slices 4a to 4c of feature C (D-25). Slice 6c also needs the AI adapter from slice 4d.
+**Status: draft. No code and no tests are written until your "start coding".** The supervisor's written "go" was received (D-30). Needs feature A, slice 3a of feature B and slices 4a to 4c of feature C (D-25). Slice 6c also needs the AI adapter from slice 4d.
 
 Slices 6 and 7 from the build order (D-18) are cut into five. The reaction report is built first with pick lists (no AI); the typed chat is added on top, so it can be cut without losing the safety behaviour.
 

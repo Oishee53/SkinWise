@@ -6,6 +6,8 @@ Sources behind the fixed safety rules in [05-guardrails-and-security.md](05-guar
 
 **Update 2026-12-10:** the owner accepted five changes and the source links (decision D-26), and they are now in 05. The text below describes the rules **as they were before** those changes. Suggestions not listed in D-26 have not been applied.
 
+**Update 2026-12-13:** the owner supplied five pregnancy articles (S-53 to S-57), applied as decision D-29. See the end of section 4.
+
 It extends the first-pass notes in [research/](20-skinwise-mvp/1-discovery/research/README.md). Where it disagrees with them or with 05, it says so.
 
 ## How to read the verdicts
@@ -29,7 +31,7 @@ It extends the first-pass notes in [research/](20-skinwise-mvp/1-discovery/resea
 
 ## Source register
 
-Trust tiers: **Reg** = regulator or national health body; **Prof** = professional body; **Peer** = peer-reviewed article; **Hosp** = major hospital; **Gov-2** = government agency summarising another country's law.
+Trust tiers: **Reg** = regulator or national health body; **Prof** = professional body; **Peer** = peer-reviewed article; **Hosp** = major hospital; **Gov-2** = government agency summarising another country's law; **Shop/blog** = a shop, clinic, blog or trade-show page, which is not a medical authority.
 
 "Page date" is the date the page itself shows. NHS pages marked "overdue" are past their own review date.
 
@@ -87,6 +89,11 @@ Trust tiers: **Reg** = regulator or national health body; **Prof** = professiona
 | S-50 | US FDA | FDA warns consumers of skin products containing mercury and/or hydroquinone | https://www.fda.gov/consumers/health-fraud-scams/fda-warns-consumers-skin-products-containing-mercury-andor-hydroquinone | 2026-08 | 2026-12-10 | Reg |
 | S-51 | nidirect (Northern Ireland government) | Angioedema | https://www.nidirect.gov.uk/conditions/angioedema | not shown | 2026-12-10 | Reg |
 | S-52 | Korea MFDS | Cosmetics approval process (English) | https://www.mfds.go.kr/eng/wpge/m_24/de011014l001.do | not shown | 2026-12-10 | Reg |
+| S-53 | Depology (skincare shop) | What skincare ingredients to avoid during pregnancy | https://depology.com/blogs/news/what-skincare-ingredients-to-avoid-during-pregnancy | 2023-03 | 2026-12-13 | Shop/blog |
+| S-54 | Lazada (online marketplace, Philippines) | Skincare and body care ingredients to avoid when pregnant | https://parenting.lazada.com.ph/skincare-and-body-care-ingredients-to-avoid-when-pregnant-a-safety-guide-ph/ | 2026-10 | 2026-12-13 | Shop/blog |
+| S-55 | Clean Conscious Beauty (blog by a doctor) | Ingredients to use or avoid in anti-aging skincare during pregnancy | https://www.cleanconsciousbeauty.com/ingredients-to-use-or-avoid-in-anti-aging-skincare-during-pregnancy/ | not shown | 2026-12-13 | Shop/blog |
+| S-56 | Skintology (clinic that sells products) | Skincare to avoid during pregnancy | https://www.skintologyhealth.com/blog/skincare-to-avoid-during-pregnancy | no year shown | 2026-12-13 | Shop/blog |
+| S-57 | America's Beauty Show (trade show) | Pregnancy safe skincare: ingredients to avoid and to add | https://www.americasbeautyshow.com/blogs/in-the-loop/pregnancy-safe-skincare-the-ingredients-to-avoid-and-the-ones-to-add-to-your-routine | not shown | 2026-12-13 | Shop/blog |
 
 S-18 also loads at the address used in 05 (`https://www.aad.org/public/diseases/acne/DIY/wont-clear`, checked 2026-12-10).
 
@@ -169,6 +176,27 @@ This agrees with research note 05 and settles its open point: teen acne treatmen
 "Skipped counts as yes" is a design choice; no source covers it.
 
 This confirms what research note 02 marked "not verified": the AAD page itself limits salicylic acid only above 2%.
+
+### Articles supplied by the owner (2026-12-13)
+
+Shop and blog pages. **They are used only to make a rule stricter or to change the order of results, never to allow something.**
+
+| Topic | What they say | What SkinWise does |
+|---|---|---|
+| Retinoids | All five: avoid | Already excluded (R-PREG-01) |
+| Hydroquinone | Four say avoid; S-53 lists it but reports no direct link | Already excluded for everyone (R-HQ-01) |
+| Mineral sunscreen | All five suggest it | Already preferred (R-PREG-01) |
+| Oxybenzone and other chemical filters | S-53, S-54, S-56, S-57 say avoid; S-54 also names octinoxate, homosalate, avobenzone | Added to R-PREG-03 |
+| Essential oils | S-53, S-54, S-56: avoid some; the lists differ. AAD [S-23] says use sparingly | All the named oils added to R-PREG-03 |
+| Bakuchiol | S-55 only, and it contradicts itself | Added to R-PREG-03, to be careful |
+| Salicylic acid | Avoid high strength; S-54 allows wash-off up to 2% | Stays excluded (R-PREG-02) |
+| AHA acids | S-54: low strength; S-55: under 10% | **Stricter:** excluded, because labels often give no strength |
+| Azelaic acid, vitamin C, niacinamide, hyaluronic acid | Suggested (S-53, S-54, S-55, S-57); azelaic acid also in [S-43] | Listed first (R-PREG-04) |
+| Parabens | S-53: avoid; S-56: evidence inconclusive | **Not added:** weak and conflicting |
+| Phthalates, formaldehyde, ammonia, toluene | S-56, S-57: avoid; mostly nail and hair products | **Not added:** SkinWise does not suggest those |
+| Fragrance | S-57 only, unclear | **Not added:** the user can put it on the avoid list |
+
+**Limits:** read by an AI tool on 2026-12-13, not checked line by line. Only S-55 is by a named doctor. The reviewer should open the links before signing.
 
 ## 5. Isotretinoin and prescription products
 
@@ -273,8 +301,8 @@ Research note 02 cites two NHS trust leaflets and a US university leaflet for 6 
 |---|---|---|---|
 | Expected irritation | Mild redness, dryness, peeling, stinging, mostly in the first weeks of a retinoid or acid | Use less often, moisturise; stop if severe | [S-17] [S-33] [S-34] [S-09] [S-31] |
 | Stop | Red, itchy or swollen where applied; hives; burning that does not settle | Wash off, do not use again; see a doctor if severe or not relieved | [S-17] [S-32] |
-| Emergency | Swelling of face, eyes, lips or tongue, tight throat, trouble breathing, faintness | 999 | [S-32] [S-01] [S-02] |
-| Emergency | Spreading blistering or peeling rash, mouth or eye sores | 999 | [S-06] |
+| Emergency | Swelling of face, eyes, lips or tongue, tight throat, trouble breathing, faintness | Emergency screen | [S-32] [S-01] [S-02] |
+| Emergency | Spreading blistering or peeling rash, mouth or eye sores | Emergency screen | [S-06] |
 
 **Suggested rule:** keep R-DERM-07 as a careful default and re-source it: severe or unrelieved reaction [S-17], severe irritation [S-31]. Move spreading blisters or peeling to emergency.
 
@@ -352,7 +380,9 @@ The table of about 30 ingredients planned in slice 4e is not written yet, so it 
 | R-DERM-06 | S-10 | PARTLY SUPPORTED |
 | R-DERM-07 | S-17, S-31, S-32, S-06 | PARTLY SUPPORTED |
 | R-PREG-01 | S-16, S-23, S-22, S-43 | SUPPORTED |
-| R-PREG-02 | S-23, S-09, S-43 | PARTLY SUPPORTED |
+| R-PREG-02 | S-23, S-09, S-43, S-54, S-55 | PARTLY SUPPORTED (stricter than the sources) |
+| R-PREG-03 | S-53 to S-57, S-23 | NO GOOD SOURCE FOUND (shop and blog pages only) |
+| R-PREG-04 | S-43, S-23, S-53 to S-55, S-57 | PARTLY SUPPORTED |
 | R-ISO-01 | S-40, S-41, S-10 | PARTLY SUPPORTED |
 | R-RX-01 | S-09, S-31, S-28 | PARTLY SUPPORTED |
 | R-PROC-01 | S-25, S-42, S-44 | PARTLY SUPPORTED |
@@ -381,7 +411,7 @@ Totals (33 rules): 12 SUPPORTED, 19 PARTLY SUPPORTED, 2 NO GOOD SOURCE FOUND.
 - [S-46] says Bangladesh has no general list of banned or restricted cosmetic ingredients. This is a foreign trade agency's summary, **not** confirmed from a Bangladeshi official text.
 - Consequence: EU limits and lists are the best available reference, and a product sold in Bangladesh cannot be assumed to follow them. Some imported lightening products have contained undisclosed steroids or mercury [S-26] [S-50]. An ingredient list may not reveal this.
 - No Bangladeshi clinical guideline on skincare safety was found.
-- The emergency number 999 was seen only in news and search results, not on an official page that loaded. **Confirm before showing it to users.**
+- The emergency number 999 was seen only in news and search results, not on an official page that loaded. SkinWise therefore shows no number; it sends the user to a hospital emergency department (D-31). NHS advice quoted here to call 999 is what those sources say, not app text.
 - Korea: MFDS requires evaluation or a report before sale for "functional cosmetics" (including whitening, wrinkle, UV protection and acne claims) [S-52]. A Korean functional claim is not a statement that a product suits a particular person. The MFDS lists of banned and restricted ingredients and its allergen labelling rule were not read.
 
 ## Gaps

@@ -4,7 +4,7 @@
 
 | Failure | Behaviour | User sees |
 |---|---|---|
-| Safety check cannot run (API or database down) | Fail closed: no products | "We cannot check safety right now. If you have swelling of the face or lips, trouble breathing or an eye injury, call 999." (text is built into the frontend) |
+| Safety check cannot run (API or database down) | Fail closed: no products | "We cannot check safety right now. If you have swelling of the face or lips, trouble breathing or an eye injury, go to the nearest hospital emergency department now." (text is built into the frontend) |
 | Skinnora unreachable, slow or refuses during `make seed` | Failed pages are skipped and stored data is kept; 10-second limit per page; the command ends with an error if more than half fail | Stored results with an "as of" date, until they are too old |
 | Skinnora page layout changed | Parser returns "no ingredients", product excluded; error logged with the link | Fewer results; never a guessed list |
 | No product of the category has a current price and a current readable list (not seeded, seeded too long ago, or the shop's layout changed) | Run is `FAILED`, never `NO_MATCH` | "Product information is unavailable, try later" |

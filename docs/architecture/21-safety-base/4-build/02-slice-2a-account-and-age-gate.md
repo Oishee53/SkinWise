@@ -5,7 +5,7 @@ Needs slice 1. Flow 1 in [01-flows.md](../../20-skinwise-mvp/2-design/01-flows.m
 ## Behaviour
 
 1. The first screen asks the age band: under 18, 18 to 49, 50+.
-2. **Under 18:** a "turned away" page with the emergency line and "ask a parent or see a doctor". Nothing is stored and no request is sent.
+2. **Under 18:** a "turned away" page with the hospital emergency instruction and "ask a parent or see a doctor". Nothing is stored and no request is sent.
 3. Otherwise the user registers with email and password (at least 10 characters). The age band is stored; a birth date never is. A session cookie is set (`HttpOnly`, `SameSite=Lax`, 7 days). Only a hash of the token is stored.
 4. Log in, log out, and see who is logged in (`GET /api/me`).
 5. Five wrong passwords lock that account for 15 minutes.
@@ -34,7 +34,7 @@ docs/architecture/21-safety-base/5-results/slice-2a.md
 | # | Test | Kind |
 |---|---|---|
 | 1 | `test_under_18_is_turned_away`: the API refuses an under-18 registration and no user or session row exists | integration |
-| 2 | The age gate screen for under 18 shows the emergency line and sends no request | component |
+| 2 | The age gate screen for under 18 shows the hospital emergency instruction and sends no request | component |
 | 3 | A password shorter than 10 characters is refused | unit |
 | 4 | An email already used is refused with a message on the form | integration |
 | 5 | A state-changing request without a JSON content type, or from a wrong origin, is refused | integration |

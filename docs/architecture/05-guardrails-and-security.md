@@ -12,9 +12,11 @@ All rules live in one file, `backend/app/domain/safety_rules.py`, each with id, 
 
 ### Stop rules
 
+**Emergency screen text (D-31):** "Go to the nearest hospital emergency department now. Do not wait." No phone number is shown anywhere in the app. The same instruction is used wherever an emergency line is mentioned.
+
 | Id | When | Outcome | Source | Signed |
 |---|---|---|---|---|
-| R-AGE-01 | Under 18 | Turned away (emergency line still shown) | Owner decision: product scope. Partly: [AAD tweens and teens](https://www.aad.org/news/dermatologist-guide-skincare) | |
+| R-AGE-01 | Under 18 | Turned away (the hospital emergency instruction is still shown) | Owner decision: product scope. Partly: [AAD tweens and teens](https://www.aad.org/news/dermatologist-guide-skincare) | |
 | R-EMG-01 | Swelling of face, lips, mouth, tongue or throat, a tight throat, or trouble swallowing | EMERGENCY | [NHS angioedema](https://www.nhs.uk/conditions/angioedema/), [NHS anaphylaxis](https://www.nhs.uk/conditions/anaphylaxis/) | |
 | R-EMG-02 | Trouble breathing, or blue, grey or pale lips or skin | EMERGENCY | [NHS anaphylaxis](https://www.nhs.uk/conditions/anaphylaxis/) | |
 | R-EMG-03 | Eye injury or chemical in the eye | EMERGENCY | [NHS eye injuries](https://www.nhs.uk/conditions/eye-injuries/) | |
@@ -36,7 +38,9 @@ All rules live in one file, `backend/app/domain/safety_rules.py`, each with id, 
 | Id | When | Effect | Source | Question |
 |---|---|---|---|---|
 | R-PREG-01 | Pregnant, breastfeeding, trying, **or skipped** | Exclude retinoids and hydroquinone; prefer mineral sunscreen | [AAD pregnancy](https://www.aad.org/public/everyday-care/skin-care-secrets/routine/pregnancy-skin-care) | 6 |
-| R-PREG-02 | Same | Also exclude salicylic acid and benzoyl peroxide until a limit is set | Careful default, stricter than [NHS](https://www.nhs.uk/medicines/benzoyl-peroxide/) | 7 |
+| R-PREG-02 | Same | Also exclude salicylic acid, benzoyl peroxide and exfoliating (AHA) acids, whatever the strength, because labels often do not state it | Careful default, stricter than [NHS](https://www.nhs.uk/medicines/benzoyl-peroxide/) and the articles in [09](09-safety-sources.md), which allow low strengths | 7 |
+| R-PREG-03 | Same | Also exclude the **pregnancy avoid** list: oxybenzone, octinoxate, homosalate, avobenzone; rosemary, sage, clary sage, jasmine and juniper oils; bakuchiol | Careful default from shop and blog articles ([09](09-safety-sources.md), S-53 to S-57), not from a health body | |
+| R-PREG-04 | Same | Excludes nothing. Lists products with a **pregnancy preferred** ingredient first (azelaic acid, niacinamide, vitamin C, hyaluronic acid) and adds the fixed text "Ask your doctor before using a new product if you are pregnant, breastfeeding or trying" | Azelaic acid: [review](https://pmc.ncbi.nlm.nih.gov/articles/PMC9823189/); the others: shop and blog articles | |
 | R-ISO-01 | Finished isotretinoin less than 12 months ago | Exclude exfoliating acids and retinoids | Partly: [JAMA Dermatology review](https://jamanetwork.com/journals/jamadermatology/fullarticle/2632046) discusses waiting times; 12 months is a careful default | 8 |
 | R-RX-01 | Uses a prescribed skin product | No targeted actives; basics only; "ask your prescriber" | Careful default; partly [NHS](https://www.nhs.uk/medicines/benzoyl-peroxide/) | 9 |
 | R-PROC-01 | Skin procedure in the last 4 weeks | No targeted actives | Partly: [AAD microneedling](https://www.aad.org/member/clinical-quality/clinical-care/emerging-diseases/viral-trends/microneedling), [chemical peel review](https://pmc.ncbi.nlm.nih.gov/articles/PMC3047741/). 4 weeks is a careful default | for reviewer |
@@ -68,7 +72,7 @@ All rules live in one file, `backend/app/domain/safety_rules.py`, each with id, 
 | R-BAL-01 | A drying cleanser or targeted product (salicylic acid, benzoyl peroxide, strong sulfates) | The routine must include a moisturiser; a cleanser without these is preferred next to a drying targeted product | Partly: [AAD retinoids](https://www.aad.org/public/everyday-care/skin-care-secrets/anti-aging/retinoid-retinol) |
 | R-SUN-01 | Retinoid or acid | A morning sunscreen must be in the routine, started before the active | [AAD retinoids](https://www.aad.org/public/everyday-care/skin-care-secrets/anti-aging/retinoid-retinol), [FDA alpha hydroxy acids](https://www.fda.gov/cosmetics/cosmetic-ingredients/alpha-hydroxy-acids) |
 | R-UNK-01 | A current product has no readable ingredient list | Say the check is incomplete; suggest and accept no product with a strong active. Recognised ingredients in a partial list still count in the clash rules | Careful default |
-| R-CUR-01 | A product the user already uses contains an ingredient that their newest safety answers exclude (R-PREG-01, R-PREG-02, R-ISO-01, R-RX-01, R-PROC-01, R-COND-01, R-COND-02), or that is on their avoid list (R-ALG-01), or hydroquinone for any user (R-HQ-01, needs no safety answers) | A warning in its own section: "Ask your doctor or pharmacist whether this suits you". It never tells the user to stop and never diagnoses. A skipped answer is worded "you did not answer, so we assume yes". Uses the newest assessment whatever its age; none, or a stop, means "answer the safety questions again to see these". Ingredient tags only: the product's category alone triggers nothing | Owner decision D-24; wording for the reviewer |
+| R-CUR-01 | A product the user already uses contains an ingredient that their newest safety answers exclude (R-PREG-01 to R-PREG-03, R-ISO-01, R-RX-01, R-PROC-01, R-COND-01, R-COND-02), or that is on their avoid list (R-ALG-01), or hydroquinone for any user (R-HQ-01, needs no safety answers) | A warning in its own section: "Ask your doctor or pharmacist whether this suits you". It never tells the user to stop and never diagnoses. A skipped answer is worded "you did not answer, so we assume yes". Uses the newest assessment whatever its age; none, or a stop, means "answer the safety questions again to see these". Ingredient tags only: the product's category alone triggers nothing | Owner decision D-24; wording for the reviewer |
 
 Problems in the user's **current** routine are shown as warnings with the reason; SkinWise does not change anything on its own. If a block rule is broken, the screen offers "Start from scratch".
 
@@ -89,7 +93,7 @@ A rule marked "partly", "careful default" or "design choice" is not fully proven
 
 Exclusion rules never depend on the C5 explanation table. Their names and synonyms are constants in `backend/app/domain/ingredient_lists.py`, with a source and sign-off like the rules, so they cannot be empty or unloaded.
 
-- Lists: retinoids, hydroquinone, exfoliating acids, salicylic acid (including its common salts and willow bark), benzoyl peroxide, vitamin C and its derivatives, drying cleansing agents, fragrance (the words "fragrance" and "parfum" plus the named EU allergens).
+- Lists: retinoids (every form, including retinyl esters, retinaldehyde, adapalene, tazarotene and trifarotene), hydroquinone, exfoliating acids (azelaic acid is **not** one), salicylic acid (including its common salts and willow bark), benzoyl peroxide, vitamin C and its derivatives, drying cleansing agents, fragrance (the words "fragrance" and "parfum" plus the named EU allergens), pregnancy avoid (R-PREG-03; for plants only the **oil** counts, not an extract) and pregnancy preferred (R-PREG-04).
 - The user's own pasted ingredient lists are matched against the same lists.
 - Label names are normalised before matching: case, spacing, percentages, bracketed alternatives such as "Aqua (Water)". Commas inside a name ("1,2-Hexanediol") do not split it.
 - "No targeted actives" means: no `TARGETED` category, and no ingredient from the retinoid, acid, hydroquinone or benzoyl peroxide lists. "Basics only" means cleanser, moisturiser and sunscreen that pass this.

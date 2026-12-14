@@ -15,7 +15,7 @@ At the start of the slice, check against the current Anthropic SDK documentation
 1. Step 7 of the search: one `shortlist` call for the category. It sends skin details, goals, climate, ingredient names of the products being kept (for the user's own pasted lists, only names found on the safety lists), and the candidates (id, name, price, ingredient names). It sends **no** safety answers, no email, no free text, no typed product names.
 2. Candidate text from the shop is passed as data in its own field. The model has no tools.
 3. The answer must be a typed object: every candidate id in order, and a reason and caution for the top 3. Code checks that ids were in the input, with no duplicates and no empty answer; a reason is cut to 300 characters and dropped if it contains a link.
-4. Results show "AI explanation" on the reason. Patch-test and safety cautions stay code-written text. Up to 3 products are shown.
+4. Results show "AI explanation" on the reason. Patch-test and safety cautions stay code-written text. The pregnancy order (R-PREG-01, R-PREG-04) is applied by code after the AI's order. Up to 3 products are shown.
 5. If the call times out (30 s, no retry), is refused, is cut short, or is invalid, or a limit is reached (30 calls per user per hour, 200 per day for the app), that search uses the price order from 4b with a banner: "AI explanation is unavailable".
 6. Each call logs the job, model, duration, stop reason and token counts. Never prompts or answers.
 7. `LLM_PROVIDER=fake` gives a deterministic fake for tests; `claude` uses the real model (`claude-opus-5-5` in `LLM_MODEL`).

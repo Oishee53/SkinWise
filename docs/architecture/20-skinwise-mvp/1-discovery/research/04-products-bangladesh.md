@@ -7,7 +7,7 @@ Status: first pass. Weakest area so far; needs more work.
 
 | Option | Pros | Cons |
 |---|---|---|
-| Local online shops named in the flowchart (e.g. "Skinsora", "SkincareBD") and brand sites | Real BDT prices and stock | Need to check each site's terms of use before scraping; ingredient lists may be missing or copied wrong |
+| Local online shops named in the flowchart (e.g. "Skinnora", "SkincareBD") and brand sites | Real BDT prices and stock | Need to check each site's terms of use before scraping; ingredient lists may be missing or copied wrong |
 | Open Beauty Facts (see research 03) | Open licence, API | Unknown coverage of Bangladeshi market; no prices or stock |
 | Own curated database (team adds products by hand) | Highest quality, verified ingredients | Slow to build, needs maintenance |
 | Live web search by the AI agent | Wide coverage | Hard to verify; risk of wrong prices or ingredients |

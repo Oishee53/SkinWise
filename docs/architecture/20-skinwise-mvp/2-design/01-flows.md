@@ -7,7 +7,7 @@ Every flow shows who calls whom, what is stored and what can fail.
 ```mermaid
 flowchart TD
   S[Open app] -->|choose age band| G{18 or over?}
-  G -->|no| X["Turned away. Emergency line shown. Nothing stored"]
+  G -->|no| X["Turned away. Hospital emergency text shown. Nothing stored"]
   G -->|"yes: email, password"| R[POST /api/auth/register]
   R -->|"store user, start session"| P[A1 profile]
   R -->|"email already used or weak password"| E["Message on the form"]
@@ -22,12 +22,12 @@ flowchart TD
   F30 -->|submit| C
   F -->|submit| C[POST /api/safety/assessments]
   C -->|"run rules, store assessment"| O{Strongest outcome}
-  O -->|EMERGENCY| EM["Call 999 now. End"]
+  O -->|EMERGENCY| EM["Go to hospital emergency now. End"]
   O -->|SEE_DERMATOLOGIST| D["A4: reason, what to bring. End"]
   O -->|PROCEED_WITH_CAUTION| PC["Show what is excluded and why"]
   O -->|PROCEED| N["Two buttons: I have a routine / Start from scratch"]
   PC -->|continue| N
-  C -->|"API or database error"| FC["Cannot check safety: no products, 999 text"]
+  C -->|"API or database error"| FC["Cannot check safety: no products, hospital emergency text"]
 ```
 
 ## 3. "I have a routine" (routine entry and check)

@@ -19,7 +19,7 @@ Build slice (D-18): **3** current routine entry and routine check. Needs feature
 | Phase | State |
 |---|---|
 | 1 Discover, 2 Design | Done in the shared folder; the routine design was reviewed on 2026-12-10 |
-| 3 Decide + approve | Waiting for the "go" (D-23) |
+| 3 Decide + approve | Supervisor's written "go" received (reported by the owner on 2026-12-13, D-30) |
 | 4 Slice + plan | **Drafted 2026-12-09** in [`4-build/`](4-build/README.md): slices 3a and 3b. Not approved |
 | 5 to 10 | Not started |
 

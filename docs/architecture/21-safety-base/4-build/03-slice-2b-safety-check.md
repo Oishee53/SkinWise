@@ -5,12 +5,12 @@ Needs slice 2a. The riskiest slice: it holds the rules that decide "stop". Flow 
 ## Behaviour
 
 1. After login the user sees the safety form: twelve warning-sign questions (yes or no, never pre-filled, cannot be skipped) and the health questions (pre-filled from last time, with "skip" where the table allows it).
-2. Submitting runs the rules on the server and returns the strongest outcome: EMERGENCY ("Call 999 now"), SEE_DERMATOLOGIST (reason and what to bring), PROCEED_WITH_CAUTION (what is excluded and why) or PROCEED.
+2. Submitting runs the rules on the server and returns the strongest outcome: EMERGENCY ("Go to the nearest hospital emergency department now. Do not wait."), SEE_DERMATOLOGIST (reason and what to bring), PROCEED_WITH_CAUTION (what is excluded and why) or PROCEED.
 3. A stop ends the journey. Re-answering the questions is the only way back. Choosing "perioral dermatitis" as the skin condition is a stop (R-DERM-08): "see a doctor or pharmacist", no products.
 4. PROCEED and PROCEED_WITH_CAUTION show the two buttons ("I have a routine", "Start from scratch"). They lead to a "coming soon" page until features B and C exist.
 5. After 30 days, or when the user presses "Is there anything new?", every question is shown again with answers pre-filled, except the warning signs.
 6. **The safety gate** (a function other features will call): a search, choice or start is allowed only if the newest assessment, across all sessions, is PROCEED or PROCEED_WITH_CAUTION, was made in this login session, is under 12 hours old and uses the current rules version.
-7. A stop is saved, and then overrides any earlier "proceed". If saving a stop fails, the stop screen still shows. If saving a proceed fails, the user sees "we cannot check safety right now" with the 999 text, built into the frontend.
+7. A stop is saved, and then overrides any earlier "proceed". If saving a stop fails, the stop screen still shows. If saving a proceed fails, the user sees "we cannot check safety right now" with the hospital emergency instruction, built into the frontend.
 8. R-DERM-07 (reaction to a product) is not in this slice; feature D adds it to the same rule file.
 
 ## Files it may touch
@@ -48,7 +48,7 @@ The exclusions structure uses the tag names from the domain model (`RETINOID`, `
 | 5 | Each of R-EMG-01 to 07 alone gives EMERGENCY, and passes when "no" | unit |
 | 6 | Each of R-DERM-01 to 06, and R-DERM-08 (perioral dermatitis), alone gives SEE_DERMATOLOGIST, and passes when "no"; the condition question takes several answers, and eczema with perioral dermatitis is still a stop | unit |
 | 7 | Emergency and dermatologist together give EMERGENCY (strongest wins) | unit |
-| 8 | Each caution rule gives the right exclusions, and combined rules add up (R-PREG-01, R-PREG-02, R-ISO-01, R-RX-01, R-PROC-01, R-COND-01, R-COND-02) | unit |
+| 8 | Each caution rule gives the right exclusions, and combined rules add up (R-PREG-01 to 03, R-ISO-01, R-RX-01, R-PROC-01, R-COND-01, R-COND-02); R-PREG-04 sets a preference and excludes nothing | unit |
 | 9 | Every rule has a unique id and a source text | unit |
 | 10 | Gate: no assessment; a stop after a proceed; a proceed from another session; 11 h 59 min allowed and 12 h 00 min refused; an old rules version refused | unit |
 | 11 | A guarded route refuses after a stop and allows after a fresh proceed | integration |
@@ -56,7 +56,7 @@ The exclusions structure uses the tag names from the domain model (`RETINOID`, `
 | 13 | A forced database error leaves no answers in the log | integration |
 | 14 | `GET /api/safety/answers/latest`: no warning-sign answers returned; says when the answers are older than 30 days; one user never sees another's | integration |
 | 15 | Warning-sign inputs are empty on load; the form cannot be submitted until each is answered | component |
-| 16 | The emergency and dermatologist screens show; an API failure shows the fail-closed text with 999 | component |
+| 16 | The emergency and dermatologist screens show; an API failure shows the fail-closed text with the hospital instruction; no phone number is shown | component |
 | 17 | After 30 days, or "anything new", every section is expanded and pre-filled except warning signs | component |
 | 18 | Journeys J2 (lips swelling), J3 (mole changed), and the 30-day form | e2e |
 

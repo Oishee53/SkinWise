@@ -1,6 +1,6 @@
 # Feature A build plan (Phase 4 draft)
 
-**Status: draft. No code and no tests are written until the supervisor's written "go" and your "start coding".** The plan may change when the supervisor answers.
+**Status: draft. No code and no tests are written until your "start coding".** The supervisor's written "go" was received (D-30).
 
 Feature A has four slices. Slice 2 from the build order (D-18) was too big for one slice, so it is cut into 2a, 2b and 2c. Slices 3 to 7 keep their numbers.
 
