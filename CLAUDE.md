@@ -38,5 +38,5 @@ SkinWise is an AI skincare agent. Safety comes first: fixed rules decide red fla
 ## Environment
 
 - Windows 11 with Docker Desktop on the WSL2 backend (Ubuntu-22.04).
-- From Phase 5 on, the repo lives in the WSL filesystem (`~/projects/skinwise`), not under `/mnt/c`.
-- `make` commands run inside Ubuntu/WSL.
+- The repo lives in `C:\Users\Masum\Desktop\SkinWise` (owner's decision, 2026-12-15). Work only there. The old WSL copy `~/projects/skinwise` is stale: do not use it.
+- `make` commands run inside Ubuntu/WSL from `/mnt/c/Users/Masum/Desktop/SkinWise` (slower than the WSL disk, but tested: `make test` and `make e2e` pass there).

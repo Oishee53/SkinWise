@@ -50,12 +50,14 @@ Added on 2026-12-14, because the tools need them: empty `__init__.py` files, `ba
 
 ## Done checklist
 
-- [ ] Tests 1 to 9 were red first, then green, with the real output pasted in `5-results/slice-1.md`.
-- [ ] `make up`, `make test`, `make e2e` pass after a rebuild without cache.
-- [ ] Containers run as a non-root user; web is bound to `127.0.0.1`; the API port is not published (checked with `docker compose config`).
-- [ ] `.env` is ignored by git; no secret anywhere in the repo or image.
-- [ ] Ruff, mypy strict, eslint and tsc strict pass in the containers.
-- [ ] Docs updated and the report of folders touched and not touched written.
+Results: [slice-1.md](../5-results/slice-1.md). Reviewed by a separate AI reviewer (9 findings; 1 to 8 fixed, 9 open), not yet by a person.
+
+- [x] Tests 1 to 9 were red first, then green, with the real output pasted in `5-results/slice-1.md`.
+- [x] `make up`, `make test`, `make e2e` pass after a rebuild without cache.
+- [x] Containers run as a non-root user; web is bound to `127.0.0.1`; the API port is not published (checked with `docker compose config`).
+- [x] `.env` is ignored by git; no secret anywhere in the repo or image.
+- [x] Ruff, mypy strict, eslint and tsc strict pass in the containers.
+- [x] Docs updated and the report of folders touched and not touched written.
 
 ## Not in this slice
 

@@ -1,0 +1,32 @@
+import { expect, test } from "@playwright/test";
+
+import { answerHealthNo, answerWarningSignsNo, registerAndOpenSafetyForm } from "./helpers";
+
+test("J3: a mole that changed sends the user to a dermatologist, with no products", async ({
+  page,
+}) => {
+  await registerAndOpenSafetyForm(page, "j3");
+  await answerWarningSignsNo(page);
+  await answerHealthNo(page);
+  await page.getByRole("group", { name: /A mole that changed/ }).getByLabel("Yes").check();
+
+  await page.getByRole("button", { name: "Check my answers" }).click();
+
+  await expect(page.getByRole("heading", { name: "Please see a doctor" })).toBeVisible();
+  await expect(page.getByText(/not a diagnosis/i)).toBeVisible();
+  await expect(page.getByText("What to bring")).toBeVisible();
+  await expect(page.getByRole("button", { name: "I have a routine" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Start from scratch" })).toHaveCount(0);
+});
+
+test("all answers no leads to the two buttons", async ({ page }) => {
+  await registerAndOpenSafetyForm(page, "proceed");
+  await answerWarningSignsNo(page);
+  await answerHealthNo(page);
+
+  await page.getByRole("button", { name: "Check my answers" }).click();
+
+  await expect(page.getByRole("button", { name: "I have a routine" })).toBeVisible();
+  await page.getByRole("button", { name: "Start from scratch" }).click();
+  await expect(page.getByText(/coming soon/i)).toBeVisible();
+});

@@ -62,12 +62,14 @@ The exclusions structure uses the tag names from the domain model (`RETINOID`, `
 
 ## Done checklist
 
-- [ ] Tests 1 to 18 red first, then green; output pasted in `5-results/slice-2b.md`.
-- [ ] Every rule branch has a test (blocking and passing).
-- [ ] Rules without a medical sign-off are listed in the result file; the stop-screen wording is marked draft.
-- [ ] `make test` and `make e2e` pass; lint and types clean.
-- [ ] The account-deletion test now also covers assessments.
-- [ ] Docs updated; report written.
+- [x] Tests 1 to 18 red first, then green; output in `5-results/slice-2b.md`. (Browser tests were not run red first; said there.)
+- [x] Every rule branch has a test (blocking and passing).
+- [x] Rules without a medical sign-off are listed in the result file; the stop-screen wording is marked draft.
+- [x] `make test` and `make e2e` pass; lint and types clean.
+- [x] The account-deletion test now also covers assessments.
+- [x] Docs updated; report written.
+
+Built 2026-12-15. Also touched, beyond the list above: `backend/app/config.py` (`enable_test_tools`), `backend/app/main.py`, `backend/app/api/test_tools.py`, `backend/app/adapters/db/tables.py`, `backend/tests/integration/test_account_deletion.py`, `frontend/src/api/client.ts`, `frontend/src/screens/routine-choice.tsx`, `safety-flow.tsx` and their tests, `e2e/tests/helpers.ts`. `home.tsx` was not touched. Not yet reviewed by anyone.
 
 ## Not in this slice
 

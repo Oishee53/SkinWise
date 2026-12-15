@@ -4,12 +4,12 @@ This is the Docker plan for Phase 5.
 
 | Service | Image base | Port on your machine | Depends on | Volume | Healthcheck |
 |---|---|---|---|---|---|
-| `web` | `node:22-slim` (Vite dev server) | `127.0.0.1:5173` | `api` healthy | source mounted; `node_modules` named volume | HTTP GET `/` |
+| `web` | `node:22-slim` (Vite dev server) | `127.0.0.1:5173` | `api` healthy | `src` and `index.html` mounted | HTTP GET `/` |
 | `api` | `python:3.12-slim` (uvicorn) | none | `db` healthy | source mounted | HTTP GET `/api/health` |
 | `db` | `postgres:16` | none | | `pgdata` | `pg_isready` |
 | `api-test` | backend `test` stage | none | `db` healthy | | profile `test` |
 | `web-test` | frontend `test` stage | none | | | profile `test` |
-| `e2e` | Playwright official image (pinned) | none | `web`, `api` | | profile `e2e` |
+| `e2e` | built from `e2e/Dockerfile` (Playwright image, pinned); reaches web as `skinwise-web` | none | `web`, `api` | | profile `e2e` |
 
 - The browser talks only to `web`; `web` forwards `/api` to `http://api:8000`.
 - Tests use a separate database name so they never touch your data.
@@ -23,8 +23,8 @@ This is the Docker plan for Phase 5.
 
 | Variable | Example | Used by | Secret |
 |---|---|---|---|
-| `POSTGRES_PASSWORD` | `change-me` | db, api | yes |
-| `DATABASE_URL` | `postgresql+psycopg://skinwise:change-me@db:5432/skinwise` | api | yes |
+| `POSTGRES_PASSWORD` | `change-me` (letters and digits only; run `make reset` after changing it) | db, api | yes |
+| `DATABASE_URL` | built by Compose from `POSTGRES_PASSWORD`; not set in `.env` | api | yes |
 | `ANTHROPIC_API_KEY` | empty | api | **yes** |
 | `LLM_PROVIDER` | `fake` or `claude` | api | no |
 | `LLM_MODEL` | `claude-opus-5-5` | api | no |

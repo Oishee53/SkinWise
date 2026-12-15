@@ -50,11 +50,15 @@ docs/architecture/21-safety-base/5-results/slice-2a.md
 
 ## Done checklist
 
-- [ ] Tests 1 to 14 red first, then green, output pasted in `5-results/slice-2a.md`.
-- [ ] `make test` and `make e2e` pass; lint and types clean.
-- [ ] A forced database error during register leaves no email or password in the log.
-- [ ] The account-deletion test is written so later slices can add their tables to it.
-- [ ] Docs updated; report written.
+- [x] Tests 1 to 14 red first, then green, output pasted in `5-results/slice-2a.md`. (The browser tests were not run red first; the results file says so.)
+- [x] `make test` and `make e2e` pass; lint and types clean.
+- [x] A forced database error during register leaves no email or password in the log.
+- [x] The account-deletion test is written so later slices can add their tables to it.
+- [x] Docs updated; report written.
+
+Results: [slice-2a.md](../5-results/slice-2a.md). Reviewed by a separate AI reviewer (12 findings; 10 fixed, 2 left for deployment), not yet by a person.
+
+Also touched, beyond the list above: `backend/app/adapters/db/tables.py`, the `__init__.py` files, `backend/app/main.py`, `backend/pyproject.toml`, `backend/tests/integration/conftest.py`, `frontend/src/api/client.ts`, `frontend/src/screens/account.tsx` (+ test), `frontend/src/app.test.tsx`, `frontend/vite.config.ts`.
 
 ## Not in this slice
 

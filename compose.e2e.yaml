@@ -1,0 +1,19 @@
+# Used only by `make e2e`. Fixed values here win over anything in .env.
+name: skinwise-e2e
+
+services:
+  db:
+    environment:
+      POSTGRES_DB: skinwise_e2e
+
+  api:
+    environment:
+      DATABASE_URL: postgresql+psycopg://skinwise:${POSTGRES_PASSWORD}@db:5432/skinwise_e2e
+      LLM_PROVIDER: fake
+      PRODUCT_SOURCE: fake
+      ANTHROPIC_API_KEY: ""
+      ENABLE_TEST_TOOLS: "true"
+
+  web:
+    # No port on your machine, so `make up` can stay running.
+    ports: !reset []
