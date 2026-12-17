@@ -1,6 +1,16 @@
 """Table definitions. The migrations in alembic/versions are the source of truth."""
 
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, MetaData, Table, Text, Uuid
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    MetaData,
+    Table,
+    Text,
+    Uuid,
+)
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 
 metadata = MetaData()
@@ -28,6 +38,24 @@ safety_assessments = Table(
     Column("rules_version", Text, nullable=False),
     Column("answers", JSONB, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
+)
+
+skin_profiles = Table(
+    "skin_profiles",
+    metadata,
+    Column("user_id", Uuid, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    Column("skin_type", Text, nullable=False),
+    Column("acne_prone", Text, nullable=False),
+    Column("dehydrated", Text, nullable=False),
+    Column("sensitive", Text, nullable=False),
+    Column("top_goal", Text, nullable=False),
+    Column("other_concerns", ARRAY(Text), nullable=False),
+    Column("weather", Text, nullable=False),
+    Column("air_conditioning", Boolean),
+    Column("avoid_list", JSONB, nullable=False),
+    Column("budget_bdt", Integer, nullable=False),
+    Column("version", Integer, nullable=False),
+    Column("updated_at", DateTime(timezone=True), nullable=False),
 )
 
 sessions = Table(

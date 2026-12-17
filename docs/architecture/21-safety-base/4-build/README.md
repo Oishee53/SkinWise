@@ -9,6 +9,7 @@ Feature A has four slices. Slice 2 from the build order (D-18) was too big for o
 | [1 Docker skeleton](01-slice-1-docker-skeleton.md) | Nothing visible yet; proves Docker, tests and the browser test work | none | 1 to 1.5 days |
 | [2a Account and age gate](02-slice-2a-account-and-age-gate.md) | Sign up, log in, turned away if under 18 | J4 | 1 day |
 | [2b Safety check](03-slice-2b-safety-check.md) | The safety questions, stop screens, the safety gate | J2, J3 | 2 to 3 days |
+| [2d Styling](05-slice-2d-styling.md) (draft, built before 2c) | Readable, phone-friendly screens; clear stop screens | none | 0.5 to 1 day |
 | [2c Skin profile](04-slice-2c-skin-profile.md) | Skin details, climate, allergies, budget | profile journey | 1 day |
 
 ## Order and dependencies

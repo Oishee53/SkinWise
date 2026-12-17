@@ -25,6 +25,15 @@ function stubApi(me: Response) {
   const fetchMock = vi.fn((url: string) => {
     if (url === "/api/me") return Promise.resolve(me.clone());
     if (url === "/api/health") return Promise.resolve(Response.json(HEALTH));
+    if (url === "/api/profile") {
+      const body = {
+        profile: null,
+        version: null,
+        suggested_weather: "cool_dry",
+        common_allergens: ["Fragrance"],
+      };
+      return Promise.resolve(Response.json(body));
+    }
     if (url === "/api/safety/answers/latest") {
       const body = { answered_at: null, older_than_30_days: false, health: null };
       return Promise.resolve(Response.json(body));

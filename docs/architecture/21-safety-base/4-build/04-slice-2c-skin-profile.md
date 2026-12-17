@@ -50,12 +50,14 @@ docs/architecture/21-safety-base/5-results/slice-2c.md
 
 ## Done checklist
 
-- [ ] Tests 1 to 12 red first, then green; output pasted in `5-results/slice-2c.md`.
-- [ ] `make test` and `make e2e` pass; lint and types clean.
-- [ ] No profile detail appears in the logs.
-- [ ] The account-deletion test also covers profiles.
-- [ ] Feature A as a whole: J2, J3, J4 and the profile journey pass together; results summary in `5-results/`.
-- [ ] Docs updated; report written.
+- [x] Tests 1 to 12 red first, then green; output in `5-results/slice-2c.md`.
+- [x] `make test` and `make e2e` pass; lint and types clean.
+- [x] No profile detail appears in the logs.
+- [x] The account-deletion test also covers profiles.
+- [x] Feature A as a whole: J2, J3, J4 and the profile journey pass together; summary in `5-results/slice-2c.md`.
+- [x] Docs updated; report written.
+
+Built 2026-12-17. Also touched, beyond the list above: `backend/app/main.py`, `backend/app/api/deps.py`, `backend/app/adapters/db/tables.py`, `backend/alembic/versions/0004_skin_profiles.py`, `backend/tests/integration/test_account_deletion.py`, `frontend/src/api/client.ts`, `frontend/src/styles.css` (inputs and select), `frontend/src/app.test.tsx`, `e2e/tests/` (profile spec). Not yet reviewed by anyone.
 
 ## Not in this slice
 

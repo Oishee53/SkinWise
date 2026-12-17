@@ -8,7 +8,7 @@ type Props = {
 /** DRAFT wording. A stop screen: no products, no routine. */
 export function SeeDermatologist({ result, onAnswerAgain }: Props) {
   return (
-    <section>
+    <section className="stop-box">
       <h2>Please see a doctor</h2>
       <p>
         This is not a diagnosis. Your answers mean a doctor or dermatologist should look at your

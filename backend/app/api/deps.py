@@ -8,12 +8,14 @@ from fastapi import Depends, Request
 from sqlalchemy import Connection
 
 from app.adapters.db.assessment_repository import SqlAssessmentRepository
+from app.adapters.db.profile_repository import SqlProfileRepository
 from app.adapters.db.session_repository import SqlSessionRepository
 from app.adapters.db.user_repository import SqlUserRepository
 from app.api.errors import AppError
 from app.api.security import COOKIE_NAME
 from app.services.assessment_service import AssessmentService
 from app.services.auth_service import AuthService, User, hash_token
+from app.services.profile_service import ProfileService
 
 
 def utc_now() -> datetime:
@@ -52,6 +54,13 @@ def get_assessment_service(connection: ConnectionDep) -> AssessmentService:
 
 
 AssessmentServiceDep = Annotated[AssessmentService, Depends(get_assessment_service)]
+
+
+def get_profile_service(connection: ConnectionDep) -> ProfileService:
+    return ProfileService(SqlProfileRepository(connection))
+
+
+ProfileServiceDep = Annotated[ProfileService, Depends(get_profile_service)]
 
 
 def session_hash_of(request: Request) -> str:

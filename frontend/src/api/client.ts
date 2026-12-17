@@ -11,6 +11,12 @@ export type HealthAnswers = components["schemas"]["HealthBody"];
 export type LatestAnswers = components["schemas"]["LatestAnswersResponse"];
 export type AssessmentResult = components["schemas"]["AssessmentResponse"];
 export type Outcome = AssessmentResult["outcome"];
+export type ProfileResponse = components["schemas"]["ProfileResponse"];
+export type ProfileInput = components["schemas"]["ProfileInput"];
+export type SkinType = components["schemas"]["SkinType"];
+export type Tri = components["schemas"]["Tri"];
+export type Concern = components["schemas"]["Concern"];
+export type Weather = components["schemas"]["Weather"];
 type ErrorBody = components["schemas"]["ErrorBody"];
 
 const TIMEOUT_MS = 10_000;
@@ -103,6 +109,18 @@ export async function logout(): Promise<void> {
 
 export async function deleteAccount(): Promise<void> {
   await send("DELETE", "/api/me");
+}
+
+/** The saved profile, or `profile: null` before the first save. */
+export async function getProfile(): Promise<ProfileResponse> {
+  const response = await fetch("/api/profile", { signal: AbortSignal.timeout(TIMEOUT_MS) });
+  if (!response.ok) throw await toApiError(response);
+  return (await response.json()) as ProfileResponse;
+}
+
+export async function saveProfile(input: ProfileInput): Promise<ProfileResponse> {
+  const response = await send("PUT", "/api/profile", input);
+  return (await response.json()) as ProfileResponse;
 }
 
 /** The health answers of the last check, to pre-fill the form. Never the warning signs. */

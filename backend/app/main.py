@@ -2,7 +2,7 @@
 
 from fastapi import Depends, FastAPI
 
-from app.api import auth, health, me, safety, test_tools
+from app.api import auth, health, me, profile, safety, test_tools
 from app.api.errors import register_error_handlers
 from app.api.security import check_request_origin
 from app.config import Settings, load_settings
@@ -25,6 +25,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(me.router)
+    app.include_router(profile.router)
     app.include_router(safety.router)
     if settings.enable_test_tools:
         app.include_router(test_tools.router)

@@ -5,6 +5,7 @@ import { Account } from "./screens/account";
 import { AgeGate } from "./screens/age-gate";
 import { Home } from "./screens/home";
 import { Login } from "./screens/login";
+import { Profile } from "./screens/profile";
 import { Register } from "./screens/register";
 import { SafetyFlow } from "./screens/safety-flow";
 
@@ -43,6 +44,7 @@ export function App() {
         <>
           <Account user={state.user} onLeft={() => setState(START)} />
           <SafetyFlow />
+          <Profile />
         </>
       )}
       {state.kind === "anonymous" && state.screen.name === "age" && (

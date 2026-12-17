@@ -42,14 +42,18 @@ ANSWERS = {
 }
 
 
+PROFILE = {"top_goal": "dryness", "weather": "cool_dry", "budget_bdt": 900}
+
+
 def sign_up(app: FastAPI, email: str) -> TestClient:
-    """A new account that has also answered the safety questions."""
+    """A new account that has also answered the safety questions and saved a profile."""
     client = TestClient(app)
     response = client.post(
         "/api/auth/register", json={"email": email, "password": PASSWORD, "age_band": "18-49"}
     )
     assert response.status_code == 201
     assert client.post("/api/safety/assessments", json=ANSWERS).status_code == 200
+    assert client.put("/api/profile", json=PROFILE).status_code == 200
     return client
 
 
@@ -87,9 +91,11 @@ def test_deleting_an_account_removes_the_user_and_leaves_another_user_untouched(
     leaving_id = user_id(app, "leaving@example.com")
     staying_id = user_id(app, "staying@example.com")
     owned = tables_owned_by_a_user(app)
-    assert {"sessions", "safety_assessments"} <= set(owned)
+    assert {"sessions", "safety_assessments", "skin_profiles"} <= set(owned)
     before = {table: rows_of(app, table, staying_id) for table in owned}
     assert before["safety_assessments"] == 1
+    assert before["skin_profiles"] == 1
+    assert rows_of(app, "skin_profiles", leaving_id) == 1
     assert rows_of(app, "safety_assessments", leaving_id) == 1
 
     response = leaving.delete("/api/me", headers={"Content-Type": "application/json"})

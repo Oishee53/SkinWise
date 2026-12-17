@@ -47,7 +47,7 @@ export function SafetyFlow() {
       return <p>Loading…</p>;
     case "unavailable":
       return (
-        <section>
+        <section className="stop-box">
           <p role="alert">{CANNOT_CHECK}</p>
           <p>
             <button type="button" onClick={again}>

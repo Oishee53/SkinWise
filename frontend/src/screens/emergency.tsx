@@ -8,7 +8,7 @@ type Props = {
 /** DRAFT wording (D-31): no phone number, because no number is right for every user. */
 export function Emergency({ result, onAnswerAgain }: Props) {
   return (
-    <section>
+    <section className="stop-box">
       <h2>This could be an emergency</h2>
       <p>Go to the nearest hospital emergency department now. Do not wait.</p>
       <ul>

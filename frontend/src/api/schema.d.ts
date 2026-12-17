@@ -93,6 +93,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Profile
+         * @description The saved profile, or `profile: null` before the first save.
+         */
+        get: operations["read_profile_api_profile_get"];
+        /**
+         * Save Profile
+         * @description Saves the profile. The version rises only when a value changed.
+         */
+        put: operations["save_profile_api_profile_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/safety/assessments": {
         parameters: {
             query?: never;
@@ -190,6 +214,18 @@ export interface components {
             what_to_bring: string[];
             exclusions: components["schemas"]["ExclusionsBody"];
         };
+        /** AvoidEntryView */
+        AvoidEntryView: {
+            /** Text */
+            text: string;
+            /** Recognised */
+            recognised: boolean;
+        };
+        /**
+         * Concern
+         * @enum {string}
+         */
+        Concern: "breakouts" | "dark_marks" | "dryness" | "oiliness" | "uneven_dull" | "fine_lines" | "sun_protection";
         /**
          * Condition
          * @enum {string}
@@ -285,6 +321,59 @@ export interface components {
          * @enum {string}
          */
         Outcome: "EMERGENCY" | "SEE_DERMATOLOGIST" | "PROCEED_WITH_CAUTION" | "PROCEED";
+        /** ProfileInput */
+        ProfileInput: {
+            /** @default not_sure */
+            skin_type: components["schemas"]["SkinType"];
+            /** @default not_sure */
+            acne_prone: components["schemas"]["Tri"];
+            /** @default not_sure */
+            dehydrated: components["schemas"]["Tri"];
+            /** @default not_sure */
+            sensitive: components["schemas"]["Tri"];
+            top_goal: components["schemas"]["Concern"];
+            /**
+             * Other Concerns
+             * @default []
+             */
+            other_concerns: components["schemas"]["Concern"][];
+            weather: components["schemas"]["Weather"];
+            /** Air Conditioning */
+            air_conditioning?: boolean | null;
+            /**
+             * Avoid List
+             * @default []
+             */
+            avoid_list: string[];
+            /** Budget Bdt */
+            budget_bdt: number;
+        };
+        /** ProfileResponse */
+        ProfileResponse: {
+            profile: components["schemas"]["ProfileView"] | null;
+            /** Version */
+            version: number | null;
+            suggested_weather: components["schemas"]["Weather"];
+            /** Common Allergens */
+            common_allergens: string[];
+        };
+        /** ProfileView */
+        ProfileView: {
+            skin_type: components["schemas"]["SkinType"];
+            acne_prone: components["schemas"]["Tri"];
+            dehydrated: components["schemas"]["Tri"];
+            sensitive: components["schemas"]["Tri"];
+            top_goal: components["schemas"]["Concern"];
+            /** Other Concerns */
+            other_concerns: components["schemas"]["Concern"][];
+            weather: components["schemas"]["Weather"];
+            /** Air Conditioning */
+            air_conditioning: boolean | null;
+            /** Avoid List */
+            avoid_list: components["schemas"]["AvoidEntryView"][];
+            /** Budget Bdt */
+            budget_bdt: number;
+        };
         /** RegisterRequest */
         RegisterRequest: {
             /** Email */
@@ -293,6 +382,16 @@ export interface components {
             password: string;
             age_band: components["schemas"]["AgeBand"];
         };
+        /**
+         * SkinType
+         * @enum {string}
+         */
+        SkinType: "oily" | "dry" | "combination" | "normal" | "not_sure";
+        /**
+         * Tri
+         * @enum {string}
+         */
+        Tri: "yes" | "no" | "not_sure";
         /** UserResponse */
         UserResponse: {
             /** Email */
@@ -318,6 +417,11 @@ export interface components {
          * @enum {string}
          */
         WarningSign: "face_swelling" | "breathing" | "eye_injury" | "faint_with_swelling" | "blistering_rash" | "non_fading_rash" | "hot_swollen_with_fever" | "painful_swelling_or_fever" | "fast_spreading_rash" | "changed_mole" | "deep_painful_spots" | "acne_not_better";
+        /**
+         * Weather
+         * @enum {string}
+         */
+        Weather: "hot_humid" | "cool_dry";
     };
     responses: never;
     parameters: never;
@@ -523,6 +627,77 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    read_profile_api_profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    save_profile_api_profile_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
