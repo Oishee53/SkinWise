@@ -7,6 +7,7 @@ SkinWise is an AI skincare agent for Korean skincare products. It checks safety 
 ## Done
 
 - Phase 0 setup: repo, `CLAUDE.md`, coding standards (`13-coding-standards.md`), this index.
+- Features B, C and D built in one pass on 2026-12-20 (backend and screen tests pass in Docker; browser journeys not yet run): [`22-my-routine/5-results/results.md`](22-my-routine/5-results/results.md), decisions in [`20-skinwise-mvp/3-decisions/04-build-decisions-features-b-to-d.md`](20-skinwise-mvp/3-decisions/04-build-decisions-features-b-to-d.md).
 
 ## Planning
 

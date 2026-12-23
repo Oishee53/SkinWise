@@ -8,13 +8,22 @@ from fastapi import Depends, Request
 from sqlalchemy import Connection
 
 from app.adapters.db.assessment_repository import SqlAssessmentRepository
+from app.adapters.db.checkin_repository import SqlAiCallRepository, SqlCheckinRepository
+from app.adapters.db.history_repository import SqlHistoryRepository
+from app.adapters.db.product_repository import SqlProductRepository
 from app.adapters.db.profile_repository import SqlProfileRepository
+from app.adapters.db.routine_repository import SqlRoutineRepository
+from app.adapters.db.search_repository import SqlSearchRepository
 from app.adapters.db.session_repository import SqlSessionRepository
 from app.adapters.db.user_repository import SqlUserRepository
 from app.api.errors import AppError
 from app.api.security import COOKIE_NAME
+from app.config import Settings
+from app.domain.safety_outcome import StoredAssessment
+from app.services.ai_service import AiService
 from app.services.assessment_service import AssessmentService
 from app.services.auth_service import AuthService, User, hash_token
+from app.services.ports import LlmClient, Repos
 from app.services.profile_service import ProfileService
 
 
@@ -68,8 +77,49 @@ def session_hash_of(request: Request) -> str:
     return hash_token(request.cookies.get(COOKIE_NAME, ""))
 
 
-def require_safety_gate(request: Request, user: CurrentUser, service: AssessmentServiceDep) -> None:
-    """Every route that searches, chooses or starts must depend on this (feature B onwards)."""
+def get_repos(connection: ConnectionDep) -> Repos:
+    return Repos(
+        assessments=SqlAssessmentRepository(connection),
+        profiles=SqlProfileRepository(connection),
+        products=SqlProductRepository(connection),
+        routine=SqlRoutineRepository(connection),
+        searches=SqlSearchRepository(connection),
+        history=SqlHistoryRepository(connection),
+        checkins=SqlCheckinRepository(connection),
+        ai_calls=SqlAiCallRepository(connection),
+    )
+
+
+ReposDep = Annotated[Repos, Depends(get_repos)]
+
+
+def get_settings(request: Request) -> Settings:
+    settings: Settings = request.app.state.settings
+    return settings
+
+
+def get_ai_service(request: Request, repos: ReposDep) -> AiService:
+    llm: LlmClient = request.app.state.llm
+    settings = get_settings(request)
+    return AiService(repos.ai_calls, llm, settings.ai_daily_call_limit, utc_now())
+
+
+AiServiceDep = Annotated[AiService, Depends(get_ai_service)]
+
+
+def require_safety_gate(
+    request: Request, user: CurrentUser, service: AssessmentServiceDep, repos: ReposDep
+) -> StoredAssessment:
+    """Every route that searches, chooses or starts must depend on this (feature B onwards).
+
+    A waiting reaction safety question also closes the gate (slice 6c)."""
+    if repos.history.has_waiting_question(user.id):
+        raise AppError(
+            403,
+            "reaction_question_waiting",
+            "Please answer the safety question about your reaction first.",
+            "Open your reaction report.",
+        )
     if not service.gate_allows(user.id, session_hash_of(request), utc_now()):
         raise AppError(
             403,
@@ -77,3 +127,9 @@ def require_safety_gate(request: Request, user: CurrentUser, service: Assessment
             "Please do the safety check first.",
             "Answer the safety questions again.",
         )
+    newest = service.newest(user.id)
+    assert newest is not None  # the gate passed
+    return newest
+
+
+GateDep = Annotated[StoredAssessment, Depends(require_safety_gate)]

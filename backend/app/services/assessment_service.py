@@ -7,8 +7,9 @@ from typing import Any, Protocol
 from uuid import UUID, uuid4
 
 from app.domain.safety_gate import gate_allows
-from app.domain.safety_outcome import StoredAssessment
+from app.domain.safety_outcome import Outcome, StoredAssessment, is_stop, strongest
 from app.domain.safety_rules import (
+    RULES_BY_ID,
     RULES_VERSION,
     Answer,
     Condition,
@@ -26,6 +27,11 @@ class AssessmentRepository(Protocol):
     def add(self, record: StoredAssessment) -> None: ...
     def newest(self, user_id: UUID) -> StoredAssessment | None: ...
     def newest_with_health(self, user_id: UUID) -> StoredAssessment | None: ...
+    def recent(self, user_id: UUID, limit: int) -> list[StoredAssessment]: ...
+
+
+# Stops recorded outside the safety form (doc 05, the safety gate).
+STOP_SOURCES = ("reaction", "checkin")
 
 
 @dataclass(frozen=True)
@@ -77,12 +83,23 @@ class AssessmentService:
         warning_signs: Mapping[WarningSign, Answer],
         health: HealthAnswers | None,
         now: datetime,
+        product_reaction: Answer | None = None,
     ) -> tuple[StoredAssessment, Evaluation]:
-        """Runs the rules. Nothing is saved here: the caller decides what a save failure means."""
-        evaluation = evaluate(warning_signs, health)
+        """Runs the rules. Nothing is saved here: the caller decides what a save failure means.
+
+        After a stop from a reaction or a check-in, the R-DERM-07 answer is required until a
+        proceed is saved (slice 6b)."""
+        evaluation = evaluate(
+            warning_signs,
+            health,
+            product_reaction=product_reaction,
+            require_product_reaction=self.requires_product_reaction(user_id),
+        )
         answers: dict[str, Any] = {
             "warning_signs": {sign.value: answer.value for sign, answer in warning_signs.items()}
         }
+        if product_reaction is not None:
+            answers["product_reaction"] = product_reaction.value
         if health is not None:
             answers["health"] = health_to_json(health)
         record = StoredAssessment(
@@ -102,6 +119,47 @@ class AssessmentService:
 
     def gate_allows(self, user_id: UUID, session_hash: str, now: datetime) -> bool:
         return gate_allows(self._repository.newest(user_id), session_hash, now)
+
+    def newest(self, user_id: UUID) -> StoredAssessment | None:
+        return self._repository.newest(user_id)
+
+    def record_stop(
+        self,
+        user_id: UUID,
+        session_hash: str,
+        rule_ids: tuple[str, ...],
+        source: str,
+        now: datetime,
+    ) -> StoredAssessment:
+        """Every stop is recorded as an assessment (rule ids only), so it overrides any earlier
+        proceed. The caller shows the stop screen even if this save fails."""
+        record = StoredAssessment(
+            id=uuid4(),
+            user_id=user_id,
+            session_hash=session_hash,
+            outcome=strongest(RULES_BY_ID[rule_id].outcome for rule_id in rule_ids),
+            rule_ids=rule_ids,
+            rules_version=RULES_VERSION,
+            answers={"source": source},
+            created_at=now,
+        )
+        self._repository.add(record)
+        return record
+
+    def requires_product_reaction(self, user_id: UUID) -> bool:
+        """True while a stop from a reaction or a check-in is newer than every proceed."""
+        for record in self._repository.recent(user_id, 50):
+            if not is_stop(record.outcome):
+                return False
+            if record.answers.get("source") in STOP_SOURCES:
+                return True
+        return False
+
+    def is_proceed(self, record: StoredAssessment | None) -> bool:
+        return record is not None and record.outcome in (
+            Outcome.PROCEED,
+            Outcome.PROCEED_WITH_CAUTION,
+        )
 
     def latest_answers(self, user_id: UUID, now: datetime) -> LatestAnswers:
         record = self._repository.newest_with_health(user_id)

@@ -21,7 +21,7 @@ Build slices (D-18): **4** replace a product, with ingredient explanations; **5*
 | 1 Discover, 2 Design | Done in the shared folder; the search and compose design was reviewed on 2026-12-10 |
 | 3 Decide + approve | Supervisor's written "go" received (reported by the owner on 2026-12-13, D-30) |
 | 4 Slice + plan | **Drafted 2026-12-09** in [`4-build/`](4-build/README.md): slices 4a to 4e, 5a, 5b. Not approved |
-| 5 to 10 | Not started |
+| 5 to 10 | **Built and tested in Docker on 2026-12-20** in one pass with features B to D: see [`5-results/results.md`](5-results/results.md) and the build decisions in [`../20-skinwise-mvp/3-decisions/04-build-decisions-features-b-to-d.md`](../20-skinwise-mvp/3-decisions/04-build-decisions-features-b-to-d.md). Not yet reviewed by a person |
 
 ## Done when
 

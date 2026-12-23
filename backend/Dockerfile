@@ -11,7 +11,8 @@ RUN pip install .
 FROM deps AS dev
 COPY backend/ ./
 USER app
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --reload --reload-dir app"]
+# The labelled sample catalogue is reloaded on each start so its dates stay current.
+CMD ["sh", "-c", "alembic upgrade head && if [ \"$PRODUCT_SOURCE\" = fake ]; then python -m app.seed; fi && exec uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --reload --reload-dir app"]
 
 FROM deps AS test
 RUN pip install ".[test]"

@@ -28,5 +28,6 @@ test("all answers no leads to the two buttons", async ({ page }) => {
 
   await expect(page.getByRole("button", { name: "I have a routine" })).toBeVisible();
   await page.getByRole("button", { name: "Start from scratch" }).click();
-  await expect(page.getByText(/coming soon/i)).toBeVisible();
+  // No profile yet: the search asks for it first.
+  await expect(page.getByText("Please fill in your profile first.")).toBeVisible();
 });

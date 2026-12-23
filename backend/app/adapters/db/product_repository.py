@@ -1,0 +1,106 @@
+from collections.abc import Sequence
+from datetime import datetime
+from typing import Any
+from uuid import UUID, uuid4
+
+from sqlalchemy import Connection, Row, select
+from sqlalchemy.dialects.postgresql import insert
+
+from app.adapters.db.tables import products as table
+from app.domain.product import Product
+from app.domain.routine_rules import Category
+
+MAX_SEARCH_RESULTS = 10
+
+
+def _to_product(row: Row[Any]) -> Product:
+    return Product(
+        id=row.id,
+        source_url=row.source_url,
+        name=row.name,
+        brand=row.brand,
+        category=Category(row.category),
+        price_bdt=row.price_bdt,
+        in_stock=row.in_stock,
+        ingredients=tuple(row.ingredients) if row.ingredients is not None else None,
+        price_fetched_at=row.price_fetched_at,
+        ingredients_fetched_at=row.ingredients_fetched_at,
+    )
+
+
+def _escape_like(text: str) -> str:
+    """`%` and `_` are matched as letters, not as wildcards."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+class SqlProductRepository:
+    def __init__(self, connection: Connection) -> None:
+        self._connection = connection
+
+    def get(self, product_id: UUID) -> Product | None:
+        row = self._connection.execute(select(table).where(table.c.id == product_id)).first()
+        return _to_product(row) if row else None
+
+    def get_many(self, product_ids: Sequence[UUID]) -> dict[UUID, Product]:
+        if not product_ids:
+            return {}
+        rows = self._connection.execute(select(table).where(table.c.id.in_(list(product_ids))))
+        return {row.id: _to_product(row) for row in rows}
+
+    def get_by_url(self, url: str) -> Product | None:
+        row = self._connection.execute(select(table).where(table.c.source_url == url)).first()
+        return _to_product(row) if row else None
+
+    def in_category(self, category: Category) -> list[Product]:
+        rows = self._connection.execute(select(table).where(table.c.category == category.value))
+        return [_to_product(row) for row in rows]
+
+    def search_by_name(self, query: str) -> list[Product]:
+        pattern = f"%{_escape_like(query)}%"
+        statement = (
+            select(table)
+            .where(
+                (table.c.name.ilike(pattern, escape="\\"))
+                | table.c.brand.ilike(pattern, escape="\\")
+            )
+            .order_by(table.c.name)
+            .limit(MAX_SEARCH_RESULTS)
+        )
+        return [_to_product(row) for row in self._connection.execute(statement)]
+
+    def has_samples(self) -> bool:
+        query = select(table.c.id).where(table.c.source_url.like("sample://%")).limit(1)
+        return self._connection.execute(query).first() is not None
+
+    def all_urls(self) -> list[str]:
+        return [str(url) for url in self._connection.execute(select(table.c.source_url)).scalars()]
+
+    def upsert(
+        self,
+        *,
+        source_url: str,
+        name: str,
+        brand: str,
+        category: Category,
+        price_bdt: int | None,
+        in_stock: bool | None,
+        ingredient_text: str | None,
+        ingredients: Sequence[str] | None,
+        fetched_at: datetime,
+    ) -> None:
+        """Stores a fresh fetch. A vanished or unreadable list clears the stored one."""
+        values: dict[str, Any] = {
+            "name": name,
+            "brand": brand,
+            "category": category.value,
+            "price_bdt": price_bdt,
+            "in_stock": in_stock,
+            "ingredient_text": ingredient_text,
+            "ingredients": list(ingredients) if ingredients is not None else None,
+            "price_fetched_at": fetched_at,
+            "ingredients_fetched_at": fetched_at if ingredients is not None else None,
+            "updated_at": fetched_at,
+        }
+        statement = insert(table).values(id=uuid4(), source_url=source_url, **values)
+        statement = statement.on_conflict_do_update(index_elements=["source_url"], set_=values)
+        self._connection.execute(statement)

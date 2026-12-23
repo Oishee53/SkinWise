@@ -39,15 +39,24 @@ function result(outcome: string, extra: Record<string, unknown> = {}) {
   };
 }
 
+const onHaveRoutine = vi.fn();
+const onScratch = vi.fn();
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  onHaveRoutine.mockClear();
+  onScratch.mockClear();
 });
 
 function stubApi(assessment: () => Promise<Response>, latest = EARLIER) {
-  const fetchMock = vi.fn((url: string) =>
-    url === "/api/safety/answers/latest" ? Promise.resolve(Response.json(latest)) : assessment(),
-  );
+  const fetchMock = vi.fn((url: string) => {
+    if (url === "/api/safety/answers/latest") return Promise.resolve(Response.json(latest));
+    if (url === "/api/safety/form") {
+      return Promise.resolve(Response.json({ product_reaction_required: false }));
+    }
+    return assessment();
+  });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
@@ -68,7 +77,7 @@ function expectNoPhoneNumber(): void {
 
 test("an emergency result shows the hospital instruction and no phone number", async () => {
   stubApi(() => Promise.resolve(Response.json(result("EMERGENCY"))));
-  render(<SafetyFlow />);
+  render(<SafetyFlow onHaveRoutine={onHaveRoutine} onScratch={onScratch} />);
 
   await answerAndSubmit(WARNING_SIGNS[0]?.text);
 
@@ -79,7 +88,7 @@ test("an emergency result shows the hospital instruction and no phone number", a
 
 test("after an emergency the only way back is to answer the questions again, with the signs empty", async () => {
   stubApi(() => Promise.resolve(Response.json(result("EMERGENCY"))));
-  render(<SafetyFlow />);
+  render(<SafetyFlow onHaveRoutine={onHaveRoutine} onScratch={onScratch} />);
   await answerAndSubmit(WARNING_SIGNS[0]?.text);
   await screen.findByText(EMERGENCY);
 
@@ -95,7 +104,7 @@ test("after an emergency the only way back is to answer the questions again, wit
 
 test("an emergency still shows when it could not be saved, and says so", async () => {
   stubApi(() => Promise.resolve(Response.json(result("EMERGENCY", { saved: false }))));
-  render(<SafetyFlow />);
+  render(<SafetyFlow onHaveRoutine={onHaveRoutine} onScratch={onScratch} />);
 
   await answerAndSubmit(WARNING_SIGNS[0]?.text);
 
@@ -111,7 +120,7 @@ test("a dermatologist result shows the reason, what to bring and that it is not 
     what_to_bring: ["A list of the products you use"],
   });
   stubApi(() => Promise.resolve(Response.json(body)));
-  render(<SafetyFlow />);
+  render(<SafetyFlow onHaveRoutine={onHaveRoutine} onScratch={onScratch} />);
 
   await answerAndSubmit(
     "A mole that changed, bleeds or is crusty, or a new mark that has not gone after a few weeks?",
@@ -134,7 +143,7 @@ test("a caution result lists what is excluded and why, then offers the two butto
     },
   });
   stubApi(() => Promise.resolve(Response.json(body)));
-  render(<SafetyFlow />);
+  render(<SafetyFlow onHaveRoutine={onHaveRoutine} onScratch={onScratch} />);
 
   await answerAndSubmit();
 
@@ -147,24 +156,25 @@ test("a caution result lists what is excluded and why, then offers the two butto
   expect(screen.getByRole("button", { name: "Start from scratch" })).toBeDefined();
 });
 
-test("a proceed result goes straight to the two buttons, then to a coming-soon page", async () => {
+test("a proceed result goes straight to the two buttons; I have a routine opens it", async () => {
   stubApi(() => Promise.resolve(Response.json(result("PROCEED"))));
-  render(<SafetyFlow />);
+  render(<SafetyFlow onHaveRoutine={onHaveRoutine} onScratch={onScratch} />);
 
   await answerAndSubmit();
 
   fireEvent.click(await screen.findByRole("button", { name: "I have a routine" }));
-  expect(screen.getByText(/coming soon/i)).toBeDefined();
+  expect(onHaveRoutine).toHaveBeenCalledTimes(1);
+  expect(onScratch).not.toHaveBeenCalled();
 });
 
-test("start from scratch also leads to the coming-soon page", async () => {
+test("start from scratch opens the from-scratch search", async () => {
   stubApi(() => Promise.resolve(Response.json(result("PROCEED"))));
-  render(<SafetyFlow />);
+  render(<SafetyFlow onHaveRoutine={onHaveRoutine} onScratch={onScratch} />);
 
   await answerAndSubmit();
 
   fireEvent.click(await screen.findByRole("button", { name: "Start from scratch" }));
-  expect(screen.getByText(/coming soon/i)).toBeDefined();
+  expect(onScratch).toHaveBeenCalledTimes(1);
 });
 
 test.each([
@@ -187,7 +197,7 @@ test.each([
   "when %s the fail-closed text with the hospital instruction is shown",
   async (_name, failure) => {
     stubApi(failure);
-    render(<SafetyFlow />);
+    render(<SafetyFlow onHaveRoutine={onHaveRoutine} onScratch={onScratch} />);
 
     await answerAndSubmit();
 
@@ -200,7 +210,7 @@ test.each([
 
 test("the fail-closed screen lets the user try again", async () => {
   stubApi(() => Promise.reject(new TypeError("network down")));
-  render(<SafetyFlow />);
+  render(<SafetyFlow onHaveRoutine={onHaveRoutine} onScratch={onScratch} />);
   await answerAndSubmit();
   await screen.findByText(FAIL_CLOSED);
 
@@ -214,7 +224,7 @@ test("when the earlier answers cannot be loaded the fail-closed text is shown", 
     "fetch",
     vi.fn(() => Promise.reject(new TypeError("network down"))),
   );
-  render(<SafetyFlow />);
+  render(<SafetyFlow onHaveRoutine={onHaveRoutine} onScratch={onScratch} />);
 
   expect(await screen.findByText(FAIL_CLOSED)).toBeDefined();
 });

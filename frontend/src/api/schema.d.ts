@@ -4,818 +4,3268 @@
  */
 
 export interface paths {
-    "/api/health": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Health */
-        get: operations["health_api_health_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+  "/api/health": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/api/auth/register": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Register */
-        post: operations["register_api_auth_register_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    /** Health */
+    get: operations["health_api_health_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/auth/register": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/api/auth/login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Login */
-        post: operations["login_api_auth_login_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    /** Register */
+    post: operations["register_api_auth_register_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/auth/login": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/api/auth/logout": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Logout */
-        post: operations["logout_api_auth_logout_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    /** Login */
+    post: operations["login_api_auth_login_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/auth/logout": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/api/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Me */
-        get: operations["get_me_api_me_get"];
-        put?: never;
-        post?: never;
-        /**
-         * Delete Me
-         * @description Removes the user and everything that belongs to them.
-         */
-        delete: operations["delete_me_api_me_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    /** Logout */
+    post: operations["logout_api_auth_logout_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/me": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/api/profile": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read Profile
-         * @description The saved profile, or `profile: null` before the first save.
-         */
-        get: operations["read_profile_api_profile_get"];
-        /**
-         * Save Profile
-         * @description Saves the profile. The version rises only when a value changed.
-         */
-        put: operations["save_profile_api_profile_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    /** Get Me */
+    get: operations["get_me_api_me_get"];
+    put?: never;
+    post?: never;
+    /**
+     * Delete Me
+     * @description Removes the user and everything that belongs to them.
+     */
+    delete: operations["delete_me_api_me_delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/profile": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/api/safety/assessments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Create Assessment */
-        post: operations["create_assessment_api_safety_assessments_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    /**
+     * Read Profile
+     * @description The saved profile, or `profile: null` before the first save.
+     */
+    get: operations["read_profile_api_profile_get"];
+    /**
+     * Save Profile
+     * @description Saves the profile. The version rises only when a value changed.
+     */
+    put: operations["save_profile_api_profile_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/safety/assessments": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/api/safety/answers/latest": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Latest Answers
-         * @description The health answers of the last check, to pre-fill the form. Never the warning signs.
-         */
-        get: operations["latest_answers_api_safety_answers_latest_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    /** Create Assessment */
+    post: operations["create_assessment_api_safety_assessments_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/safety/form": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/api/test-tools/age-data": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Age Data
-         * @description Moves the logged-in user's saved safety checks back in time, to test the 30-day rule.
-         */
-        post: operations["age_data_api_test_tools_age_data_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    /**
+     * Safety Form
+     * @description Which extra questions the form shows for this user.
+     */
+    get: operations["safety_form_api_safety_form_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/safety/answers/latest": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
+    /**
+     * Latest Answers
+     * @description The health answers of the last check, to pre-fill the form. Never the warning signs.
+     */
+    get: operations["latest_answers_api_safety_answers_latest_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/routine": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Routine */
+    get: operations["get_routine_api_routine_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/routine/own-products": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Add Own Product */
+    post: operations["add_own_product_api_routine_own_products_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/routine/own-products/{item_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Remove Own Product */
+    delete: operations["remove_own_product_api_routine_own_products__item_id__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/products": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Find Products */
+    get: operations["find_products_api_products_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/products/{product_id}/ingredients": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Product Ingredients */
+    get: operations["product_ingredients_api_products__product_id__ingredients_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/routine/items/{item_id}/ingredients": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Item Ingredients */
+    get: operations["item_ingredients_api_routine_items__item_id__ingredients_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/searches": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Create Search */
+    post: operations["create_search_api_searches_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/searches/{run_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Search */
+    get: operations["get_search_api_searches__run_id__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/routine-items/choose": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Choose */
+    post: operations["choose_api_routine_items_choose_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/routine-items/plan": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Start Plan */
+    post: operations["start_plan_api_routine_items_plan_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/exclusions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Exclude
+     * @description "Don't suggest this again". Not gated: it only narrows future results.
+     */
+    post: operations["exclude_api_exclusions_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/routine-items/{item_id}/start-using": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Start Using */
+    post: operations["start_using_api_routine_items__item_id__start_using_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/routine-items/{item_id}/stop": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Stop
+     * @description Stopping is always allowed, also with the gate closed.
+     */
+    post: operations["stop_api_routine_items__item_id__stop_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/plans/{plan_id}/start-next": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Start Next */
+    post: operations["start_next_api_plans__plan_id__start_next_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/reactions/form": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Reaction Form */
+    get: operations["reaction_form_api_reactions_form_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/reactions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Reactions */
+    get: operations["list_reactions_api_reactions_get"];
+    put?: never;
+    /** Report Reaction */
+    post: operations["report_reaction_api_reactions_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/reactions/{report_id}/answer": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Answer Question */
+    post: operations["answer_question_api_reactions__report_id__answer_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/reactions/{report_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Delete Reaction */
+    delete: operations["delete_reaction_api_reactions__report_id__delete"];
+    options?: never;
+    head?: never;
+    /** Correct Reaction */
+    patch: operations["correct_reaction_api_reactions__report_id__patch"];
+    trace?: never;
+  };
+  "/api/checkins/due": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Due Checkins */
+    get: operations["due_checkins_api_checkins_due_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/checkins/{checkin_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Answer Checkin */
+    post: operations["answer_checkin_api_checkins__checkin_id__post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/checkins/{checkin_id}/details": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Delete Checkin Details */
+    delete: operations["delete_checkin_details_api_checkins__checkin_id__details_delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/history": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** History */
+    get: operations["history_api_history_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/test-tools/age-data": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Age Data
+     * @description Moves the logged-in user's saved dates back in time.
+     */
+    post: operations["age_data_api_test_tools_age_data_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/test-tools/ai-mode": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Ai Mode
+     * @description Switches the fake AI off and on, to show the code fallbacks (journey J8).
+     */
+    post: operations["ai_mode_api_test_tools_ai_mode_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
-    schemas: {
-        /**
-         * AgeBand
-         * @enum {string}
-         */
-        AgeBand: "under-18" | "18-49" | "50+";
-        /** AgeDataRequest */
-        AgeDataRequest: {
-            /** Days */
-            days: number;
-        };
-        /**
-         * Answer
-         * @enum {string}
-         */
-        Answer: "yes" | "no" | "skip";
-        /** AssessmentRequest */
-        AssessmentRequest: {
-            /** Warning Signs */
-            warning_signs: {
-                [key: string]: components["schemas"]["Answer"];
-            };
-            health?: components["schemas"]["HealthBody"] | null;
-        };
-        /** AssessmentResponse */
-        AssessmentResponse: {
-            outcome: components["schemas"]["Outcome"];
-            /** Saved */
-            saved: boolean;
-            /** Rules Version */
-            rules_version: string;
-            /** Findings */
-            findings: components["schemas"]["Finding"][];
-            /** What To Bring */
-            what_to_bring: string[];
-            exclusions: components["schemas"]["ExclusionsBody"];
-        };
-        /** AvoidEntryView */
-        AvoidEntryView: {
-            /** Text */
-            text: string;
-            /** Recognised */
-            recognised: boolean;
-        };
-        /**
-         * Concern
-         * @enum {string}
-         */
-        Concern: "breakouts" | "dark_marks" | "dryness" | "oiliness" | "uneven_dull" | "fine_lines" | "sun_protection";
-        /**
-         * Condition
-         * @enum {string}
-         */
-        Condition: "eczema" | "rosacea" | "perioral_dermatitis" | "other";
-        /** ConditionsBody */
-        ConditionsBody: {
-            /** Selected */
-            selected: components["schemas"]["Condition"][];
-            /** Skipped */
-            skipped: boolean;
-        };
-        /** ErrorBody */
-        ErrorBody: {
-            /** Code */
-            code: string;
-            /** Message */
-            message: string;
-            /** Next Action */
-            next_action: string;
-        };
-        /** ExclusionsBody */
-        ExclusionsBody: {
-            /** Excluded Tags */
-            excluded_tags: string[];
-            /** No Targeted Actives */
-            no_targeted_actives: boolean;
-            /** Prefer Mineral Sunscreen */
-            prefer_mineral_sunscreen: boolean;
-            /** Prefer Pregnancy Preferred */
-            prefer_pregnancy_preferred: boolean;
-            /** Notes */
-            notes: string[];
-        };
-        /** Finding */
-        Finding: {
-            /** Rule Id */
-            rule_id: string;
-            /** Message */
-            message: string;
-        };
-        /** HTTPValidationError */
-        HTTPValidationError: {
-            /** Detail */
-            detail?: components["schemas"]["ValidationError"][];
-        };
-        /** HealthBody */
-        HealthBody: {
-            pregnant: components["schemas"]["Answer"];
-            prescription: components["schemas"]["Answer"];
-            isotretinoin_now: components["schemas"]["Answer"];
-            isotretinoin_finished: components["schemas"]["Answer"];
-            procedure: components["schemas"]["Answer"];
-            conditions: components["schemas"]["ConditionsBody"];
-        };
-        /** HealthResponse */
-        HealthResponse: {
-            /**
-             * Status
-             * @constant
-             */
-            status: "ok";
-            /** Schema Version */
-            schema_version: string;
-            /**
-             * Llm Provider
-             * @enum {string}
-             */
-            llm_provider: "fake" | "claude";
-            /**
-             * Product Source
-             * @enum {string}
-             */
-            product_source: "fake" | "skinnora";
-        };
-        /** LatestAnswersResponse */
-        LatestAnswersResponse: {
-            /** Answered At */
-            answered_at: string | null;
-            /** Older Than 30 Days */
-            older_than_30_days: boolean;
-            health: components["schemas"]["HealthBody"] | null;
-        };
-        /** LoginRequest */
-        LoginRequest: {
-            /** Email */
-            email: string;
-            /** Password */
-            password: string;
-        };
-        /**
-         * Outcome
-         * @enum {string}
-         */
-        Outcome: "EMERGENCY" | "SEE_DERMATOLOGIST" | "PROCEED_WITH_CAUTION" | "PROCEED";
-        /** ProfileInput */
-        ProfileInput: {
-            /** @default not_sure */
-            skin_type: components["schemas"]["SkinType"];
-            /** @default not_sure */
-            acne_prone: components["schemas"]["Tri"];
-            /** @default not_sure */
-            dehydrated: components["schemas"]["Tri"];
-            /** @default not_sure */
-            sensitive: components["schemas"]["Tri"];
-            top_goal: components["schemas"]["Concern"];
-            /**
-             * Other Concerns
-             * @default []
-             */
-            other_concerns: components["schemas"]["Concern"][];
-            weather: components["schemas"]["Weather"];
-            /** Air Conditioning */
-            air_conditioning?: boolean | null;
-            /**
-             * Avoid List
-             * @default []
-             */
-            avoid_list: string[];
-            /** Budget Bdt */
-            budget_bdt: number;
-        };
-        /** ProfileResponse */
-        ProfileResponse: {
-            profile: components["schemas"]["ProfileView"] | null;
-            /** Version */
-            version: number | null;
-            suggested_weather: components["schemas"]["Weather"];
-            /** Common Allergens */
-            common_allergens: string[];
-        };
-        /** ProfileView */
-        ProfileView: {
-            skin_type: components["schemas"]["SkinType"];
-            acne_prone: components["schemas"]["Tri"];
-            dehydrated: components["schemas"]["Tri"];
-            sensitive: components["schemas"]["Tri"];
-            top_goal: components["schemas"]["Concern"];
-            /** Other Concerns */
-            other_concerns: components["schemas"]["Concern"][];
-            weather: components["schemas"]["Weather"];
-            /** Air Conditioning */
-            air_conditioning: boolean | null;
-            /** Avoid List */
-            avoid_list: components["schemas"]["AvoidEntryView"][];
-            /** Budget Bdt */
-            budget_bdt: number;
-        };
-        /** RegisterRequest */
-        RegisterRequest: {
-            /** Email */
-            email: string;
-            /** Password */
-            password: string;
-            age_band: components["schemas"]["AgeBand"];
-        };
-        /**
-         * SkinType
-         * @enum {string}
-         */
-        SkinType: "oily" | "dry" | "combination" | "normal" | "not_sure";
-        /**
-         * Tri
-         * @enum {string}
-         */
-        Tri: "yes" | "no" | "not_sure";
-        /** UserResponse */
-        UserResponse: {
-            /** Email */
-            email: string;
-            age_band: components["schemas"]["AgeBand"];
-        };
-        /** ValidationError */
-        ValidationError: {
-            /** Location */
-            loc: (string | number)[];
-            /** Message */
-            msg: string;
-            /** Error Type */
-            type: string;
-            /** Input */
-            input?: unknown;
-            /** Context */
-            ctx?: Record<string, never>;
-        };
-        /**
-         * WarningSign
-         * @description The twelve warning-sign questions. Required, never pre-filled, never skipped.
-         * @enum {string}
-         */
-        WarningSign: "face_swelling" | "breathing" | "eye_injury" | "faint_with_swelling" | "blistering_rash" | "non_fading_rash" | "hot_swollen_with_fever" | "painful_swelling_or_fever" | "fast_spreading_rash" | "changed_mole" | "deep_painful_spots" | "acne_not_better";
-        /**
-         * Weather
-         * @enum {string}
-         */
-        Weather: "hot_humid" | "cool_dry";
+  schemas: {
+    /** AddOut */
+    AddOut: {
+      item: components["schemas"]["ItemOut"];
+      /** List Notice */
+      list_notice: string | null;
     };
-    responses: never;
-    parameters: never;
-    requestBodies: never;
-    headers: never;
-    pathItems: never;
+    /**
+     * AgeBand
+     * @enum {string}
+     */
+    AgeBand: "under-18" | "18-49" | "50+";
+    /** AgeDataRequest */
+    AgeDataRequest: {
+      /** Days */
+      days: number;
+      /**
+       * Scope
+       * @default assessments
+       */
+      scope: string;
+    };
+    /** AiModeRequest */
+    AiModeRequest: {
+      /** Down */
+      down: boolean;
+    };
+    /**
+     * Answer
+     * @enum {string}
+     */
+    Answer: "yes" | "no" | "skip";
+    /** AnswerIn */
+    AnswerIn: {
+      /** Has Sign */
+      has_sign: boolean;
+    };
+    /** AnsweredCheckinOut */
+    AnsweredCheckinOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Label */
+      label: string;
+      answer: components["schemas"]["CheckinAnswer"] | null;
+      /** Answered At */
+      answered_at: string | null;
+      /** Has Details */
+      has_details: boolean;
+    };
+    /** AssessmentRequest */
+    AssessmentRequest: {
+      /** Warning Signs */
+      warning_signs: {
+        [key: string]: components["schemas"]["Answer"];
+      };
+      health?: components["schemas"]["HealthBody"] | null;
+      product_reaction?: components["schemas"]["Answer"] | null;
+    };
+    /** AssessmentResponse */
+    AssessmentResponse: {
+      outcome: components["schemas"]["Outcome"];
+      /** Saved */
+      saved: boolean;
+      /** Rules Version */
+      rules_version: string;
+      /** Findings */
+      findings: components["schemas"]["Finding"][];
+      /** What To Bring */
+      what_to_bring: string[];
+      exclusions: components["schemas"]["ExclusionsBody"];
+    };
+    /** AvoidEntryView */
+    AvoidEntryView: {
+      /** Text */
+      text: string;
+      /** Recognised */
+      recognised: boolean;
+    };
+    /**
+     * Category
+     * @enum {string}
+     */
+    Category: "CLEANSER" | "MOISTURISER" | "SUNSCREEN" | "TARGETED" | "OTHER";
+    /**
+     * CheckinAnswer
+     * @enum {string}
+     */
+    CheckinAnswer: "working_well" | "no_change" | "irritation" | "stopped";
+    /** CheckinIn */
+    CheckinIn: {
+      /** Warning Sign */
+      warning_sign?: string | null;
+      answer?: components["schemas"]["CheckinAnswer"] | null;
+      /** Note */
+      note?: string | null;
+    };
+    /** CheckinOut */
+    CheckinOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      item: components["schemas"]["ItemOut"];
+      /** Sequence */
+      sequence: number;
+      /**
+       * Due At
+       * Format: date-time
+       */
+      due_at: string;
+    };
+    /** CheckinResultOut */
+    CheckinResultOut: {
+      step: components["schemas"]["NextStep"];
+      /** Message */
+      message: string;
+      stop: components["schemas"]["StopOut"] | null;
+    };
+    /** ChooseIn */
+    ChooseIn: {
+      /**
+       * Recommendation Id
+       * Format: uuid
+       */
+      recommendation_id: string;
+    };
+    /**
+     * Concern
+     * @enum {string}
+     */
+    Concern:
+      | "breakouts"
+      | "dark_marks"
+      | "dryness"
+      | "oiliness"
+      | "uneven_dull"
+      | "fine_lines"
+      | "sun_protection";
+    /**
+     * Condition
+     * @enum {string}
+     */
+    Condition: "eczema" | "rosacea" | "perioral_dermatitis" | "other";
+    /** ConditionsBody */
+    ConditionsBody: {
+      /** Selected */
+      selected: components["schemas"]["Condition"][];
+      /** Skipped */
+      skipped: boolean;
+    };
+    /** ErrorBody */
+    ErrorBody: {
+      /** Code */
+      code: string;
+      /** Message */
+      message: string;
+      /** Next Action */
+      next_action: string;
+    };
+    /** ExcludeIn */
+    ExcludeIn: {
+      /**
+       * Product Id
+       * Format: uuid
+       */
+      product_id: string;
+    };
+    /** ExclusionOut */
+    ExclusionOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Label */
+      label: string;
+      reason: components["schemas"]["ExclusionReason"];
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+    };
+    /**
+     * ExclusionReason
+     * @enum {string}
+     */
+    ExclusionReason: "USER_CHOSE" | "STOPPED" | "RED_FLAG";
+    /** ExclusionsBody */
+    ExclusionsBody: {
+      /** Excluded Tags */
+      excluded_tags: string[];
+      /** No Targeted Actives */
+      no_targeted_actives: boolean;
+      /** Prefer Mineral Sunscreen */
+      prefer_mineral_sunscreen: boolean;
+      /** Prefer Pregnancy Preferred */
+      prefer_pregnancy_preferred: boolean;
+      /** Notes */
+      notes: string[];
+    };
+    /** Finding */
+    Finding: {
+      /** Rule Id */
+      rule_id: string;
+      /** Message */
+      message: string;
+    };
+    /** FindingOut */
+    FindingOut: {
+      /** Rule Ids */
+      rule_ids: string[];
+      /** Item Ids */
+      item_ids: string[];
+      /** Reasons */
+      reasons: string[];
+      /** Messages */
+      messages: string[];
+      /** Blocking */
+      blocking: boolean;
+    };
+    /** HTTPValidationError */
+    HTTPValidationError: {
+      /** Detail */
+      detail?: components["schemas"]["ValidationError"][];
+    };
+    /** HealthBody */
+    HealthBody: {
+      pregnant: components["schemas"]["Answer"];
+      prescription: components["schemas"]["Answer"];
+      isotretinoin_now: components["schemas"]["Answer"];
+      isotretinoin_finished: components["schemas"]["Answer"];
+      procedure: components["schemas"]["Answer"];
+      conditions: components["schemas"]["ConditionsBody"];
+    };
+    /** HealthResponse */
+    HealthResponse: {
+      /**
+       * Status
+       * @constant
+       */
+      status: "ok";
+      /** Schema Version */
+      schema_version: string;
+      /**
+       * Llm Provider
+       * @enum {string}
+       */
+      llm_provider: "fake" | "claude";
+      /**
+       * Product Source
+       * @enum {string}
+       */
+      product_source: "fake" | "skinnora";
+    };
+    /** HistoryOut */
+    HistoryOut: {
+      /** Items */
+      items: components["schemas"]["ItemOut"][];
+      /** Reports */
+      reports: components["schemas"]["ReportOut"][];
+      /** Exclusions */
+      exclusions: components["schemas"]["ExclusionOut"][];
+      /** Checkins */
+      checkins: components["schemas"]["AnsweredCheckinOut"][];
+    };
+    /** IngredientOut */
+    IngredientOut: {
+      /** Label Name */
+      label_name: string;
+      /** Does */
+      does: string;
+      /** Known */
+      known: boolean;
+      /** Risk Note */
+      risk_note: string | null;
+      /** Risk Source */
+      risk_source: string | null;
+      /** Source */
+      source: string | null;
+      /** Tags */
+      tags: string[];
+      /** On Avoid List */
+      on_avoid_list: boolean;
+    };
+    /** IngredientsOut */
+    IngredientsOut: {
+      product: components["schemas"]["ProductOut"] | null;
+      /** Label */
+      label: string;
+      /** Readable */
+      readable: boolean;
+      /** Ingredients */
+      ingredients: components["schemas"]["IngredientOut"][];
+      /** Lookup Links */
+      lookup_links: components["schemas"]["LookupLink"][];
+      /** Note */
+      note: string;
+    };
+    /** ItemOut */
+    ItemOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Label */
+      label: string;
+      source: components["schemas"]["ItemSource"];
+      category: components["schemas"]["Category"];
+      time_of_day: components["schemas"]["TimeOfDay"];
+      status: components["schemas"]["RoutineStatus"];
+      /** Product Id */
+      product_id: string | null;
+      /** Ingredients Readable */
+      ingredients_readable: boolean;
+      /** Ingredient Count */
+      ingredient_count: number;
+      /** Plan Id */
+      plan_id: string | null;
+      /** Plan Order */
+      plan_order: number | null;
+      /** Patch Started At */
+      patch_started_at: string | null;
+      /** Patch Day */
+      patch_day: number | null;
+      /** Patch Done */
+      patch_done: boolean;
+      /** In Use Since */
+      in_use_since: string | null;
+      /** Stopped At */
+      stopped_at: string | null;
+      /** Replaces Item Id */
+      replaces_item_id: string | null;
+    };
+    /**
+     * ItemSource
+     * @enum {string}
+     */
+    ItemSource: "OWN" | "APP";
+    /** LatestAnswersResponse */
+    LatestAnswersResponse: {
+      /** Answered At */
+      answered_at: string | null;
+      /** Older Than 30 Days */
+      older_than_30_days: boolean;
+      health: components["schemas"]["HealthBody"] | null;
+    };
+    /** LoginRequest */
+    LoginRequest: {
+      /** Email */
+      email: string;
+      /** Password */
+      password: string;
+    };
+    /** LookupLink */
+    LookupLink: {
+      /** Name */
+      name: string;
+      /** Url */
+      url: string;
+    };
+    /**
+     * NextStep
+     * @enum {string}
+     */
+    NextStep: "done" | "keep_going" | "see_dermatologist" | "open_reaction" | "find_another";
+    /**
+     * Onset
+     * @enum {string}
+     */
+    Onset: "minutes" | "hours" | "days";
+    /**
+     * Outcome
+     * @enum {string}
+     */
+    Outcome: "EMERGENCY" | "SEE_DERMATOLOGIST" | "PROCEED_WITH_CAUTION" | "PROCEED";
+    /** OwnProductIn */
+    OwnProductIn: {
+      category: components["schemas"]["Category"];
+      time_of_day: components["schemas"]["TimeOfDay"];
+      /** Product Id */
+      product_id?: string | null;
+      /** Name */
+      name?: string | null;
+      /** Ingredient Text */
+      ingredient_text?: string | null;
+    };
+    /** PlanIn */
+    PlanIn: {
+      /**
+       * Search Id
+       * Format: uuid
+       */
+      search_id: string;
+    };
+    /** ProductOut */
+    ProductOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /** Brand */
+      brand: string;
+      category: components["schemas"]["Category"];
+      /** Price Bdt */
+      price_bdt: number | null;
+      /** In Stock */
+      in_stock: boolean | null;
+      /** Has Ingredients */
+      has_ingredients: boolean;
+      /** Shop Url */
+      shop_url: string | null;
+      /** Sample */
+      sample: boolean;
+      /** Price Current */
+      price_current: boolean;
+      /** Ingredients Current */
+      ingredients_current: boolean;
+    };
+    /** ProfileInput */
+    ProfileInput: {
+      /** @default not_sure */
+      skin_type: components["schemas"]["SkinType"];
+      /** @default not_sure */
+      acne_prone: components["schemas"]["Tri"];
+      /** @default not_sure */
+      dehydrated: components["schemas"]["Tri"];
+      /** @default not_sure */
+      sensitive: components["schemas"]["Tri"];
+      top_goal: components["schemas"]["Concern"];
+      /**
+       * Other Concerns
+       * @default []
+       */
+      other_concerns: components["schemas"]["Concern"][];
+      weather: components["schemas"]["Weather"];
+      /** Air Conditioning */
+      air_conditioning?: boolean | null;
+      /**
+       * Avoid List
+       * @default []
+       */
+      avoid_list: string[];
+      /** Budget Bdt */
+      budget_bdt: number;
+    };
+    /** ProfileResponse */
+    ProfileResponse: {
+      profile: components["schemas"]["ProfileView"] | null;
+      /** Version */
+      version: number | null;
+      suggested_weather: components["schemas"]["Weather"];
+      /** Common Allergens */
+      common_allergens: string[];
+    };
+    /** ProfileView */
+    ProfileView: {
+      skin_type: components["schemas"]["SkinType"];
+      acne_prone: components["schemas"]["Tri"];
+      dehydrated: components["schemas"]["Tri"];
+      sensitive: components["schemas"]["Tri"];
+      top_goal: components["schemas"]["Concern"];
+      /** Other Concerns */
+      other_concerns: components["schemas"]["Concern"][];
+      weather: components["schemas"]["Weather"];
+      /** Air Conditioning */
+      air_conditioning: boolean | null;
+      /** Avoid List */
+      avoid_list: components["schemas"]["AvoidEntryView"][];
+      /** Budget Bdt */
+      budget_bdt: number;
+    };
+    /** ReactionFormOut */
+    ReactionFormOut: {
+      /** Signs */
+      signs: components["schemas"]["SignOut"][];
+      /** Symptoms */
+      symptoms: components["schemas"]["Symptom"][];
+      /** Onsets */
+      onsets: components["schemas"]["Onset"][];
+      /** Advice */
+      advice: string[];
+      /** Not A Diagnosis */
+      not_a_diagnosis: string;
+    };
+    /**
+     * ReactionIn
+     * @description One of: a tapped warning sign, a typed message, or the picked details.
+     */
+    ReactionIn: {
+      /** Warning Sign */
+      warning_sign?: string | null;
+      /** Message */
+      message?: string | null;
+      /** Item Id */
+      item_id?: string | null;
+      /** Symptoms */
+      symptoms?: components["schemas"]["Symptom"][];
+      onset?: components["schemas"]["Onset"] | null;
+      /** Strength */
+      strength?: number | null;
+      /** Eased After Washing */
+      eased_after_washing?: boolean | null;
+    };
+    /** ReactionResultOut */
+    ReactionResultOut: {
+      /** Kind */
+      kind: string;
+      report: components["schemas"]["ReportOut"] | null;
+      stop: components["schemas"]["StopOut"] | null;
+      /** Notice */
+      notice: string | null;
+      /** Advice */
+      advice: string[];
+      /** Not A Diagnosis */
+      not_a_diagnosis: string;
+    };
+    /** RecommendationOut */
+    RecommendationOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Rank */
+      rank: number;
+      category: components["schemas"]["Category"];
+      product: components["schemas"]["ProductOut"];
+      /** Reason */
+      reason: string;
+      /** Reason Is Ai */
+      reason_is_ai: boolean;
+      /** Cautions */
+      cautions: string[];
+      /** Ai Caution */
+      ai_caution: string | null;
+      time_of_day: components["schemas"]["TimeOfDay"] | null;
+    };
+    /** RegisterRequest */
+    RegisterRequest: {
+      /** Email */
+      email: string;
+      /** Password */
+      password: string;
+      age_band: components["schemas"]["AgeBand"];
+    };
+    /** ReportOut */
+    ReportOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Message */
+      message: string | null;
+      /** Routine Item Id */
+      routine_item_id: string | null;
+      /** Product Label */
+      product_label: string | null;
+      /** Symptoms */
+      symptoms: string[];
+      /** Onset */
+      onset: string | null;
+      /** Strength */
+      strength: number | null;
+      /** Eased After Washing */
+      eased_after_washing: boolean | null;
+      /** Red Flag */
+      red_flag: boolean;
+      /** Red Flag Rule Id */
+      red_flag_rule_id: string | null;
+      /** Question Waiting */
+      question_waiting: boolean;
+      /** Waiting Signs */
+      waiting_signs: components["schemas"]["SignOut"][];
+      /** Read By */
+      read_by: string;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+    };
+    /** RoutineOut */
+    RoutineOut: {
+      /** Items */
+      items: components["schemas"]["ItemOut"][];
+      /** Findings */
+      findings: components["schemas"]["FindingOut"][];
+      /** Unknown Item Ids */
+      unknown_item_ids: string[];
+      /** Strong Active Allowed */
+      strong_active_allowed: boolean;
+      /** Offer Scratch */
+      offer_scratch: boolean;
+      /** Is Empty */
+      is_empty: boolean;
+      /** Warnings */
+      warnings: components["schemas"]["WarningOut"][];
+      /** Warnings Based On */
+      warnings_based_on: string | null;
+      /** Warnings Note */
+      warnings_note: string | null;
+      /** Sample Catalogue */
+      sample_catalogue: boolean;
+    };
+    /**
+     * RoutineStatus
+     * @enum {string}
+     */
+    RoutineStatus: "PLANNED" | "PATCH_TESTING" | "IN_USE" | "STOPPED";
+    /** SafetyFormResponse */
+    SafetyFormResponse: {
+      /** Product Reaction Required */
+      product_reaction_required: boolean;
+    };
+    /** SearchIn */
+    SearchIn: {
+      mode: components["schemas"]["SearchMode"];
+      category?: components["schemas"]["Category"] | null;
+      /** Replaces Item Id */
+      replaces_item_id?: string | null;
+    };
+    /**
+     * SearchMode
+     * @enum {string}
+     */
+    SearchMode: "REPLACE" | "SCRATCH";
+    /** SearchOut */
+    SearchOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      mode: components["schemas"]["SearchMode"];
+      category: components["schemas"]["Category"] | null;
+      /** Replaces Item Id */
+      replaces_item_id: string | null;
+      status: components["schemas"]["SearchStatus"];
+      /** Failure Reason */
+      failure_reason: string | null;
+      /** Ai Used */
+      ai_used: boolean;
+      /** Banners */
+      banners: string[];
+      /** Compose Reason */
+      compose_reason: string | null;
+      /** Empty Slots */
+      empty_slots: {
+        [key: string]: string;
+      };
+      /** Expired */
+      expired: boolean;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Recommendations */
+      recommendations: components["schemas"]["RecommendationOut"][];
+    };
+    /**
+     * SearchStatus
+     * @enum {string}
+     */
+    SearchStatus: "DONE" | "NO_MATCH" | "FAILED";
+    /** SignOut */
+    SignOut: {
+      /** Id */
+      id: string;
+      /** Label */
+      label: string;
+      /** Emergency */
+      emergency: boolean;
+    };
+    /**
+     * SkinType
+     * @enum {string}
+     */
+    SkinType: "oily" | "dry" | "combination" | "normal" | "not_sure";
+    /** StopIn */
+    StopIn: {
+      /** Did Not Suit */
+      did_not_suit: boolean;
+    };
+    /**
+     * StopOut
+     * @description What the stop screen shows: fixed text only.
+     */
+    StopOut: {
+      /** Rule Id */
+      rule_id: string;
+      outcome: components["schemas"]["Outcome"];
+      /** Message */
+      message: string;
+      /** What To Bring */
+      what_to_bring: string[];
+    };
+    /**
+     * Symptom
+     * @enum {string}
+     */
+    Symptom: "stinging" | "redness" | "itching" | "burning" | "dryness" | "breakouts";
+    /**
+     * TimeOfDay
+     * @enum {string}
+     */
+    TimeOfDay: "MORNING" | "EVENING" | "BOTH";
+    /**
+     * Tri
+     * @enum {string}
+     */
+    Tri: "yes" | "no" | "not_sure";
+    /** UserResponse */
+    UserResponse: {
+      /** Email */
+      email: string;
+      age_band: components["schemas"]["AgeBand"];
+    };
+    /** ValidationError */
+    ValidationError: {
+      /** Location */
+      loc: (string | number)[];
+      /** Message */
+      msg: string;
+      /** Error Type */
+      type: string;
+      /** Input */
+      input?: unknown;
+      /** Context */
+      ctx?: Record<string, never>;
+    };
+    /** WarningOut */
+    WarningOut: {
+      /** Item Id */
+      item_id: string;
+      /** Label */
+      label: string;
+      /** Rule Ids */
+      rule_ids: string[];
+      /** Reasons */
+      reasons: string[];
+    };
+    /**
+     * WarningSign
+     * @description The twelve warning-sign questions. Required, never pre-filled, never skipped.
+     * @enum {string}
+     */
+    WarningSign:
+      | "face_swelling"
+      | "breathing"
+      | "eye_injury"
+      | "faint_with_swelling"
+      | "blistering_rash"
+      | "non_fading_rash"
+      | "hot_swollen_with_fever"
+      | "painful_swelling_or_fever"
+      | "fast_spreading_rash"
+      | "changed_mole"
+      | "deep_painful_spots"
+      | "acne_not_better";
+    /**
+     * Weather
+     * @enum {string}
+     */
+    Weather: "hot_humid" | "cool_dry";
+  };
+  responses: never;
+  parameters: never;
+  requestBodies: never;
+  headers: never;
+  pathItems: never;
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    health_api_health_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HealthResponse"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
+  health_api_health_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    register_api_auth_register_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RegisterRequest"];
-            };
+        content: {
+          "application/json": components["schemas"]["HealthResponse"];
         };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserResponse"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
         };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
     };
-    login_api_auth_login_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LoginRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserResponse"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Too Many Requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
+  };
+  register_api_auth_register_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    logout_api_auth_logout_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RegisterRequest"];
+      };
     };
-    get_me_api_me_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
         };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserResponse"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
+        content: {
+          "application/json": components["schemas"]["UserResponse"];
         };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
     };
-    delete_me_api_me_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
+  };
+  login_api_auth_login_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    read_profile_api_profile_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProfileResponse"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["LoginRequest"];
+      };
     };
-    save_profile_api_profile_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ProfileInput"];
-            };
+        content: {
+          "application/json": components["schemas"]["UserResponse"];
         };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProfileResponse"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
         };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
     };
-    create_assessment_api_safety_assessments_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AssessmentRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssessmentResponse"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
+  };
+  logout_api_auth_logout_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    latest_answers_api_safety_answers_latest_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
         };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LatestAnswersResponse"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
+        content?: never;
+      };
     };
-    age_data_api_test_tools_age_data_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AgeDataRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
+  };
+  get_me_api_me_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UserResponse"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  delete_me_api_me_delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  read_profile_api_profile_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProfileResponse"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  save_profile_api_profile_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ProfileInput"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProfileResponse"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  create_assessment_api_safety_assessments_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AssessmentRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AssessmentResponse"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  safety_form_api_safety_form_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SafetyFormResponse"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  latest_answers_api_safety_answers_latest_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LatestAnswersResponse"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  get_routine_api_routine_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RoutineOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  add_own_product_api_routine_own_products_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["OwnProductIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AddOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  remove_own_product_api_routine_own_products__item_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        item_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  find_products_api_products_get: {
+    parameters: {
+      query: {
+        name: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProductOut"][];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  product_ingredients_api_products__product_id__ingredients_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        product_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["IngredientsOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  item_ingredients_api_routine_items__item_id__ingredients_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        item_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["IngredientsOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  create_search_api_searches_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SearchIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SearchOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  get_search_api_searches__run_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SearchOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  choose_api_routine_items_choose_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChooseIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ItemOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  start_plan_api_routine_items_plan_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PlanIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ItemOut"][];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  exclude_api_exclusions_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ExcludeIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  start_using_api_routine_items__item_id__start_using_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        item_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ItemOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  stop_api_routine_items__item_id__stop_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        item_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StopIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ItemOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  start_next_api_plans__plan_id__start_next_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        plan_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ItemOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  reaction_form_api_reactions_form_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReactionFormOut"];
+        };
+      };
+    };
+  };
+  list_reactions_api_reactions_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReportOut"][];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  report_reaction_api_reactions_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReactionIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReactionResultOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  answer_question_api_reactions__report_id__answer_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        report_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AnswerIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReactionResultOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  delete_reaction_api_reactions__report_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        report_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  correct_reaction_api_reactions__report_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        report_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReactionIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReactionResultOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  due_checkins_api_checkins_due_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CheckinOut"][];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  answer_checkin_api_checkins__checkin_id__post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        checkin_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CheckinIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CheckinResultOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  delete_checkin_details_api_checkins__checkin_id__details_delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        checkin_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  history_api_history_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HistoryOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  age_data_api_test_tools_age_data_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AgeDataRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  ai_mode_api_test_tools_ai_mode_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AiModeRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
 }

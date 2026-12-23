@@ -12,7 +12,13 @@ class Settings(BaseModel):
 
     database_url: str = Field(min_length=1)
     llm_provider: Literal["fake", "claude"] = "fake"
+    llm_model: str = Field(default="claude-opus-5-5", min_length=1)
+    # Only read when llm_provider is "claude". Never logged.
+    anthropic_api_key: str = ""
+    ai_daily_call_limit: int = Field(default=200, ge=0)
     product_source: Literal["fake", "skinnora"] = "fake"
+    scrape_user_agent: str = Field(default="SkinWisePrototype/0.1", min_length=1)
+    scrape_min_interval_seconds: float = Field(default=1.0, ge=1.0)
     # Only the e2e stack turns this on. It adds routes that change stored data.
     enable_test_tools: bool = False
 

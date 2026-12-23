@@ -1,6 +1,7 @@
 """Every error leaves the API as code, message and next_action."""
 
 import logging
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -9,6 +10,8 @@ from pydantic import BaseModel
 from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.services.refusal import Refused
+
 logger = logging.getLogger("skinwise")
 
 
@@ -16,6 +19,11 @@ class ErrorBody(BaseModel):
     code: str
     message: str
     next_action: str
+
+
+def error_responses(*codes: int) -> dict[int | str, dict[str, Any]]:
+    """The OpenAPI `responses` for routes that can fail with these status codes."""
+    return {code: {"model": ErrorBody} for code in codes}
 
 
 class AppError(Exception):
@@ -42,6 +50,12 @@ def _response(status: int, body: ErrorBody, headers: dict[str, str] | None = Non
 async def _app_error(request: Request, error: Exception) -> JSONResponse:
     assert isinstance(error, AppError)
     return _response(error.status, error.body)
+
+
+async def _refused(request: Request, error: Exception) -> JSONResponse:
+    assert isinstance(error, Refused)
+    body = ErrorBody(code=error.code, message=error.message, next_action=error.next_action)
+    return _response(error.status, body)
 
 
 async def _http_error(request: Request, error: Exception) -> JSONResponse:
@@ -95,6 +109,7 @@ class UnexpectedErrorMiddleware:
 
 def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AppError, _app_error)
+    app.add_exception_handler(Refused, _refused)
     app.add_exception_handler(HTTPException, _http_error)
     app.add_exception_handler(RequestValidationError, _invalid_input)
     app.add_middleware(UnexpectedErrorMiddleware)

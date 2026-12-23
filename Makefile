@@ -8,7 +8,7 @@ E2E := LLM_PROVIDER=claude PRODUCT_SOURCE=skinnora ANTHROPIC_API_KEY=not-a-real-
 OPENAPI := python -c 'import json; from app.main import create_app; print(json.dumps(create_app().openapi()))'
 RUN_TOOL := $(TEST) run --rm --no-deps -T
 
-.PHONY: up down logs shell reset test types e2e
+.PHONY: up down logs shell reset test types e2e seed
 
 up:
 	$(COMPOSE) up --build --detach --wait
@@ -32,6 +32,10 @@ test:
 	$(TEST) run --rm api-test; \
 	$(TEST) run --rm web-test; \
 	$(RUN_TOOL) api-test $(OPENAPI) | $(RUN_TOOL) web-test npm run --silent check:types
+
+# Reloads the catalogue: the labelled sample data, or Skinnora with PRODUCT_SOURCE=skinnora.
+seed:
+	$(COMPOSE) exec api python -m app.seed
 
 # Rewrites frontend/src/api/schema.d.ts from the API.
 types:

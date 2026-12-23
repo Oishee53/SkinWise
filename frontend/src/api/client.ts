@@ -132,14 +132,148 @@ export async function getLatestAnswers(): Promise<LatestAnswers> {
   return (await response.json()) as LatestAnswers;
 }
 
-/** Sends the answers to the rules. Any failure here must be shown as "cannot check safety". */
+/** Sends the answers to the rules. Any failure here must be shown as "cannot check safety".
+ * `productReaction` is the R-DERM-07 answer, sent only when the form asked it. */
 export async function assess(
   warningSigns: Record<string, Answer>,
   health: HealthAnswers,
+  productReaction: Answer | null = null,
 ): Promise<AssessmentResult> {
-  const response = await send("POST", "/api/safety/assessments", {
-    warning_signs: warningSigns,
-    health,
-  });
+  const body: Record<string, unknown> = { warning_signs: warningSigns, health };
+  if (productReaction) body.product_reaction = productReaction;
+  const response = await send("POST", "/api/safety/assessments", body);
   return (await response.json()) as AssessmentResult;
 }
+
+// Features B to D --------------------------------------------------------------------------
+
+type Schemas = components["schemas"];
+export type Category = Schemas["Category"];
+export type TimeOfDay = Schemas["TimeOfDay"];
+export type Item = Schemas["ItemOut"];
+export type Product = Schemas["ProductOut"];
+export type Routine = Schemas["RoutineOut"];
+export type AddResult = Schemas["AddOut"];
+export type Ingredients = Schemas["IngredientsOut"];
+export type Search = Schemas["SearchOut"];
+export type Recommendation = Schemas["RecommendationOut"];
+export type ReactionForm = Schemas["ReactionFormOut"];
+export type ReactionResult = Schemas["ReactionResultOut"];
+export type Report = Schemas["ReportOut"];
+export type Stop = Schemas["StopOut"];
+export type Symptom = Schemas["Symptom"];
+export type Onset = Schemas["Onset"];
+export type DueCheckin = Schemas["CheckinOut"];
+export type CheckinAnswer = Schemas["CheckinAnswer"];
+export type CheckinResult = Schemas["CheckinResultOut"];
+export type History = Schemas["HistoryOut"];
+export type SafetyForm = Schemas["SafetyFormResponse"];
+
+async function get<T>(path: string): Promise<T> {
+  const response = await fetch(path, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+  if (!response.ok) throw await toApiError(response);
+  return (await response.json()) as T;
+}
+
+async function sendJson<T>(method: string, path: string, body: object = {}): Promise<T> {
+  return (await (await send(method, path, body)).json()) as T;
+}
+
+/** Which extra questions the safety form shows (R-DERM-07 after a reaction stop). */
+export const getSafetyForm = () => get<SafetyForm>("/api/safety/form");
+
+export const getRoutine = () => get<Routine>("/api/routine");
+
+export type OwnProductInput = {
+  category: Category;
+  time_of_day: TimeOfDay;
+  product_id?: string | null;
+  name?: string | null;
+  ingredient_text?: string | null;
+};
+
+export const addOwnProduct = (input: OwnProductInput) =>
+  sendJson<AddResult>("POST", "/api/routine/own-products", input);
+
+export async function removeOwnProduct(itemId: string): Promise<void> {
+  await send("DELETE", `/api/routine/own-products/${encodeURIComponent(itemId)}`);
+}
+
+export const findProducts = (name: string) =>
+  get<Product[]>(`/api/products?name=${encodeURIComponent(name)}`);
+
+export const productIngredients = (productId: string) =>
+  get<Ingredients>(`/api/products/${encodeURIComponent(productId)}/ingredients`);
+
+export const itemIngredients = (itemId: string) =>
+  get<Ingredients>(`/api/routine/items/${encodeURIComponent(itemId)}/ingredients`);
+
+export const replaceSearch = (category: Category, replacesItemId: string | null) =>
+  sendJson<Search>("POST", "/api/searches", {
+    mode: "REPLACE",
+    category,
+    replaces_item_id: replacesItemId,
+  });
+
+export const scratchSearch = () => sendJson<Search>("POST", "/api/searches", { mode: "SCRATCH" });
+
+export const chooseProduct = (recommendationId: string) =>
+  sendJson<Item>("POST", "/api/routine-items/choose", { recommendation_id: recommendationId });
+
+export const startPlan = (searchId: string) =>
+  sendJson<Item[]>("POST", "/api/routine-items/plan", { search_id: searchId });
+
+export async function excludeProduct(productId: string): Promise<void> {
+  await send("POST", "/api/exclusions", { product_id: productId });
+}
+
+export const startUsing = (itemId: string) =>
+  sendJson<Item>("POST", `/api/routine-items/${encodeURIComponent(itemId)}/start-using`);
+
+export const stopItem = (itemId: string, didNotSuit: boolean) =>
+  sendJson<Item>("POST", `/api/routine-items/${encodeURIComponent(itemId)}/stop`, {
+    did_not_suit: didNotSuit,
+  });
+
+export const startNext = (planId: string) =>
+  sendJson<Item>("POST", `/api/plans/${encodeURIComponent(planId)}/start-next`);
+
+export const getReactionForm = () => get<ReactionForm>("/api/reactions/form");
+
+export type ReactionInput = {
+  warning_sign?: string;
+  message?: string;
+  item_id?: string | null;
+  symptoms?: Symptom[];
+  onset?: Onset | null;
+  strength?: number | null;
+  eased_after_washing?: boolean | null;
+};
+
+export const reportReaction = (input: ReactionInput) =>
+  sendJson<ReactionResult>("POST", "/api/reactions", input);
+
+export const answerReactionQuestion = (reportId: string, hasSign: boolean) =>
+  sendJson<ReactionResult>("POST", `/api/reactions/${encodeURIComponent(reportId)}/answer`, {
+    has_sign: hasSign,
+  });
+
+export const correctReaction = (reportId: string, input: ReactionInput) =>
+  sendJson<ReactionResult>("PATCH", `/api/reactions/${encodeURIComponent(reportId)}`, input);
+
+export async function deleteReaction(reportId: string): Promise<void> {
+  await send("DELETE", `/api/reactions/${encodeURIComponent(reportId)}`);
+}
+
+export const dueCheckins = () => get<DueCheckin[]>("/api/checkins/due");
+
+export const answerCheckin = (
+  checkinId: string,
+  input: { warning_sign?: string; answer?: CheckinAnswer; note?: string },
+) => sendJson<CheckinResult>("POST", `/api/checkins/${encodeURIComponent(checkinId)}`, input);
+
+export async function deleteCheckinDetails(checkinId: string): Promise<void> {
+  await send("DELETE", `/api/checkins/${encodeURIComponent(checkinId)}/details`);
+}
+
+export const getHistory = () => get<History>("/api/history");

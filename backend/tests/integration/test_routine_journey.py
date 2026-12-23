@@ -1,0 +1,440 @@
+"""Features B to D through the API: own routine, searches, patch test, reactions, check-ins.
+
+Runs on the labelled sample catalogue and the fake AI; nothing calls Skinnora or Claude.
+"""
+
+from typing import Any
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from httpx2 import Response
+from sqlalchemy import text
+
+from app.adapters.fake_llm import FakeLlm
+from app.domain.safety_rules import WarningSign
+
+PASSWORD = "a-long-test-password"  # a test value, not a real password
+
+pytestmark = pytest.mark.usefixtures("catalogue")
+
+
+def health(**changes: Any) -> dict[str, Any]:
+    body: dict[str, Any] = {
+        "pregnant": "no",
+        "prescription": "no",
+        "isotretinoin_now": "no",
+        "isotretinoin_finished": "no",
+        "procedure": "no",
+        "conditions": {"selected": [], "skipped": False},
+    }
+    return {**body, **changes}
+
+
+def answers(*yes: WarningSign, **changes: Any) -> dict[str, Any]:
+    signs = {sign.value: ("yes" if sign in yes else "no") for sign in WarningSign}
+    product_reaction = changes.pop("product_reaction", None)
+    body: dict[str, Any] = {"warning_signs": signs, "health": health(**changes)}
+    if product_reaction is not None:
+        body["product_reaction"] = product_reaction
+    return body
+
+
+PROFILE: dict[str, Any] = {
+    "skin_type": "oily",
+    "acne_prone": "yes",
+    "dehydrated": "no",
+    "sensitive": "no",
+    "top_goal": "breakouts",
+    "other_concerns": [],
+    "weather": "hot_humid",
+    "air_conditioning": False,
+    "avoid_list": [],
+    "budget_bdt": 2500,
+}
+
+
+def ready(app: FastAPI, email: str = "ana@example.com", **health_changes: Any) -> TestClient:
+    """Signed up, profile saved and a proceed from the safety check."""
+    # Every write must be JSON (the CSRF check), also a DELETE or a POST without a body.
+    client = TestClient(app, headers={"Content-Type": "application/json"})
+    response = client.post(
+        "/api/auth/register", json={"email": email, "password": PASSWORD, "age_band": "18-49"}
+    )
+    assert response.status_code == 201
+    assert client.put("/api/profile", json=PROFILE).status_code == 200
+    check = client.post("/api/safety/assessments", json=answers(**health_changes))
+    assert check.status_code == 200
+    assert check.json()["outcome"] in ("PROCEED", "PROCEED_WITH_CAUTION")
+    return client
+
+
+def product_id(client: TestClient, name: str) -> str:
+    found = client.get("/api/products", params={"name": name})
+    assert found.status_code == 200, found.text
+    return str(found.json()[0]["id"])
+
+
+def code(response: Response) -> str:
+    return str(response.json()["code"])
+
+
+def age(client: TestClient, days: int) -> None:
+    response = client.post("/api/test-tools/age-data", json={"days": days, "scope": "all"})
+    assert response.status_code == 204
+
+
+def replace_search(client: TestClient, category: str) -> dict[str, Any]:
+    response = client.post("/api/searches", json={"mode": "REPLACE", "category": category})
+    assert response.status_code == 201, response.text
+    result: dict[str, Any] = response.json()
+    return result
+
+
+def choose_first(client: TestClient, category: str) -> dict[str, Any]:
+    search = replace_search(client, category)
+    assert search["recommendations"], search
+    chosen = client.post(
+        "/api/routine-items/choose",
+        json={"recommendation_id": search["recommendations"][0]["id"]},
+    )
+    assert chosen.status_code == 201, chosen.text
+    item: dict[str, Any] = chosen.json()
+    return item
+
+
+# Feature B: my routine -------------------------------------------------------------------
+
+
+def test_own_products_from_the_catalogue_and_typed_lists_are_checked_together(
+    app: FastAPI,
+) -> None:
+    client = ready(app)
+    retinol = client.post(
+        "/api/routine/own-products",
+        json={
+            "category": "MOISTURISER",
+            "time_of_day": "EVENING",
+            "product_id": product_id(client, "Retinol Night"),
+        },
+    )
+    assert retinol.status_code == 201, retinol.text
+    typed = client.post(
+        "/api/routine/own-products",
+        json={
+            "category": "TARGETED",
+            "time_of_day": "EVENING",
+            "name": "My acid toner",
+            "ingredient_text": "Water, Glycolic Acid, Glycerin, Butylene Glycol, Panthenol",
+        },
+    )
+    assert typed.status_code == 201, typed.text
+    assert typed.json()["list_notice"] is None
+
+    routine = client.get("/api/routine").json()
+    assert routine["sample_catalogue"] is True
+    rule_ids = {rule for finding in routine["findings"] for rule in finding["rule_ids"]}
+    assert "R-CLASH-01" in rule_ids or "R-CLASH-02" in rule_ids, routine["findings"]
+    assert all(m for finding in routine["findings"] for m in finding["messages"])
+
+
+def test_a_cut_short_list_saves_the_product_as_unknown(app: FastAPI) -> None:
+    client = ready(app)
+    added = client.post(
+        "/api/routine/own-products",
+        json={
+            "category": "CLEANSER",
+            "time_of_day": "BOTH",
+            "name": "Old cleanser",
+            "ingredient_text": "Water, Retinol, Glycerin...",
+        },
+    )
+    assert added.status_code == 201
+    assert "unknown" in added.json()["list_notice"]
+    routine = client.get("/api/routine").json()
+    assert routine["unknown_item_ids"] == [added.json()["item"]["id"]]
+
+
+def test_at_most_12_own_products_and_removing_one(app: FastAPI) -> None:
+    client = ready(app)
+    body = {"category": "OTHER", "time_of_day": "MORNING", "name": "Mist"}
+    ids = [
+        client.post("/api/routine/own-products", json=body).json()["item"]["id"] for _ in range(12)
+    ]
+    too_many = client.post("/api/routine/own-products", json=body)
+    assert too_many.status_code == 422
+    assert code(too_many) == "too_many_products"
+    assert client.delete(f"/api/routine/own-products/{ids[0]}").status_code == 204
+    assert client.post("/api/routine/own-products", json=body).status_code == 201
+
+
+def test_ingredients_are_explained_with_unknown_names_left_unguessed(app: FastAPI) -> None:
+    client = ready(app)
+    explained = client.get(f"/api/products/{product_id(client, 'Barrier Cream')}/ingredients")
+    assert explained.status_code == 200
+    body = explained.json()
+    assert body["readable"] is True
+    names = {i["label_name"]: i for i in body["ingredients"]}
+    assert names["Ceramide NP"]["known"] is True
+    assert body["lookup_links"] and "not medical advice" in body["note"]
+
+
+def test_another_users_items_cannot_be_seen_or_removed(app: FastAPI) -> None:
+    ana = ready(app)
+    item = ana.post(
+        "/api/routine/own-products",
+        json={"category": "OTHER", "time_of_day": "MORNING", "name": "Mist"},
+    ).json()["item"]
+    ben = ready(app, "ben@example.com")
+    assert ben.delete(f"/api/routine/own-products/{item['id']}").status_code == 404
+    assert ben.get(f"/api/routine/items/{item['id']}/ingredients").status_code == 404
+    assert ben.get("/api/routine").json()["items"] == []
+
+
+# Feature C: searches ---------------------------------------------------------------------
+
+
+def test_searching_needs_a_passed_safety_check(app: FastAPI) -> None:
+    client = TestClient(app)
+    client.post(
+        "/api/auth/register",
+        json={"email": "new@example.com", "password": PASSWORD, "age_band": "18-49"},
+    )
+    response = client.post("/api/searches", json={"mode": "REPLACE", "category": "CLEANSER"})
+    assert response.status_code == 403
+    assert code(response) == "safety_check_required"
+
+
+def test_results_pass_every_fixed_filter(app: FastAPI) -> None:
+    client = ready(app)
+    for category in ("CLEANSER", "MOISTURISER", "SUNSCREEN", "TARGETED"):
+        search = replace_search(client, category)
+        assert search["status"] in ("DONE", "NO_MATCH")
+        for rec in search["recommendations"]:
+            product = rec["product"]
+            assert product["category"] == category
+            assert product["in_stock"] is True
+            assert product["price_bdt"] is not None and product["price_bdt"] <= 2500
+            assert product["sample"] is True and product["shop_url"] is None
+            assert any("Patch test" in caution for caution in rec["cautions"])
+
+
+def test_pregnancy_answers_remove_retinoids_from_results(app: FastAPI) -> None:
+    client = ready(app, pregnant="yes")
+    names = [
+        rec["product"]["name"]
+        for category in ("MOISTURISER", "TARGETED")
+        for rec in replace_search(client, category)["recommendations"]
+    ]
+    assert not any("Retin" in name for name in names), names
+
+
+def test_when_the_ai_is_down_results_come_in_price_order_with_a_banner(app: FastAPI) -> None:
+    client = ready(app)
+    FakeLlm.set_down(True)
+    search = replace_search(client, "SUNSCREEN")
+    assert search["ai_used"] is False
+    assert any("ordered by price" in banner for banner in search["banners"])
+    prices = [rec["product"]["price_bdt"] for rec in search["recommendations"]]
+    assert prices == sorted(prices)
+
+
+def test_a_whole_routine_from_scratch_is_planned_and_started_one_at_a_time(app: FastAPI) -> None:
+    client = ready(app)
+    search = client.post("/api/searches", json={"mode": "SCRATCH"})
+    assert search.status_code == 201, search.text
+    plan = search.json()
+    assert plan["status"] == "DONE"
+    categories = [rec["category"] for rec in plan["recommendations"]]
+    assert categories[:3] == ["CLEANSER", "MOISTURISER", "SUNSCREEN"]
+
+    started = client.post("/api/routine-items/plan", json={"search_id": plan["id"]})
+    assert started.status_code == 201, started.text
+    items = started.json()
+    assert [i["status"] for i in items][0] == "PATCH_TESTING"
+    assert all(i["status"] == "PLANNED" for i in items[1:])
+
+    locked = client.post(f"/api/plans/{items[0]['plan_id']}/start-next")
+    assert locked.status_code == 409
+
+
+# Slice 6a: patch test and start using ----------------------------------------------------
+
+
+def test_the_patch_test_runs_7_full_days_and_only_one_at_a_time(app: FastAPI) -> None:
+    client = ready(app)
+    item = choose_first(client, "MOISTURISER")
+    assert item["status"] == "PATCH_TESTING" and item["patch_day"] == 1
+
+    second = replace_search(client, "SUNSCREEN")
+    refused = client.post(
+        "/api/routine-items/choose",
+        json={"recommendation_id": second["recommendations"][0]["id"]},
+    )
+    assert refused.status_code == 409
+
+    early = client.post(f"/api/routine-items/{item['id']}/start-using")
+    assert early.status_code == 409
+    assert code(early) == "patch_test_not_done"
+
+    age(client, 7)
+    client.post("/api/safety/assessments", json=answers())  # the gate lasts 12 hours
+    started = client.post(f"/api/routine-items/{item['id']}/start-using")
+    assert started.status_code == 200, started.text
+    assert started.json()["status"] == "IN_USE"
+
+
+def test_stopping_because_it_did_not_suit_keeps_it_out_of_results(app: FastAPI) -> None:
+    client = ready(app)
+    item = choose_first(client, "CLEANSER")
+    stopped = client.post(f"/api/routine-items/{item['id']}/stop", json={"did_not_suit": True})
+    assert stopped.status_code == 200
+    assert stopped.json()["status"] == "STOPPED"
+    again = replace_search(client, "CLEANSER")
+    assert item["product_id"] not in [rec["product"]["id"] for rec in again["recommendations"]]
+
+
+# Slices 6b and 6c: reactions -------------------------------------------------------------
+
+
+def test_a_tapped_warning_sign_stops_the_product_and_closes_the_gate(app: FastAPI) -> None:
+    client = ready(app)
+    item = choose_first(client, "MOISTURISER")
+    report = client.post(
+        "/api/reactions", json={"warning_sign": "face_swelling", "item_id": item["id"]}
+    )
+    assert report.status_code == 201
+    result = report.json()
+    assert result["kind"] == "stop"
+    assert result["stop"]["outcome"] == "EMERGENCY"
+    assert result["not_a_diagnosis"]
+
+    history = client.get("/api/history").json()
+    assert history["items"][0]["status"] == "STOPPED"
+    assert [e["reason"] for e in history["exclusions"]] == ["RED_FLAG"]
+    closed = client.post("/api/searches", json={"mode": "REPLACE", "category": "CLEANSER"})
+    assert closed.status_code == 403
+
+    # The safety form now asks R-DERM-07 until a proceed.
+    assert client.get("/api/safety/form").json() == {"product_reaction_required": True}
+    missing = client.post("/api/safety/assessments", json=answers())
+    assert missing.status_code == 422
+    yes = client.post("/api/safety/assessments", json=answers(product_reaction="yes"))
+    assert yes.json()["outcome"] == "SEE_DERMATOLOGIST"
+    no = client.post("/api/safety/assessments", json=answers(product_reaction="no"))
+    assert no.json()["outcome"] == "PROCEED"
+    assert client.get("/api/safety/form").json() == {"product_reaction_required": False}
+
+
+def test_a_typed_message_with_a_warning_word_asks_before_any_ai_and_blocks_the_gate(
+    app: FastAPI,
+) -> None:
+    client = ready(app)
+    item = choose_first(client, "MOISTURISER")
+    FakeLlm.set_down(True)  # the keyword check must work without the AI
+    report = client.post(
+        "/api/reactions", json={"message": "My lips feel a bit swollen after the cream"}
+    )
+    assert report.status_code == 201
+    result = report.json()
+    assert result["kind"] == "question"
+    assert "face_swelling" in [s["id"] for s in result["report"]["waiting_signs"]]
+
+    gated = client.post("/api/searches", json={"mode": "REPLACE", "category": "CLEANSER"})
+    assert gated.status_code == 403
+    assert code(gated) == "reaction_question_waiting"
+    report_id = result["report"]["id"]
+    assert client.delete(f"/api/reactions/{report_id}").status_code == 409
+
+    answered = client.post(f"/api/reactions/{report_id}/answer", json={"has_sign": True})
+    assert answered.json()["kind"] == "stop"
+    items = client.get("/api/history").json()["items"]
+    assert [i["status"] for i in items if i["id"] == item["id"]] == ["STOPPED"]
+
+
+def test_a_mild_reaction_read_by_the_ai_stops_the_item_and_deleting_restores_it(
+    app: FastAPI,
+) -> None:
+    client = ready(app)
+    item = choose_first(client, "SUNSCREEN")
+    first_word = item["label"].split()[-1]
+    report = client.post(
+        "/api/reactions",
+        json={"message": f"The {first_word} made my cheeks red and itchy within hours"},
+    )
+    assert report.status_code == 201, report.text
+    result = report.json()
+    if result["kind"] == "needs_pick":  # the fake AI could not tell which product
+        result = client.patch(
+            f"/api/reactions/{result['report']['id']}",
+            json={"item_id": item["id"], "symptoms": ["redness", "itching"]},
+        ).json()
+    assert result["kind"] == "recorded"
+    assert result["report"]["routine_item_id"] == item["id"]
+    assert client.get("/api/history").json()["items"][0]["status"] == "STOPPED"
+
+    assert client.delete(f"/api/reactions/{result['report']['id']}").status_code == 204
+    restored = client.get("/api/history").json()
+    assert restored["items"][0]["status"] == "PATCH_TESTING"
+    assert restored["reports"] == []
+
+
+def test_an_off_topic_message_is_saved_and_answered_with_fixed_text(app: FastAPI) -> None:
+    client = ready(app)
+    result = client.post("/api/reactions", json={"message": "What is the weather today?"}).json()
+    assert result["kind"] == "off_topic"
+    assert len(client.get("/api/reactions").json()) == 1
+
+
+# Slice 7a: check-ins ---------------------------------------------------------------------
+
+
+def started_item(client: TestClient, category: str) -> dict[str, Any]:
+    item = choose_first(client, category)
+    age(client, 7)
+    client.post("/api/safety/assessments", json=answers())
+    started = client.post(f"/api/routine-items/{item['id']}/start-using")
+    assert started.status_code == 200, started.text
+    result: dict[str, Any] = started.json()
+    return result
+
+
+def test_a_basic_product_is_checked_on_day_10_and_stopping_excludes_it(app: FastAPI) -> None:
+    client = ready(app)
+    item = started_item(client, "CLEANSER")
+    assert client.get("/api/checkins/due").json() == []
+    age(client, 10)
+    due = client.get("/api/checkins/due").json()
+    assert [d["item"]["id"] for d in due] == [item["id"]]
+
+    answered = client.post(
+        f"/api/checkins/{due[0]['id']}", json={"answer": "stopped", "note": "too drying"}
+    )
+    assert answered.status_code == 200
+    assert answered.json()["step"] == "find_another"
+    history = client.get("/api/history").json()
+    assert [e["reason"] for e in history["exclusions"]] == ["STOPPED"]
+    assert history["checkins"][0]["has_details"] is True
+    assert client.delete(f"/api/checkins/{due[0]['id']}/details").status_code == 204
+    assert client.get("/api/history").json()["checkins"][0]["has_details"] is False
+
+
+def test_a_warning_sign_at_a_check_in_stops_like_a_report(app: FastAPI) -> None:
+    client = ready(app)
+    started_item(client, "MOISTURISER")
+    age(client, 10)
+    due = client.get("/api/checkins/due").json()
+    answered = client.post(f"/api/checkins/{due[0]['id']}", json={"warning_sign": "breathing"})
+    assert answered.json()["stop"]["outcome"] == "EMERGENCY"
+    assert client.get("/api/checkins/due").json() == []
+    assert client.get("/api/safety/form").json()["product_reaction_required"] is True
+
+
+def test_deleting_the_account_removes_routine_reaction_and_check_in_rows(app: FastAPI) -> None:
+    client = ready(app)
+    started_item(client, "CLEANSER")
+    client.post("/api/reactions", json={"message": "a little dry"})
+    assert client.delete("/api/me").status_code == 204
+    with app.state.engine.connect() as connection:
+        for table in ("routine_items", "reaction_reports", "checkins", "search_runs"):
+            assert connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one() == 0

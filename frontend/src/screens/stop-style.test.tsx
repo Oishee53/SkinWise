@@ -3,7 +3,6 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import type { AssessmentResult } from "../api/client";
 import { Caution } from "./caution";
-import { ComingSoon } from "./coming-soon";
 import { Emergency } from "./emergency";
 import { RoutineChoice } from "./routine-choice";
 import { SafetyFlow } from "./safety-flow";
@@ -49,7 +48,9 @@ test("the fail-closed screen has the stop box too", async () => {
     vi.fn(() => Promise.reject(new TypeError("network down"))),
   );
 
-  const { container, findByRole } = render(<SafetyFlow />);
+  const { container, findByRole } = render(
+    <SafetyFlow onHaveRoutine={vi.fn()} onScratch={vi.fn()} />,
+  );
 
   await findByRole("alert");
   expect(container.querySelectorAll(".stop-box")).toHaveLength(1);
@@ -58,8 +59,7 @@ test("the fail-closed screen has the stop box too", async () => {
 test("normal screens do not have the stop box", () => {
   const normal = [
     <Caution key="c" result={RESULT} onContinue={vi.fn()} />,
-    <RoutineChoice key="r" onChoose={vi.fn()} />,
-    <ComingSoon key="s" />,
+    <RoutineChoice key="r" onHaveRoutine={vi.fn()} onScratch={vi.fn()} />,
   ];
   for (const screen of normal) {
     const { container, unmount } = render(screen);

@@ -4,15 +4,23 @@ DRAFT: no rule is medically signed off yet (`signed_on` is empty). The wording o
 draft as well. Change a rule, a source or a message only together with RULES_VERSION: the gate
 refuses an assessment made under a different version.
 
-Not here: R-AGE-01 (age_rule.py), R-DERM-07 and R-HIST-01 (feature D), R-HQ-01, R-ALG-01 and
-R-ING-01 (product filters), and the routine rules (feature B).
+Not here: R-AGE-01 (age_rule.py), and the routine, product, history and use rules
+(rule_registry.py). R-DERM-07 (a reaction to a product) is asked only after a stop from a
+reaction or a check-in, and in the reaction chat.
 """
 
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
-from enum import StrEnum
 
+# Re-exported: earlier slices import these names from here.
+from app.domain.safety_answers import Answer as Answer
+from app.domain.safety_answers import Condition as Condition
+from app.domain.safety_answers import ConditionsAnswer as ConditionsAnswer
+from app.domain.safety_answers import HealthAnswers as HealthAnswers
+from app.domain.safety_answers import MissingAnswers as MissingAnswers
+from app.domain.safety_answers import SkipNotAllowed as SkipNotAllowed
+from app.domain.safety_answers import WarningSign as WarningSign
 from app.domain.safety_outcome import (
     EMPTY_EXCLUSIONS,
     Exclusions,
@@ -21,71 +29,11 @@ from app.domain.safety_outcome import (
     strongest,
 )
 
-RULES_VERSION = "2026-12-15"
+RULES_VERSION = "2026-12-20"
 
 PREGNANCY_NOTE = (
     "Ask your doctor before using a new product if you are pregnant, breastfeeding or trying"
 )
-
-
-class Answer(StrEnum):
-    YES = "yes"
-    NO = "no"
-    SKIP = "skip"
-
-
-class WarningSign(StrEnum):
-    """The twelve warning-sign questions. Required, never pre-filled, never skipped."""
-
-    FACE_SWELLING = "face_swelling"
-    BREATHING = "breathing"
-    EYE_INJURY = "eye_injury"
-    FAINT_WITH_SWELLING = "faint_with_swelling"
-    BLISTERING_RASH = "blistering_rash"
-    NON_FADING_RASH = "non_fading_rash"
-    HOT_SWOLLEN_WITH_FEVER = "hot_swollen_with_fever"
-    PAINFUL_SWELLING_OR_FEVER = "painful_swelling_or_fever"
-    FAST_SPREADING_RASH = "fast_spreading_rash"
-    CHANGED_MOLE = "changed_mole"
-    DEEP_PAINFUL_SPOTS = "deep_painful_spots"
-    ACNE_NOT_BETTER = "acne_not_better"
-
-
-class Condition(StrEnum):
-    ECZEMA = "eczema"
-    ROSACEA = "rosacea"
-    PERIORAL_DERMATITIS = "perioral_dermatitis"
-    OTHER = "other"
-
-
-@dataclass(frozen=True)
-class ConditionsAnswer:
-    """The known-skin-condition question: several choices, none (empty), or skipped."""
-
-    selected: frozenset[Condition] = frozenset()
-    skipped: bool = False
-
-    def __post_init__(self) -> None:
-        if self.skipped and self.selected:
-            raise ValueError("a skipped condition answer cannot also select conditions")
-
-
-@dataclass(frozen=True)
-class HealthAnswers:
-    pregnant: Answer
-    prescription: Answer
-    isotretinoin_now: Answer
-    isotretinoin_finished: Answer
-    procedure: Answer
-    conditions: ConditionsAnswer
-
-
-class MissingAnswers(ValueError):
-    """A required answer is missing. A missing warning sign is never read as "no"."""
-
-
-class SkipNotAllowed(ValueError):
-    """Warning signs and "taking isotretinoin now" cannot be skipped."""
 
 
 @dataclass(frozen=True)
@@ -204,6 +152,14 @@ RULES: tuple[Rule, ...] = (
         "pharmacist. SkinWise does not suggest products for it.",
         "PCDS leaflet https://www.pcds.org.uk/patient-info-leaflets/perioral-dermatitis; "
         "BAD leaflet https://www.skinhealthinfo.org.uk/condition/peri-oral-dermatitis",
+    ),
+    _stop(
+        "R-DERM-07",
+        _D,
+        "After a product: blisters where it was applied, widespread redness, intense itching or "
+        "severe pain needs a doctor soon. Wash the product off and stop using it.",
+        "Partly: AAD testing products https://www.aad.org/public/everyday-care/skin-care-secrets/"
+        "prevent-skin-problems/test-skin-care-products. The list of signs is a careful default",
     ),
     _caution(
         "R-PREG-01",
@@ -349,8 +305,36 @@ def _caution_rule_ids(health: HealthAnswers) -> set[str]:
     return fired
 
 
+def caution_exclusions(health: HealthAnswers) -> tuple[tuple[str, ...], Exclusions]:
+    """The caution rules a set of health answers fires, and what they exclude together."""
+    rule_ids = _ordered(_caution_rule_ids(health))
+    exclusions = EMPTY_EXCLUSIONS
+    for rule_id in rule_ids:
+        exclusions = exclusions.merged(RULES_BY_ID[rule_id].effect)
+    return rule_ids, exclusions
+
+
+def caution_skipped(health: HealthAnswers) -> frozenset[str]:
+    """Caution rules that fired only because a question was skipped (worded "we assume yes")."""
+    skipped: set[str] = set()
+    if health.pregnant is Answer.SKIP:
+        skipped |= {"R-PREG-01", "R-PREG-02", "R-PREG-03", "R-PREG-04"}
+    if health.isotretinoin_finished is Answer.SKIP:
+        skipped.add("R-ISO-01")
+    if health.prescription is Answer.SKIP:
+        skipped.add("R-RX-01")
+    if health.procedure is Answer.SKIP:
+        skipped.add("R-PROC-01")
+    if health.conditions.skipped:
+        skipped |= {"R-COND-01", "R-COND-02"}
+    return frozenset(skipped)
+
+
 def evaluate(
-    warning_signs: Mapping[WarningSign, Answer], health: HealthAnswers | None
+    warning_signs: Mapping[WarningSign, Answer],
+    health: HealthAnswers | None,
+    product_reaction: Answer | None = None,
+    require_product_reaction: bool = False,
 ) -> Evaluation:
     """Runs every rule. The strongest outcome wins and a stop ends the check.
 
@@ -358,7 +342,7 @@ def evaluate(
     with one it is still a stop. Skipping a warning sign, or "taking isotretinoin now", is
     refused. A skipped health question gives the careful result.
     """
-    if Answer.SKIP in warning_signs.values():
+    if Answer.SKIP in warning_signs.values() or product_reaction is Answer.SKIP:
         raise SkipNotAllowed("warning signs cannot be skipped")
     if health is not None and health.isotretinoin_now is Answer.SKIP:
         raise SkipNotAllowed("taking isotretinoin now cannot be skipped")
@@ -371,7 +355,11 @@ def evaluate(
             fired.add("R-DERM-06")
         if Condition.PERIORAL_DERMATITIS in health.conditions.selected:
             fired.add("R-DERM-08")
-    complete = set(warning_signs) == set(WarningSign)
+    if product_reaction is Answer.YES:
+        fired.add("R-DERM-07")  # after a reaction or check-in stop (doc 03-inputs)
+    complete = set(warning_signs) == set(WarningSign) and (
+        product_reaction is not None or not require_product_reaction
+    )
 
     if fired:
         outcome = strongest(RULES_BY_ID[rule_id].outcome for rule_id in fired)
@@ -379,9 +367,6 @@ def evaluate(
     if not complete or health is None:
         raise MissingAnswers("every warning sign and every health question must be answered")
 
-    caution = _caution_rule_ids(health)
-    exclusions = EMPTY_EXCLUSIONS
-    for rule_id in _ordered(caution):
-        exclusions = exclusions.merged(RULES_BY_ID[rule_id].effect)
+    caution, exclusions = caution_exclusions(health)
     outcome = Outcome.PROCEED_WITH_CAUTION if caution else Outcome.PROCEED
-    return Evaluation(outcome, _ordered(caution), exclusions)
+    return Evaluation(outcome, caution, exclusions)

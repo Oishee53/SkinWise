@@ -397,6 +397,7 @@ def test_the_rule_list_is_the_one_in_the_design() -> None:
     assert [rule.id for rule in RULES] == [
         "R-EMG-01", "R-EMG-02", "R-EMG-03", "R-EMG-04", "R-EMG-05", "R-EMG-06", "R-EMG-07",
         "R-DERM-01", "R-DERM-02", "R-DERM-03", "R-DERM-04", "R-DERM-05", "R-DERM-06", "R-DERM-08",
+        "R-DERM-07",  # feature D: a severe reaction to a product (slice 6b)
         "R-PREG-01", "R-PREG-02", "R-PREG-03", "R-PREG-04", "R-ISO-01", "R-RX-01", "R-PROC-01",
         "R-COND-01", "R-COND-02",
     ]  # fmt: skip

@@ -74,8 +74,14 @@ const CONDITIONS: { value: Condition; label: string }[] = [
 
 type ConditionMode = "none" | "some" | "skip";
 
+/** R-DERM-07, asked only after a stop from a reaction or a check-in. DRAFT wording. */
+export const PRODUCT_REACTION_QUESTION =
+  "Since using a product: blisters where you applied it, widespread redness, intense itching or severe pain?";
+
 type Props = {
   latest: LatestAnswers;
+  /** Ask R-DERM-07 too (no skip). */
+  askReaction?: boolean;
   onResult: (result: AssessmentResult) => void;
   /** Called when the rules could not be reached or answered. Never treated as a pass. */
   onUnavailable: () => void;
@@ -87,9 +93,10 @@ function initialMode(health: LatestAnswers["health"]): ConditionMode | null {
   return health.conditions.selected.length > 0 ? "some" : "none";
 }
 
-export function SafetyCheck({ latest, onResult, onUnavailable }: Props) {
+export function SafetyCheck({ latest, askReaction = false, onResult, onUnavailable }: Props) {
   const earlier = latest.health;
   const [signs, setSigns] = useState<Record<string, Answer>>({});
+  const [reaction, setReaction] = useState<Answer | null>(null);
   const [health, setHealth] = useState<Partial<Record<YesNoField, Answer>>>(
     earlier
       ? {
@@ -129,7 +136,9 @@ export function SafetyCheck({ latest, onResult, onUnavailable }: Props) {
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();
     if (busy) return;
-    const answeredSigns = WARNING_SIGNS.every((sign) => signs[sign.key] !== undefined);
+    const answeredSigns =
+      WARNING_SIGNS.every((sign) => signs[sign.key] !== undefined) &&
+      (!askReaction || reaction !== null);
     const answeredHealth = HEALTH_QUESTIONS.every((question) => health[question.field]);
     const conditionAnswer = conditions();
     if (!answeredSigns || !answeredHealth || conditionAnswer === null) {
@@ -140,14 +149,18 @@ export function SafetyCheck({ latest, onResult, onUnavailable }: Props) {
     setMissing(false);
     setBusy(true);
     try {
-      const result = await assess(signs, {
-        pregnant: health.pregnant ?? "yes",
-        prescription: health.prescription ?? "yes",
-        isotretinoin_now: health.isotretinoin_now ?? "yes",
-        isotretinoin_finished: health.isotretinoin_finished ?? "yes",
-        procedure: health.procedure ?? "yes",
-        conditions: conditionAnswer,
-      });
+      const result = await assess(
+        signs,
+        {
+          pregnant: health.pregnant ?? "yes",
+          prescription: health.prescription ?? "yes",
+          isotretinoin_now: health.isotretinoin_now ?? "yes",
+          isotretinoin_finished: health.isotretinoin_finished ?? "yes",
+          procedure: health.procedure ?? "yes",
+          conditions: conditionAnswer,
+        },
+        askReaction ? reaction : null,
+      );
       onResult(result);
     } catch {
       onUnavailable();
@@ -172,6 +185,15 @@ export function SafetyCheck({ latest, onResult, onUnavailable }: Props) {
             onChange={(answer) => setSigns((now) => ({ ...now, [sign.key]: answer }))}
           />
         ))}
+        {askReaction && (
+          <YesNoQuestion
+            name="product_reaction"
+            legend={PRODUCT_REACTION_QUESTION}
+            value={reaction}
+            allowSkip={false}
+            onChange={setReaction}
+          />
+        )}
       </section>
       <section aria-label="Your health answers">
         {latest.older_than_30_days && (

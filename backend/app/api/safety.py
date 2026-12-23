@@ -71,6 +71,8 @@ class AssessmentRequest(BaseModel):
     # May be partial: a "yes" is a stop even if the rest was not sent.
     warning_signs: dict[WarningSign, Answer]
     health: HealthBody | None = None
+    # R-DERM-07: required after a stop from a reaction or a check-in, until a proceed.
+    product_reaction: Answer | None = None
 
 
 class Finding(BaseModel):
@@ -135,7 +137,12 @@ def create_assessment(
     health = body.health.to_domain() if body.health else None
     try:
         record, evaluation = service.assess(
-            user.id, session_hash_of(request), body.warning_signs, health, utc_now()
+            user.id,
+            session_hash_of(request),
+            body.warning_signs,
+            health,
+            utc_now(),
+            product_reaction=body.product_reaction,
         )
     except MissingAnswers:
         raise AppError(
@@ -148,7 +155,8 @@ def create_assessment(
         raise AppError(
             422,
             "skip_not_allowed",
-            "The warning signs and taking isotretinoin now cannot be skipped.",
+            "The warning signs, the reaction question and taking isotretinoin now cannot be "
+            "skipped.",
             "Answer Yes or No.",
         ) from None
 
@@ -176,6 +184,16 @@ def create_assessment(
         what_to_bring=list(WHAT_TO_BRING) if record.outcome is Outcome.SEE_DERMATOLOGIST else [],
         exclusions=ExclusionsBody.of(evaluation.exclusions),
     )
+
+
+class SafetyFormResponse(BaseModel):
+    product_reaction_required: bool
+
+
+@router.get("/form", responses={401: {"model": ErrorBody}})
+def safety_form(user: CurrentUser, service: AssessmentServiceDep) -> SafetyFormResponse:
+    """Which extra questions the form shows for this user."""
+    return SafetyFormResponse(product_reaction_required=service.requires_product_reaction(user.id))
 
 
 @router.get("/answers/latest", responses={401: {"model": ErrorBody}})

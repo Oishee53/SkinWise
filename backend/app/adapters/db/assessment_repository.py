@@ -61,6 +61,15 @@ class SqlAssessmentRepository:
         row = self._connection.execute(query).first()
         return _to_record(row) if row else None
 
+    def recent(self, user_id: UUID, limit: int) -> list[StoredAssessment]:
+        query = (
+            select(table)
+            .where(table.c.user_id == user_id)
+            .order_by(table.c.created_at.desc())
+            .limit(limit)
+        )
+        return [_to_record(row) for row in self._connection.execute(query)]
+
     def age(self, user_id: UUID, days: int) -> None:
         """Test tool only: moves this user's assessment dates back."""
         self._connection.execute(

@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
 
 import { getMe, type AdultAgeBand, type User } from "./api/client";
-import { Account } from "./screens/account";
 import { AgeGate } from "./screens/age-gate";
 import { Home } from "./screens/home";
 import { Login } from "./screens/login";
-import { Profile } from "./screens/profile";
 import { Register } from "./screens/register";
-import { SafetyFlow } from "./screens/safety-flow";
+import { SignedIn } from "./screens/signed-in";
 
 type Screen = { name: "age" } | { name: "register"; band: AdultAgeBand } | { name: "login" };
 
@@ -40,13 +38,7 @@ export function App() {
       {state.kind === "anonymous" && state.unavailable && (
         <p role="alert">SkinWise is not available right now. Wait a minute and reload the page.</p>
       )}
-      {state.kind === "user" && (
-        <>
-          <Account user={state.user} onLeft={() => setState(START)} />
-          <SafetyFlow />
-          <Profile />
-        </>
-      )}
+      {state.kind === "user" && <SignedIn user={state.user} onLeft={() => setState(START)} />}
       {state.kind === "anonymous" && state.screen.name === "age" && (
         <AgeGate
           onContinue={(band) => show({ name: "register", band })}
