@@ -1,5 +1,7 @@
 # Results: features B, C and D (slices 3a to 7b), built together on 2026-12-20
 
+**Update 2026-12-23:** the browser journeys have now run and pass, and the screens were checked in a browser. See [the audit](../../24-after-you-start/5-results/audit-2026-12-23.md).
+
 Built by an AI session in one pass at the owner's request. **Not reviewed by a person.** Every rule text, keyword list and ingredient explanation is still DRAFT and unsigned. Decisions made while building: [`04-build-decisions-features-b-to-d.md`](../../20-skinwise-mvp/3-decisions/04-build-decisions-features-b-to-d.md).
 
 This file covers all three features; [`23-find-products/5-results`](../../23-find-products/5-results/results.md) and [`24-after-you-start/5-results`](../../24-after-you-start/5-results/results.md) point here.

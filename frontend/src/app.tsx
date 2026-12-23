@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { getMe, type AdultAgeBand, type User } from "./api/client";
+import { Brand } from "./components/brand";
 import { AgeGate } from "./screens/age-gate";
 import { Home } from "./screens/home";
 import { Login } from "./screens/login";
@@ -31,14 +32,23 @@ export function App() {
   const show = (screen: Screen) => setState({ kind: "anonymous", screen });
   const signedIn = (user: User) => setState({ kind: "user", user });
 
+  if (state.kind === "user") {
+    return (
+      <>
+        <SignedIn user={state.user} onLeft={() => setState(START)} />
+        <Home />
+      </>
+    );
+  }
+
   return (
-    <main>
-      <h1>SkinWise</h1>
+    <main className="welcome">
+      <Brand />
+      <p className="tagline">Skincare that checks your safety first.</p>
       {state.kind === "loading" && <p>Loading…</p>}
       {state.kind === "anonymous" && state.unavailable && (
         <p role="alert">SkinWise is not available right now. Wait a minute and reload the page.</p>
       )}
-      {state.kind === "user" && <SignedIn user={state.user} onLeft={() => setState(START)} />}
       {state.kind === "anonymous" && state.screen.name === "age" && (
         <AgeGate
           onContinue={(band) => show({ name: "register", band })}
@@ -55,9 +65,7 @@ export function App() {
       {state.kind === "anonymous" && state.screen.name === "login" && (
         <Login onLoggedIn={signedIn} onBack={() => show({ name: "age" })} />
       )}
-      <footer>
-        <Home />
-      </footer>
+      <Home />
     </main>
   );
 }

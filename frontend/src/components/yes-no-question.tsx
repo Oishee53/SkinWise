@@ -16,17 +16,19 @@ export function YesNoQuestion({ name, legend, value, allowSkip, onChange }: Prop
   return (
     <fieldset>
       <legend>{legend}</legend>
-      {choices.map((choice) => (
-        <label key={choice}>
-          <input
-            type="radio"
-            name={name}
-            checked={value === choice}
-            onChange={() => onChange(choice)}
-          />{" "}
-          {LABELS[choice]}{" "}
-        </label>
-      ))}
+      <div className="choices">
+        {choices.map((choice) => (
+          <label key={choice}>
+            <input
+              type="radio"
+              name={name}
+              checked={value === choice}
+              onChange={() => onChange(choice)}
+            />{" "}
+            {LABELS[choice]}{" "}
+          </label>
+        ))}
+      </div>
     </fieldset>
   );
 }

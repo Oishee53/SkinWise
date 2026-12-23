@@ -438,3 +438,180 @@ def test_deleting_the_account_removes_routine_reaction_and_check_in_rows(app: Fa
     with app.state.engine.connect() as connection:
         for table in ("routine_items", "reaction_reports", "checkins", "search_runs"):
             assert connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one() == 0
+
+
+# Gaps found in the audit of 2026-12-23 ---------------------------------------------------
+
+
+def status_of(client: TestClient, item_id: str) -> str:
+    items = client.get("/api/history").json()["items"]
+    return next(str(item["status"]) for item in items if item["id"] == item_id)
+
+
+def mild_report(client: TestClient, item_id: str) -> str:
+    result = client.post("/api/reactions", json={"item_id": item_id, "symptoms": ["redness"]})
+    assert result.status_code == 201, result.text
+    return str(result.json()["report"]["id"])
+
+
+def warning_sign(client: TestClient, item_id: str | None = None) -> dict[str, Any]:
+    result = client.post(
+        "/api/reactions", json={"warning_sign": "face_swelling", "item_id": item_id}
+    )
+    assert result.status_code == 201, result.text
+    body: dict[str, Any] = result.json()
+    return body
+
+
+def own_product(client: TestClient, name: str, category: str = "CLEANSER") -> str:
+    added = client.post(
+        "/api/routine/own-products",
+        json={"category": category, "time_of_day": "BOTH", "name": name},
+    )
+    assert added.status_code == 201, added.text
+    return str(added.json()["item"]["id"])
+
+
+@pytest.mark.parametrize("delete_red_flag_first", [False, True])
+@pytest.mark.parametrize("excluded_before", [False, True])
+def test_after_a_warning_sign_deleting_reports_never_brings_the_product_back(
+    app: FastAPI, delete_red_flag_first: bool, excluded_before: bool
+) -> None:
+    client = ready(app)
+    item = choose_first(client, "MOISTURISER")
+    if excluded_before:  # an older, weaker exclusion must not hide the warning sign
+        client.post("/api/exclusions", json={"product_id": item["product_id"]})
+    mild = mild_report(client, item["id"])
+    red = str(warning_sign(client, item["id"])["report"]["id"])
+
+    for report_id in [red, mild] if delete_red_flag_first else [mild, red]:
+        assert client.delete(f"/api/reactions/{report_id}").status_code == 204
+
+    assert status_of(client, item["id"]) == "STOPPED"
+    assert [e["reason"] for e in client.get("/api/history").json()["exclusions"]] == ["RED_FLAG"]
+
+
+def test_a_product_with_two_mild_reports_comes_back_only_when_both_are_deleted(
+    app: FastAPI,
+) -> None:
+    client = ready(app)
+    item = choose_first(client, "MOISTURISER")
+    first, second = mild_report(client, item["id"]), mild_report(client, item["id"])
+
+    client.delete(f"/api/reactions/{first}")
+    assert status_of(client, item["id"]) == "STOPPED"
+    client.delete(f"/api/reactions/{second}")
+    assert status_of(client, item["id"]) == "PATCH_TESTING"
+
+
+def test_a_warning_sign_without_a_product_can_be_given_one_afterwards(app: FastAPI) -> None:
+    client = ready(app)
+    item_id = own_product(client, "Night cream", "MOISTURISER")
+    report = warning_sign(client)["report"]
+    assert report["product_label"] is None
+    assert status_of(client, item_id) == "IN_USE"
+
+    named = client.patch(f"/api/reactions/{report['id']}", json={"item_id": item_id})
+
+    assert named.status_code == 200, named.text
+    assert named.json()["kind"] == "stop"
+    assert named.json()["stop"]["outcome"] == "EMERGENCY"
+    assert named.json()["report"]["product_label"] == "Night cream"
+    assert status_of(client, item_id) == "STOPPED"
+    assert [e["reason"] for e in client.get("/api/history").json()["exclusions"]] == ["RED_FLAG"]
+
+
+def test_naming_another_product_stops_it_too_and_restores_nothing(app: FastAPI) -> None:
+    client = ready(app)
+    tested = choose_first(client, "MOISTURISER")
+    own = own_product(client, "Old toner", "OTHER")
+    report = warning_sign(client)["report"]  # no product named: the patch test is stopped
+    assert report["routine_item_id"] == tested["id"]
+
+    assert client.patch(f"/api/reactions/{report['id']}", json={"item_id": own}).status_code == 200
+
+    assert status_of(client, tested["id"]) == "STOPPED"
+    assert status_of(client, own) == "STOPPED"
+    assert len(client.get("/api/history").json()["exclusions"]) == 2
+
+
+def test_a_warning_sign_report_cannot_be_given_another_users_product_or_new_symptoms(
+    app: FastAPI,
+) -> None:
+    ana, ben = ready(app), ready(app, "ben@example.com")
+    bens = own_product(ben, "Ben's cream")
+    url = f"/api/reactions/{warning_sign(ana)['report']['id']}"
+
+    assert ana.patch(url, json={"item_id": bens}).status_code == 404
+    assert ana.patch(url, json={"symptoms": ["redness"]}).status_code == 409
+    assert ben.patch(url, json={"item_id": bens}).status_code == 404
+    assert status_of(ben, bens) == "IN_USE"
+
+
+def test_a_product_the_user_typed_in_is_not_offered_back(app: FastAPI) -> None:
+    client = ready(app)
+    offered = replace_search(client, "CLEANSER")["recommendations"][0]["product"]
+    typed = own_product(client, offered["name"].upper())
+
+    again = client.post(
+        "/api/searches",
+        json={"mode": "REPLACE", "category": "CLEANSER", "replaces_item_id": typed},
+    ).json()
+
+    assert again["recommendations"]
+    assert offered["id"] not in [rec["product"]["id"] for rec in again["recommendations"]]
+
+
+def test_a_stopped_product_can_be_replaced_through_the_whole_loop(app: FastAPI) -> None:
+    client = ready(app)
+    item = started_item(client, "CLEANSER")
+    client.post(f"/api/routine-items/{item['id']}/stop", json={"did_not_suit": True})
+
+    found = client.post(
+        "/api/searches",
+        json={"mode": "REPLACE", "category": "CLEANSER", "replaces_item_id": item["id"]},
+    ).json()
+    assert item["product_id"] not in [rec["product"]["id"] for rec in found["recommendations"]]
+    chosen = client.post(
+        "/api/routine-items/choose",
+        json={"recommendation_id": found["recommendations"][0]["id"]},
+    )
+
+    assert chosen.status_code == 201, chosen.text
+    assert chosen.json()["replaces_item_id"] == item["id"]
+
+
+def test_a_warning_sign_the_ai_found_stops_the_product_the_message_named(app: FastAPI) -> None:
+    client = ready(app)
+    tested = choose_first(client, "MOISTURISER")
+    named = own_product(client, "Zebra toner", "OTHER")
+    typed = client.post("/api/reactions", json={"message": "lips swollen after the zebra one"})
+    report_id = typed.json()["report"]["id"]
+    # "No" to the keyword question lets the AI read the message; it finds the sign again.
+    asked = client.post(f"/api/reactions/{report_id}/answer", json={"has_sign": False}).json()
+    assert asked["kind"] == "question"
+
+    stop = client.post(f"/api/reactions/{report_id}/answer", json={"has_sign": True}).json()
+
+    assert stop["report"]["product_label"] == "Zebra toner"
+    assert status_of(client, named) == "STOPPED"
+    assert status_of(client, tested["id"]) == "PATCH_TESTING"
+
+
+def test_saying_no_to_the_ai_question_then_saving_still_stops_the_named_product(
+    app: FastAPI,
+) -> None:
+    client = ready(app)
+    named = own_product(client, "Zebra toner", "OTHER")
+    typed = client.post("/api/reactions", json={"message": "lips swollen after the zebra one"})
+    report_id = typed.json()["report"]["id"]
+    for _ in range(2):  # the keyword question, then the AI's own question
+        client.post(f"/api/reactions/{report_id}/answer", json={"has_sign": False})
+    assert status_of(client, named) == "IN_USE"
+
+    saved = client.patch(
+        f"/api/reactions/{report_id}", json={"item_id": named, "symptoms": ["redness"]}
+    )
+
+    assert saved.json()["kind"] == "recorded"
+    assert status_of(client, named) == "STOPPED"

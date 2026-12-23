@@ -116,7 +116,9 @@ test("a tapped warning sign shows the emergency stop screen at once", async () =
       not_a_diagnosis: "",
     };
   });
-  render(<ReactionScreen itemId="item-1" onDone={vi.fn()} />);
+  render(
+    <ReactionScreen waiting={null} itemId="item-1" onFindAnother={vi.fn()} onDone={vi.fn()} />,
+  );
 
   fireEvent.click(await screen.findByRole("button", { name: FORM.signs[0].label }));
 
@@ -157,7 +159,7 @@ test("a typed message with a warning word asks the safety question before anythi
       not_a_diagnosis: "",
     };
   });
-  render(<ReactionScreen itemId={null} onDone={vi.fn()} />);
+  render(<ReactionScreen waiting={null} itemId={null} onFindAnother={vi.fn()} onDone={vi.fn()} />);
 
   fireEvent.change(await screen.findByLabelText(/In your own words/), {
     target: { value: "my lips are swollen" },
@@ -228,6 +230,8 @@ test("results show the AI-down banner, sample label and fixed cautions", async (
     <Results
       request={{ mode: "REPLACE", category: "CLEANSER", replacesItemId: null }}
       onSafetyCheck={vi.fn()}
+      onQuestion={vi.fn()}
+      onProfile={vi.fn()}
       onStarted={vi.fn()}
     />,
   );
@@ -252,7 +256,13 @@ test("a closed safety gate sends the user back to the safety questions", async (
   );
   const onSafetyCheck = vi.fn();
   render(
-    <Results request={{ mode: "SCRATCH" }} onSafetyCheck={onSafetyCheck} onStarted={vi.fn()} />,
+    <Results
+      request={{ mode: "SCRATCH" }}
+      onSafetyCheck={onSafetyCheck}
+      onQuestion={vi.fn()}
+      onProfile={vi.fn()}
+      onStarted={vi.fn()}
+    />,
   );
 
   fireEvent.click(await screen.findByRole("button", { name: "Answer the safety questions" }));
@@ -266,7 +276,14 @@ test("a check-in asks about warning signs before how it is going", async () => {
       : { step: "find_another", message: "We stopped it.", stop: null },
   );
   const checkin = { id: "c-1", item: { ...ITEM, status: "IN_USE" }, sequence: 1, due_at: "" };
-  render(<CheckinScreen checkin={checkin as never} onOpenReaction={vi.fn()} onDone={vi.fn()} />);
+  render(
+    <CheckinScreen
+      checkin={checkin as never}
+      onOpenReaction={vi.fn()}
+      onFindAnother={vi.fn()}
+      onDone={vi.fn()}
+    />,
+  );
 
   expect(await screen.findByText("First: do you have any of these right now?")).toBeDefined();
   expect(screen.queryByRole("button", { name: "I stopped using it" })).toBeNull();

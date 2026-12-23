@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-import { registerAndOpenSafetyForm } from "./helpers";
+import { openProfile, passSafetyCheck, registerAndOpenSafetyForm } from "./helpers";
 
 test("register, fill in the profile, reload: the values are still there", async ({ page }) => {
   await registerAndOpenSafetyForm(page, "profile");
+  await openProfile(page);
   const profile = page.locator("section", {
     has: page.getByRole("heading", { name: "Your skin profile" }),
   });
@@ -22,6 +23,7 @@ test("register, fill in the profile, reload: the values are still there", async 
   await expect(profile.getByText(/not recognised/i)).toContainText("Mystery Oil");
 
   await page.reload();
+  await openProfile(page);
 
   const again = page.locator("section", {
     has: page.getByRole("heading", { name: "Your skin profile" }),
@@ -40,8 +42,25 @@ test("register, fill in the profile, reload: the values are still there", async 
 
 test("saving without the required answers shows what is missing", async ({ page }) => {
   await registerAndOpenSafetyForm(page, "profile-missing");
+  await openProfile(page);
 
   await page.getByRole("button", { name: "Save profile" }).click();
 
   await expect(page.getByRole("alert").filter({ hasText: /top goal/i })).toBeVisible();
+});
+
+test("a new user is led to the profile, and from there back to the search", async ({ page }) => {
+  await registerAndOpenSafetyForm(page, "profile-first");
+  await passSafetyCheck(page);
+  await expect(page.getByRole("button", { name: "Open my skin profile" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Start from scratch" }).click();
+  await page.getByRole("button", { name: "Open my skin profile" }).click();
+  await page.getByLabel("Top goal").selectOption("breakouts");
+  await page.getByLabel("Most you will pay for one product (BDT)").fill("2500");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByText(/profile version 1/i)).toBeVisible();
+
+  await page.getByRole("button", { name: "Back to my search" }).click();
+  await expect(page.getByRole("button", { name: "Start this routine" })).toBeVisible();
 });

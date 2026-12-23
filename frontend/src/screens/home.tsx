@@ -1,32 +1,25 @@
 import { useEffect, useState } from "react";
 
-import { getHealth, type Health } from "../api/client";
+import { getHealth } from "../api/client";
 
-type State = { kind: "loading" } | { kind: "error" } | { kind: "ok"; health: Health };
-
+/** Says so when SkinWise is not available; otherwise shows nothing. */
 export function Home() {
-  const [state, setState] = useState<State>({ kind: "loading" });
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     getHealth().then(
-      (health) => setState({ kind: "ok", health }),
+      () => setFailed(false),
       (error: unknown) => {
         console.error(error);
-        setState({ kind: "error" });
+        setFailed(true);
       },
     );
   }, []);
 
-  if (state.kind === "loading") return <p>Checking SkinWise…</p>;
-  if (state.kind === "error") {
-    return (
-      <p role="alert">SkinWise is not available right now. Wait a minute and reload the page.</p>
-    );
-  }
+  if (!failed) return null;
   return (
-    <>
-      <p>Status: {state.health.status}</p>
-      <p>Database schema version: {state.health.schema_version}</p>
-    </>
+    <p role="alert" className="page-note">
+      SkinWise is not available right now. Wait a minute and reload the page.
+    </p>
   );
 }

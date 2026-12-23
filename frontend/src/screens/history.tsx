@@ -6,8 +6,10 @@ import {
   describeError,
   getHistory,
   type History,
+  type Symptom,
 } from "../api/client";
-import { formatDate, statusText } from "../components/labels";
+import { SYMPTOM_LABEL, formatDate } from "../components/labels";
+import { CategoryIcon, StatusLabel } from "../components/product-parts";
 
 const REASON: Record<History["exclusions"][number]["reason"], string> = {
   USER_CHOSE: "You asked us not to suggest it",
@@ -54,8 +56,16 @@ export function HistoryScreen() {
             {report.question_waiting && " · Safety question waiting"}
           </p>
           {report.message && <p>“{report.message}”</p>}
-          {report.symptoms.length > 0 && <p className="small">{report.symptoms.join(", ")}</p>}
-          <button type="button" onClick={() => void remove(() => deleteReaction(report.id))}>
+          {report.symptoms.length > 0 && (
+            <p className="small">
+              {report.symptoms.map((s) => SYMPTOM_LABEL[s as Symptom] ?? s).join(", ")}
+            </p>
+          )}
+          <button
+            type="button"
+            className="danger"
+            onClick={() => void remove(() => deleteReaction(report.id))}
+          >
             Delete this report
           </button>
           {report.red_flag && (
@@ -68,41 +78,47 @@ export function HistoryScreen() {
 
       <h3>Products we no longer suggest</h3>
       {history.exclusions.length === 0 && <p>None.</p>}
-      <ul>
+      <ul className="rows">
         {history.exclusions.map((exclusion) => (
           <li key={exclusion.id}>
-            {exclusion.label}: {REASON[exclusion.reason]} ({formatDate(exclusion.created_at)})
+            <strong>{exclusion.label}</strong>
+            <span className="small">
+              {REASON[exclusion.reason]} · {formatDate(exclusion.created_at)}
+            </span>
           </li>
         ))}
       </ul>
 
       <h3>Check-ins</h3>
       {history.checkins.length === 0 && <p>None.</p>}
-      <ul>
+      <ul className="rows">
         {history.checkins.map((checkin) => (
           <li key={checkin.id}>
-            {checkin.label}: {checkin.answer?.replaceAll("_", " ")} (
-            {formatDate(checkin.answered_at)})
+            <strong>{checkin.label}</strong>
+            <span className="small">
+              {checkin.answer?.replaceAll("_", " ")} · {formatDate(checkin.answered_at)}
+            </span>
             {checkin.has_details && (
-              <>
-                {" "}
-                <button
-                  type="button"
-                  onClick={() => void remove(() => deleteCheckinDetails(checkin.id))}
-                >
-                  Delete my note
-                </button>
-              </>
+              <button
+                type="button"
+                className="danger"
+                onClick={() => void remove(() => deleteCheckinDetails(checkin.id))}
+              >
+                Delete my note
+              </button>
             )}
           </li>
         ))}
       </ul>
 
       <h3>All products</h3>
-      <ul>
+      {history.items.length === 0 && <p>None.</p>}
+      <ul className="rows">
         {history.items.map((item) => (
           <li key={item.id}>
-            {item.label}: {statusText(item)}
+            <CategoryIcon category={item.category} />
+            <strong>{item.label}</strong>
+            <StatusLabel item={item} />
           </li>
         ))}
       </ul>

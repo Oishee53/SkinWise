@@ -3,31 +3,36 @@ import { useEffect, useState, type FormEvent } from "react";
 import {
   answerReactionQuestion,
   correctReaction,
+  deleteReaction,
   describeError,
   getReactionForm,
   getRoutine,
   reportReaction,
+  type Category,
   type Item,
   type Onset,
   type ReactionForm,
   type ReactionResult,
+  type Report,
+  type Sign,
   type Symptom,
 } from "../api/client";
-import { StopNotice } from "../components/stop-notice";
+import { SEARCHABLE, SYMPTOM_LABEL } from "../components/labels";
+import { SignButtons } from "../components/sign-buttons";
+import { StopNotice, localStop } from "../components/stop-notice";
 
 type Props = {
   itemId: string | null;
+  /** A saved report whose safety question was never answered: ask it again. */
+  waiting: Report | null;
+  onFindAnother: (category: Category, itemId: string) => void;
   onDone: () => void;
 };
 
-const SYMPTOM_LABEL: Record<Symptom, string> = {
-  stinging: "Stinging",
-  redness: "Redness",
-  itching: "Itching",
-  burning: "Burning",
-  dryness: "Dryness or peeling",
-  breakouts: "Breakouts",
-};
+/** R-DERM-07: the sign that means "this reaction is severe". */
+const GETTING_WORSE = "product_reaction";
+
+type Unsaved = { signs: Sign[]; retry: () => Promise<ReactionResult> };
 
 const ONSET_LABEL: Record<Onset, string> = {
   minutes: "Within minutes",
@@ -37,10 +42,23 @@ const ONSET_LABEL: Record<Onset, string> = {
 
 /** "Having a reaction?" (slices 6b, 6c). Warning signs come first and always stop. Every report
  * is saved straight away; nothing here is a diagnosis. */
-export function ReactionScreen({ itemId, onDone }: Props) {
+export function ReactionScreen({ itemId, waiting, onFindAnother, onDone }: Props) {
   const [form, setForm] = useState<ReactionForm | null>(null);
   const [items, setItems] = useState<Item[]>([]);
-  const [result, setResult] = useState<ReactionResult | null>(null);
+  const [result, setResult] = useState<ReactionResult | null>(
+    waiting && {
+      kind: "question",
+      report: waiting,
+      stop: null,
+      notice: null,
+      advice: [],
+      not_a_diagnosis: "",
+    },
+  );
+  const [unsaved, setUnsaved] = useState<Unsaved | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [deleted, setDeleted] = useState(false);
+  const [named, setNamed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -55,12 +73,29 @@ export function ReactionScreen({ itemId, onDone }: Props) {
     );
   }, []);
 
-  async function run(call: () => Promise<ReactionResult>): Promise<void> {
+  /** `signs` are the warning signs this call reports: if it fails, the stop screen still shows. */
+  async function run(call: () => Promise<ReactionResult>, signs: Sign[] = []): Promise<void> {
     if (busy) return;
     setBusy(true);
     try {
       setResult(await call());
       setError(null);
+      setUnsaved(null);
+      setEditing(false);
+    } catch (e) {
+      if (signs.length > 0) setUnsaved({ signs, retry: call });
+      setError(describeError(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(reportId: string): Promise<void> {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await deleteReaction(reportId);
+      setDeleted(true);
     } catch (e) {
       setError(describeError(e));
     } finally {
@@ -75,25 +110,64 @@ export function ReactionScreen({ itemId, onDone }: Props) {
     </p>
   );
 
-  if (!form) {
+  // The stop screen and the question come before anything that needs a loaded form.
+  if (unsaved) {
     return (
-      <section aria-label="Having a reaction?">
-        <h2>Having a reaction?</h2>
-        {emergencyHelp}
-        {error ? <p role="alert">{error}</p> : <p>Loading…</p>}
-      </section>
+      <StopNotice stop={localStop(unsaved.signs)} unsaved>
+        <div className="actions">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void run(unsaved.retry, unsaved.signs)}
+          >
+            Try saving again
+          </button>
+          <button type="button" onClick={onDone}>
+            Close
+          </button>
+        </div>
+      </StopNotice>
     );
   }
 
   if (result?.stop) {
+    const stopped = result.report;
     return (
-      <StopNotice stop={result.stop}>
+      <StopNotice stop={result.stop} stoppedLabel={stopped?.product_label}>
+        {error && <p>{error}</p>}
+        {stopped && itemId === null && !named && items.length > 0 && (
+          <WhichProduct
+            label={stopped.product_label ? "Was it another product?" : "Which product was it?"}
+            items={items.filter((item) => item.id !== stopped.routine_item_id)}
+            busy={busy}
+            onPick={(picked) =>
+              void run(async () => {
+                const updated = await correctReaction(stopped.id, { item_id: picked });
+                setNamed(true);
+                return updated;
+              })
+            }
+          />
+        )}
         <p>
           <button type="button" onClick={onDone}>
             Close
           </button>
         </p>
       </StopNotice>
+    );
+  }
+
+  if (deleted) {
+    return (
+      <section aria-label="Report deleted">
+        <p role="status">Report deleted.</p>
+        <p>
+          <button type="button" onClick={onDone}>
+            Close
+          </button>
+        </p>
+      </section>
     );
   }
 
@@ -109,12 +183,15 @@ export function ReactionScreen({ itemId, onDone }: Props) {
             <li key={sign.id}>{sign.label}</li>
           ))}
         </ul>
+        {emergencyHelp}
         {error && <p role="alert">{error}</p>}
         <div className="actions">
           <button
             type="button"
             disabled={busy}
-            onClick={() => void run(() => answerReactionQuestion(report.id, true))}
+            onClick={() =>
+              void run(() => answerReactionQuestion(report.id, true), report.waiting_signs)
+            }
           >
             Yes, I have one of these
           </button>
@@ -130,10 +207,23 @@ export function ReactionScreen({ itemId, onDone }: Props) {
     );
   }
 
-  if (result && report && (result.kind === "recorded" || result.kind === "off_topic")) {
+  if (!form) {
     return (
-      <section aria-label="Reaction saved">
+      <section aria-label="Having a reaction?">
+        <h2>Having a reaction?</h2>
+        {emergencyHelp}
+        {error ? <p role="alert">{error}</p> : <p>Loading…</p>}
+      </section>
+    );
+  }
+
+  if (result && report && !editing && (result.kind === "recorded" || result.kind === "off_topic")) {
+    const item = items.find((i) => i.id === report.routine_item_id);
+    const worse = form.signs.filter((sign) => sign.id === GETTING_WORSE);
+    return (
+      <section aria-label="Reaction saved" className="card">
         <h2>Saved</h2>
+        {error && <p role="alert">{error}</p>}
         {result.notice && <p>{result.notice}</p>}
         {result.kind === "recorded" && (
           <>
@@ -148,11 +238,46 @@ export function ReactionScreen({ itemId, onDone }: Props) {
         )}
         <p className="small">{result.not_a_diagnosis}</p>
         {emergencyHelp}
-        <p>
+        <div className="actions">
+          {result.kind === "recorded" && worse.length > 0 && (
+            <button
+              type="button"
+              className="reaction-button"
+              disabled={busy}
+              onClick={() =>
+                void run(
+                  () =>
+                    reportReaction({
+                      warning_sign: GETTING_WORSE,
+                      item_id: report.routine_item_id,
+                    }),
+                  worse,
+                )
+              }
+            >
+              It is getting worse
+            </button>
+          )}
+          {result.kind === "recorded" && item && SEARCHABLE.includes(item.category) && (
+            <button type="button" onClick={() => onFindAnother(item.category, item.id)}>
+              Find another product
+            </button>
+          )}
+          <button type="button" onClick={() => setEditing(true)}>
+            Change
+          </button>
+          <button
+            type="button"
+            className="danger"
+            disabled={busy}
+            onClick={() => void remove(report.id)}
+          >
+            Delete this report
+          </button>
           <button type="button" onClick={onDone}>
             Close
           </button>
-        </p>
+        </div>
       </section>
     );
   }
@@ -167,24 +292,21 @@ export function ReactionScreen({ itemId, onDone }: Props) {
         <>
           <h3>Do you have any of these right now?</h3>
           <p className="small">Tap one. We will tell you what to do.</p>
-          <div className="actions">
-            {form.signs.map((sign) => (
-              <button
-                key={sign.id}
-                type="button"
-                className="reaction-button"
-                disabled={busy}
-                onClick={() =>
-                  void run(() => reportReaction({ warning_sign: sign.id, item_id: itemId }))
-                }
-              >
-                {sign.label}
-              </button>
-            ))}
-          </div>
+          <SignButtons
+            signs={form.signs}
+            busy={busy}
+            onPick={(sign) =>
+              void run(() => reportReaction({ warning_sign: sign.id, item_id: itemId }), [sign])
+            }
+          />
 
           <h3>None of these? Tell us what happened</h3>
+          <p className="small">
+            Your report is saved straight away, and you can delete it in History. A message you type
+            is read by an AI service.
+          </p>
           <form
+            className="panel"
             onSubmit={(event) => {
               event.preventDefault();
               if (message.trim()) void run(() => reportReaction({ message: message.trim() }));
@@ -208,7 +330,9 @@ export function ReactionScreen({ itemId, onDone }: Props) {
 
       <h3>{report ? "Please pick the product and what you feel" : "Or pick from lists"}</h3>
       <PickForm
+        key={report?.id ?? "new"}
         form={form}
+        report={report}
         items={items}
         itemId={report?.routine_item_id ?? itemId}
         busy={busy}
@@ -218,16 +342,47 @@ export function ReactionScreen({ itemId, onDone }: Props) {
       />
       <p className="small">{form.not_a_diagnosis}</p>
       <p>
-        <button type="button" onClick={onDone}>
-          Cancel
+        <button type="button" onClick={editing ? () => setEditing(false) : onDone}>
+          {editing ? "Back" : "Cancel"}
         </button>
       </p>
     </section>
   );
 }
 
+type WhichProps = {
+  label: string;
+  items: Item[];
+  busy: boolean;
+  onPick: (itemId: string) => void;
+};
+
+function WhichProduct({ label, items, busy, onPick }: WhichProps) {
+  const [item, setItem] = useState("");
+  return (
+    <div className="panel">
+      <label>
+        {label}
+        <select value={item} onChange={(e) => setItem(e.target.value)}>
+          <option value="">Choose…</option>
+          {items.map((option) => (
+            <option key={option.id} value={option.id}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button type="button" disabled={busy || !item} onClick={() => onPick(item)}>
+        Stop this product
+      </button>
+    </div>
+  );
+}
+
 type PickProps = {
   form: ReactionForm;
+  /** The saved report to complete or change: its details are filled in. */
+  report: Report | null;
   items: Item[];
   itemId: string | null;
   busy: boolean;
@@ -240,12 +395,12 @@ type PickProps = {
   }) => void;
 };
 
-function PickForm({ form, items, itemId, busy, onSubmit }: PickProps) {
+function PickForm({ form, report, items, itemId, busy, onSubmit }: PickProps) {
   const [item, setItem] = useState(itemId ?? "");
-  const [symptoms, setSymptoms] = useState<Symptom[]>([]);
-  const [onset, setOnset] = useState<Onset | null>(null);
-  const [strength, setStrength] = useState<number | null>(null);
-  const [eased, setEased] = useState<boolean | null>(null);
+  const [symptoms, setSymptoms] = useState<Symptom[]>((report?.symptoms ?? []) as Symptom[]);
+  const [onset, setOnset] = useState<Onset | null>((report?.onset ?? null) as Onset | null);
+  const [strength, setStrength] = useState<number | null>(report?.strength ?? null);
+  const [eased, setEased] = useState<boolean | null>(report?.eased_after_washing ?? null);
   const [missing, setMissing] = useState(false);
 
   function submit(event: FormEvent): void {

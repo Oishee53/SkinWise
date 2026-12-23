@@ -1,4 +1,5 @@
 import type { Recommendation } from "../api/client";
+import { CategoryIcon } from "./product-parts";
 
 type Props = {
   rec: Recommendation;
@@ -14,11 +15,14 @@ export function ProductCard({ rec, children }: Props) {
   const product = rec.product;
   return (
     <article className="card" aria-label={product.name}>
-      <h4>
-        {rec.rank}. {product.name}
-      </h4>
+      <div className="product-head">
+        <CategoryIcon category={rec.category} />
+        <h4>
+          {rec.rank}. {product.name}
+        </h4>
+      </div>
       <p>
-        {price(product.price_bdt)}
+        <strong className="price">{price(product.price_bdt)}</strong>
         {product.sample && <span className="tag"> Sample data</span>}
         {product.shop_url && (
           <>
@@ -34,7 +38,7 @@ export function ProductCard({ rec, children }: Props) {
         {rec.reason_is_ai && <span className="small"> (explained by AI)</span>}
       </p>
       {rec.ai_caution && <p className="small">AI note: {rec.ai_caution}</p>}
-      <ul className="small">
+      <ul className="small cautions">
         {rec.cautions.map((caution) => (
           <li key={caution}>{caution}</li>
         ))}

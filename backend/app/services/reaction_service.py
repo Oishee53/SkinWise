@@ -120,12 +120,14 @@ class ReactionService:
         if report.question_waiting:
             raise Refused(409, "question_waiting", "Answer the safety question first.", "")
         if report.red_flag:
-            raise Refused(
-                409,
-                "red_flag_report",
-                "A report with a warning sign cannot be changed.",
-                "You can still delete it.",
-            )
+            if details.item_id is None or details.symptoms:
+                raise Refused(
+                    409,
+                    "red_flag_report",
+                    "A report with a warning sign cannot be changed.",
+                    "You can still delete it, or say which product it was.",
+                )
+            return self._name_red_flag_product(user_id, report, details.item_id)
         if details.item_id is not None and details.item_id != report.routine_item_id:
             self._restore(user_id, report)
             report = replace(report, routine_item_id=None, earlier_status=None)
@@ -196,22 +198,42 @@ class ReactionService:
             item = next((i for i in items if i.status is RoutineStatus.PATCH_TESTING), None)
         flagged = replace(report, red_flag=True, red_flag_rule_id=rule_id)
         if item is not None:
-            flagged = self._attach(user_id, flagged, item)
-            self._repos.history.add_exclusion(
-                user_id,
-                item.product_id,
-                None if item.product_id else typed_key(item.typed_name),
-                ExclusionReason.RED_FLAG,
-                self._now,
-            )
+            flagged = self._attach_and_exclude(user_id, flagged, item)
         self._repos.history.save_report(flagged)
         return ReactionResult(ResultKind.STOP, flagged, rule_id=rule_id)
+
+    def _name_red_flag_product(
+        self, user_id: UUID, report: ReactionReport, item_id: UUID
+    ) -> ReactionResult:
+        """The user says which product it was. It is stopped as well; one that was stopped on a
+        guess stays stopped and excluded."""
+        item = self._repos.routine.get(user_id, item_id)
+        if item is None:
+            raise not_found("That product")
+        named = self._attach_and_exclude(user_id, report, item)
+        self._repos.history.save_report(named)
+        return ReactionResult(ResultKind.STOP, named, rule_id=report.red_flag_rule_id)
+
+    def _attach_and_exclude(
+        self, user_id: UUID, report: ReactionReport, item: RoutineItem
+    ) -> ReactionReport:
+        self._repos.history.add_exclusion(
+            user_id,
+            item.product_id,
+            None if item.product_id else typed_key(item.typed_name),
+            ExclusionReason.RED_FLAG,
+            self._now,
+        )
+        return self._attach(user_id, report, item)
 
     def _attach(self, user_id: UUID, report: ReactionReport, item: RoutineItem) -> ReactionReport:
         """Links the report to the item and stops it (a second report leaves it as it is)."""
         products = products_of(self._repos, [item])
-        earlier = item.status if item.status is not RoutineStatus.STOPPED else None
-        if item.status is not RoutineStatus.STOPPED:
+        stopped = item.status is RoutineStatus.STOPPED
+        same_item = report.routine_item_id == item.id
+        kept = report.earlier_status if same_item else None  # handed over by a deleted report
+        earlier = kept if stopped else item.status
+        if not stopped:
             self._repos.routine.stop(item, self._now)
         return replace(
             report,
@@ -240,7 +262,8 @@ class ReactionService:
         if item is None or not details.symptoms:
             self._repos.history.save_report(updated)
             return ReactionResult(ResultKind.NEEDS_PICK, updated)
-        if updated.routine_item_id != item.id:
+        # The label is set only by _attach: an item the AI merely named is not stopped yet.
+        if updated.routine_item_id != item.id or updated.product_label is None:
             updated = self._attach(user_id, updated, item)
         self._repos.history.save_report(updated)
         return ReactionResult(ResultKind.RECORDED, updated)
@@ -268,7 +291,14 @@ class ReactionService:
             return ReactionResult(ResultKind.NEEDS_PICK, report, notice=notice)
         report = replace(report, read_by="AI")
         if read.warning_signs:
-            waiting = replace(report, question_waiting=True, waiting_signs=read.warning_signs)
+            # Keep the product the message named, so that a "yes" stops the right one.
+            named = UUID(read.item_id) if read.item_id else None
+            waiting = replace(
+                report,
+                question_waiting=True,
+                waiting_signs=read.warning_signs,
+                routine_item_id=named,
+            )
             self._repos.history.save_report(waiting)
             return ReactionResult(ResultKind.QUESTION, waiting, signs=read.warning_signs)
         if read.off_topic:
@@ -314,14 +344,35 @@ class ReactionService:
 
     def _restore(self, user_id: UUID, report: ReactionReport) -> None:
         """Undo for a report without a warning sign: the item goes back to its earlier status,
-        unless that would make a second patch test (then it stays STOPPED)."""
+        unless another report or a warning sign keeps it stopped, or that would make a second
+        patch test (then it stays STOPPED)."""
         if report.routine_item_id is None or report.earlier_status is None:
             return
         item = self._repos.routine.get(user_id, report.routine_item_id)
         if item is None or item.status is not RoutineStatus.STOPPED:
+            return
+        if self._has_red_flag(user_id, item):
+            return
+        others = [
+            r
+            for r in self._repos.history.reports(user_id)
+            if r.id != report.id and r.routine_item_id == item.id
+        ]
+        if others:  # deleting the last of them brings the product back
+            heir = replace(others[0], earlier_status=report.earlier_status)
+            self._repos.history.save_report(heir)
             return
         if report.earlier_status is RoutineStatus.PATCH_TESTING and any(
             i.status is RoutineStatus.PATCH_TESTING for i in self._repos.routine.for_user(user_id)
         ):
             return
         self._repos.routine.save(replace(item, status=report.earlier_status, stopped_at=None))
+
+    def _has_red_flag(self, user_id: UUID, item: RoutineItem) -> bool:
+        name = None if item.product_id else typed_key(item.typed_name)
+        return any(
+            e.reason is ExclusionReason.RED_FLAG
+            and e.product_id == item.product_id
+            and e.normalised_name == name
+            for e in self._repos.history.exclusions(user_id)
+        )

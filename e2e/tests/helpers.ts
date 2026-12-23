@@ -18,22 +18,30 @@ export async function registerAndOpenSafetyForm(page: Page, name: string): Promi
 /** Answers every warning sign "No". */
 export async function answerWarningSignsNo(page: Page): Promise<void> {
   const section = page.locator('section[aria-label="Warning signs"]');
-  const answers = await section.getByLabel("No", { exact: true }).all();
-  expect(answers).toHaveLength(12);
-  for (const answer of answers) await answer.check();
+  const answers = section.getByLabel("No", { exact: true });
+  await expect(answers).toHaveCount(12); // waits until the form has loaded
+  for (const answer of await answers.all()) await answer.check();
 }
 
 /** Answers the five yes/no health questions "No" and the condition question "None". */
 export async function answerHealthNo(page: Page): Promise<void> {
   const section = page.locator('section[aria-label="Your health answers"]');
-  const answers = await section.getByLabel("No", { exact: true }).all();
-  expect(answers).toHaveLength(5);
-  for (const answer of answers) await answer.check();
+  const answers = section.getByLabel("No", { exact: true });
+  await expect(answers).toHaveCount(5); // waits until the form has loaded
+  for (const answer of await answers.all()) await answer.check();
   await section.getByLabel("None", { exact: true }).check();
 }
 
-/** Fills the required profile answers and saves (version 1). */
+/** Opens the profile page from the account menu. */
+export async function openProfile(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("button", { name: "My skin profile" }).click();
+  await expect(page.getByRole("button", { name: "Save profile" })).toBeVisible();
+}
+
+/** Fills the required profile answers, saves (version 1) and goes back to the safety check. */
 export async function saveProfile(page: Page): Promise<void> {
+  await openProfile(page);
   const profile = page.locator("section", {
     has: page.getByRole("heading", { name: "Your skin profile" }),
   });
@@ -42,13 +50,15 @@ export async function saveProfile(page: Page): Promise<void> {
   await profile.getByRole("group", { name: "Skin type" }).getByLabel("Oily").check();
   await profile.getByRole("button", { name: "Save profile" }).click();
   await expect(profile.getByText(/profile version/i)).toBeVisible();
+  await page.getByRole("button", { name: "Safety check" }).click();
 }
 
 /** Answers the safety check with every answer "No" and waits for the two buttons. */
 export async function passSafetyCheck(page: Page): Promise<void> {
   await answerWarningSignsNo(page);
   const health = page.locator('section[aria-label="Your health answers"]');
-  if (!(await health.locator("details").getAttribute("open"))) {
+  // An open <details> has open="", so only a missing attribute (null) means closed.
+  if ((await health.locator("details").getAttribute("open")) === null) {
     await health.getByText("Your health answers").click();
   }
   const checked = await health.locator('input[type="radio"]:checked').count();

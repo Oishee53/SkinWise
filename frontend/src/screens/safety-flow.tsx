@@ -26,10 +26,14 @@ type State =
 type Props = {
   onHaveRoutine: () => void;
   onScratch: () => void;
+  /** Set while the user has no profile yet. Offered only after a pass, never on a stop screen. */
+  onProfile?: (() => void) | null;
+  /** Set when a search was waiting for this check: a pass leads back to it. */
+  onBackToSearch?: (() => void) | null;
 };
 
 /** The safety check and what follows it. Nothing past this point opens without a pass. */
-export function SafetyFlow({ onHaveRoutine, onScratch }: Props) {
+export function SafetyFlow({ onHaveRoutine, onScratch, onProfile, onBackToSearch }: Props) {
   const [state, setState] = useState<State>({ name: "loading" });
   // Changes on every restart, so the form is rebuilt and the warning signs start empty.
   const [round, setRound] = useState(0);
@@ -51,10 +55,28 @@ export function SafetyFlow({ onHaveRoutine, onScratch }: Props) {
     };
   }, [round]);
 
+  // A result replaces a long form: start at the top, so a stop screen is seen at once.
+  useEffect(() => {
+    document.documentElement.scrollTop = 0;
+  }, [state.name]);
+
   function again(): void {
     setState({ name: "loading" });
     setRound((now) => now + 1);
   }
+
+  const choice = (
+    <>
+      {onBackToSearch && (
+        <p>
+          <button type="button" onClick={onBackToSearch}>
+            Back to my search
+          </button>
+        </p>
+      )}
+      <RoutineChoice onHaveRoutine={onHaveRoutine} onScratch={onScratch} onProfile={onProfile} />
+    </>
+  );
 
   switch (state.name) {
     case "loading":
@@ -89,10 +111,10 @@ export function SafetyFlow({ onHaveRoutine, onScratch }: Props) {
         case "PROCEED_WITH_CAUTION":
           return <Caution result={state.result} onContinue={() => setState({ name: "choice" })} />;
         case "PROCEED":
-          return <RoutineChoice onHaveRoutine={onHaveRoutine} onScratch={onScratch} />;
+          return choice;
       }
       return null;
     case "choice":
-      return <RoutineChoice onHaveRoutine={onHaveRoutine} onScratch={onScratch} />;
+      return choice;
   }
 }

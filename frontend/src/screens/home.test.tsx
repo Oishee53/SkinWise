@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { Home } from "./home";
@@ -28,7 +28,7 @@ test("shows a plain error when the API cannot be reached", async () => {
   expect((await screen.findByRole("alert")).textContent).toContain("not available");
 });
 
-test("shows ok and the schema version when the health check succeeds", async () => {
+test("shows no technical text when the health check succeeds", async () => {
   const body = {
     status: "ok",
     schema_version: "0001",
@@ -37,8 +37,9 @@ test("shows ok and the schema version when the health check succeeds", async () 
   };
   stubFetch(() => Promise.resolve(Response.json(body)));
 
-  render(<Home />);
+  const { container } = render(<Home />);
+  await act(async () => {}); // lets the health answer arrive
 
-  expect(await screen.findByText("Status: ok")).toBeDefined();
-  expect(screen.getByText("Database schema version: 0001")).toBeDefined();
+  expect(fetch).toHaveBeenCalled();
+  expect(container.textContent).toBe("");
 });

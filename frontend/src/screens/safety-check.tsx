@@ -169,12 +169,21 @@ export function SafetyCheck({ latest, askReaction = false, onResult, onUnavailab
     }
   }
 
+  const total = WARNING_SIGNS.length + (askReaction ? 1 : 0);
+  const answered = Object.keys(signs).length + (askReaction && reaction !== null ? 1 : 0);
+
   return (
     <form onSubmit={(event) => void submit(event)} noValidate>
       <h2>Safety check</h2>
       <p>SkinWise does not diagnose. These questions only decide whether it is safe to go on.</p>
       <section aria-label="Warning signs">
         <h3>Do you have any of these right now?</h3>
+        <div className="progress">
+          <span>
+            {answered} of {total} answered
+          </span>
+          <progress value={answered} max={total} aria-label="Warning signs answered" />
+        </div>
         {WARNING_SIGNS.map((sign) => (
           <YesNoQuestion
             key={sign.key}

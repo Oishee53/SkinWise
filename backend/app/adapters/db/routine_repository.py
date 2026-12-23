@@ -1,4 +1,3 @@
-from collections.abc import Iterable
 from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Any
@@ -95,15 +94,6 @@ class SqlRoutineRepository:
 
     def for_user(self, user_id: UUID) -> list[RoutineItem]:
         query = select(table).where(table.c.user_id == user_id).order_by(table.c.created_at)
-        return [_to_item(row) for row in self._connection.execute(query)]
-
-    def with_status(self, user_id: UUID, statuses: Iterable[RoutineStatus]) -> list[RoutineItem]:
-        values = [status.value for status in statuses]
-        query = (
-            select(table)
-            .where(table.c.user_id == user_id, table.c.status.in_(values))
-            .order_by(table.c.created_at)
-        )
         return [_to_item(row) for row in self._connection.execute(query)]
 
     def delete(self, user_id: UUID, item_id: UUID) -> bool:

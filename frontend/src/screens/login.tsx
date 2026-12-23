@@ -27,7 +27,7 @@ export function Login({ onLoggedIn, onBack }: Props) {
   }
 
   return (
-    <form onSubmit={(event) => void submit(event)}>
+    <form className="card" onSubmit={(event) => void submit(event)}>
       <h2>Log in</h2>
       <p>
         <label>

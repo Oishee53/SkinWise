@@ -10,6 +10,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** The account actions are inside a menu. */
+function openMenu(): void {
+  fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
+}
+
 function stubFetch(result: () => Promise<Response>) {
   const fetchMock = vi.fn(result);
   vi.stubGlobal("fetch", fetchMock);
@@ -17,7 +22,8 @@ function stubFetch(result: () => Promise<Response>) {
 }
 
 test("shows who is logged in", () => {
-  render(<Account user={USER} onLeft={vi.fn()} />);
+  render(<Account user={USER} onProfile={vi.fn()} onLeft={vi.fn()} />);
+  openMenu();
 
   expect(screen.getByText(/ana@example.com/)).toBeDefined();
 });
@@ -25,7 +31,8 @@ test("shows who is logged in", () => {
 test("logging out calls the API and then leaves", async () => {
   const fetchMock = stubFetch(() => Promise.resolve(new Response(null, { status: 204 })));
   const onLeft = vi.fn();
-  render(<Account user={USER} onLeft={onLeft} />);
+  render(<Account user={USER} onProfile={vi.fn()} onLeft={onLeft} />);
+  openMenu();
 
   fireEvent.click(screen.getByRole("button", { name: "Log out" }));
 
@@ -37,7 +44,8 @@ test("logging out calls the API and then leaves", async () => {
 
 test("deleting the account asks first and sends nothing until the user confirms", () => {
   const fetchMock = stubFetch(() => Promise.resolve(new Response(null, { status: 204 })));
-  render(<Account user={USER} onLeft={vi.fn()} />);
+  render(<Account user={USER} onProfile={vi.fn()} onLeft={vi.fn()} />);
+  openMenu();
 
   fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
 
@@ -51,7 +59,8 @@ test("deleting the account asks first and sends nothing until the user confirms"
 test("confirming deletes the account and leaves", async () => {
   const fetchMock = stubFetch(() => Promise.resolve(new Response(null, { status: 204 })));
   const onLeft = vi.fn();
-  render(<Account user={USER} onLeft={onLeft} />);
+  render(<Account user={USER} onProfile={vi.fn()} onLeft={onLeft} />);
+  openMenu();
 
   fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
   fireEvent.click(screen.getByRole("button", { name: "Yes, delete everything" }));
@@ -70,7 +79,8 @@ test("leaves for the start screen when the session has already ended", async () 
   };
   stubFetch(() => Promise.resolve(Response.json(body, { status: 401 })));
   const onLeft = vi.fn();
-  render(<Account user={USER} onLeft={onLeft} />);
+  render(<Account user={USER} onProfile={vi.fn()} onLeft={onLeft} />);
+  openMenu();
 
   fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
   fireEvent.click(screen.getByRole("button", { name: "Yes, delete everything" }));
@@ -81,11 +91,28 @@ test("leaves for the start screen when the session has already ended", async () 
 test("shows a plain error and stays when deleting fails", async () => {
   stubFetch(() => Promise.reject(new TypeError("network down")));
   const onLeft = vi.fn();
-  render(<Account user={USER} onLeft={onLeft} />);
+  render(<Account user={USER} onProfile={vi.fn()} onLeft={onLeft} />);
+  openMenu();
 
   fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
   fireEvent.click(screen.getByRole("button", { name: "Yes, delete everything" }));
 
   expect((await screen.findByRole("alert")).textContent).toContain("not available");
   expect(onLeft).not.toHaveBeenCalled();
+});
+
+test("the account menu is closed at first, and Escape or a click elsewhere closes it", () => {
+  render(<Account user={USER} onProfile={vi.fn()} onLeft={vi.fn()} />);
+  const menu = screen.getByRole("button", { name: "Account menu" });
+  expect(menu.getAttribute("aria-expanded")).toBe("false");
+  expect(screen.queryByRole("button", { name: "Delete my account" })).toBeNull();
+
+  openMenu();
+  expect(menu.getAttribute("aria-expanded")).toBe("true");
+  fireEvent.keyDown(menu, { key: "Escape" });
+  expect(screen.queryByRole("button", { name: "Log out" })).toBeNull();
+
+  openMenu();
+  fireEvent.pointerDown(document.body);
+  expect(screen.queryByRole("button", { name: "Log out" })).toBeNull();
 });

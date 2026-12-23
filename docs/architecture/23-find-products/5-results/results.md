@@ -5,5 +5,5 @@ Built and tested together with features B and D on 2026-12-20. Full results, tes
 Feature-specific notes:
 
 - The local catalogue is the labelled sample (decision B-09). The real Skinnora fetch is DRAFT and has not run.
-- With the AI down (fake switch), results come in price order with the banner "AI explanation is unavailable. Products are ordered by price." (integration test passes; the browser journey did not run).
+- With the AI down (fake switch), results come in price order with the banner "AI explanation is unavailable. Products are ordered by price." (integration test passes; the browser journey passes since 2026-12-23).
 - Results never include a product the user could not then choose (decision B-07).

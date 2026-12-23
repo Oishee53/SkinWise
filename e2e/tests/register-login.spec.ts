@@ -1,6 +1,12 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const PASSWORD = "a-long-test-password"; // a test value, not a real password
+
+/** The account menu shows who is logged in. Leaves the menu open. */
+async function expectLoggedInAs(page: Page, email: string): Promise<void> {
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await expect(page.getByText(email)).toBeVisible();
+}
 
 test("register, log out, log in, then delete the account", async ({ page }) => {
   const email = `ana-${Date.now()}@example.com`;
@@ -11,7 +17,7 @@ test("register, log out, log in, then delete the account", async ({ page }) => {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByText(email)).toBeVisible();
+  await expectLoggedInAs(page, email);
 
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page.getByText("How old are you?")).toBeVisible();
@@ -23,10 +29,10 @@ test("register, log out, log in, then delete the account", async ({ page }) => {
   await expect(page.getByRole("alert")).toBeVisible();
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByText(email)).toBeVisible();
+  await expectLoggedInAs(page, email);
 
   await page.reload();
-  await expect(page.getByText(email)).toBeVisible();
+  await expectLoggedInAs(page, email);
 
   await page.getByRole("button", { name: "Delete my account" }).click();
   await page.getByRole("button", { name: "Yes, delete everything" }).click();
@@ -44,7 +50,7 @@ test("the same email cannot register twice", async ({ browser }) => {
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password").fill(PASSWORD);
     await page.getByRole("button", { name: "Create account" }).click();
-    if (attempt === 1) await expect(page.getByText(email)).toBeVisible();
+    if (attempt === 1) await expectLoggedInAs(page, email);
     else await expect(page.getByRole("alert")).toContainText("already");
     await context.close();
   }

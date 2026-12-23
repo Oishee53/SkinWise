@@ -214,7 +214,7 @@ function ProfileForm({ data }: { data: ProfileResponse }) {
         value={sensitive}
         onChange={setSensitive}
       />
-      <p>
+      <p className="card">
         <label htmlFor="top-goal">Top goal</label>
         <select
           id="top-goal"
@@ -265,7 +265,7 @@ function ProfileForm({ data }: { data: ProfileResponse }) {
         onChange={setAirCon}
       />
       <AvoidList choices={data.common_allergens} value={avoid} onChange={setAvoid} />
-      <p>
+      <p className="card">
         <label>
           Most you will pay for one product (BDT)
           <input

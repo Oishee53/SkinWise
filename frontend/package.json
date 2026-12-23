@@ -16,6 +16,7 @@
     "check:types": "cat > /tmp/openapi.json && openapi-typescript /tmp/openapi.json -o /tmp/schema.d.ts && diff -u src/api/schema.d.ts /tmp/schema.d.ts"
   },
   "dependencies": {
+    "lucide-react": "1.96.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

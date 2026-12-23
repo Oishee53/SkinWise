@@ -1,4 +1,5 @@
 import type { AssessmentResult } from "../api/client";
+import { StopHeading } from "../components/stop-heading";
 
 type Props = {
   result: AssessmentResult;
@@ -9,7 +10,7 @@ type Props = {
 export function Emergency({ result, onAnswerAgain }: Props) {
   return (
     <section className="stop-box">
-      <h2>This could be an emergency</h2>
+      <StopHeading>This could be an emergency</StopHeading>
       <p>Go to the nearest hospital emergency department now. Do not wait.</p>
       <ul>
         {result.findings.map((finding) => (

@@ -30,7 +30,7 @@ export function AgeGate({ onContinue, onLogin }: Props) {
   }
 
   return (
-    <form onSubmit={submit}>
+    <form className="card" onSubmit={submit}>
       <fieldset>
         <legend>How old are you?</legend>
         {CHOICES.map((choice) => (

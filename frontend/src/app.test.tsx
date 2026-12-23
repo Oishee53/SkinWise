@@ -57,7 +57,8 @@ test("a logged-in user sees who they are and can log out", async () => {
 
   render(<App />);
 
-  expect(await screen.findByText(/ana@example.com/)).toBeDefined();
+  fireEvent.click(await screen.findByRole("button", { name: "Account menu" }));
+  expect(screen.getByText(/ana@example.com/)).toBeDefined();
   expect(await screen.findByRole("button", { name: "Check my answers" })).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Log out" }));
   expect(await screen.findByText("How old are you?")).toBeDefined();

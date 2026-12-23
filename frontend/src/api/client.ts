@@ -20,6 +20,9 @@ export type Weather = components["schemas"]["Weather"];
 type ErrorBody = components["schemas"]["ErrorBody"];
 
 const TIMEOUT_MS = 10_000;
+/** Calls that may wait for the AI. The API falls back to code by itself after at most 90 s
+ * (30 s for the shortlists, 2 x 30 s to compose), so the browser must not give up earlier. */
+const AI_TIMEOUT_MS = 100_000;
 const UNAVAILABLE = "SkinWise is not available right now. Wait a minute and try again.";
 
 /** An error answer from the API: code, message and next_action. */
@@ -60,12 +63,17 @@ async function toApiError(response: Response): Promise<ApiError> {
 }
 
 /** State-changing calls always send JSON: the API refuses anything else. */
-async function send(method: string, path: string, body: object = {}): Promise<Response> {
+async function send(
+  method: string,
+  path: string,
+  body: object = {},
+  timeoutMs = TIMEOUT_MS,
+): Promise<Response> {
   const response = await fetch(path, {
     method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!response.ok) throw await toApiError(response);
   return response;
@@ -160,6 +168,7 @@ export type Recommendation = Schemas["RecommendationOut"];
 export type ReactionForm = Schemas["ReactionFormOut"];
 export type ReactionResult = Schemas["ReactionResultOut"];
 export type Report = Schemas["ReportOut"];
+export type Sign = Schemas["SignOut"];
 export type Stop = Schemas["StopOut"];
 export type Symptom = Schemas["Symptom"];
 export type Onset = Schemas["Onset"];
@@ -175,8 +184,13 @@ async function get<T>(path: string): Promise<T> {
   return (await response.json()) as T;
 }
 
-async function sendJson<T>(method: string, path: string, body: object = {}): Promise<T> {
-  return (await (await send(method, path, body)).json()) as T;
+async function sendJson<T>(
+  method: string,
+  path: string,
+  body: object = {},
+  timeoutMs = TIMEOUT_MS,
+): Promise<T> {
+  return (await (await send(method, path, body, timeoutMs)).json()) as T;
 }
 
 /** Which extra questions the safety form shows (R-DERM-07 after a reaction stop). */
@@ -209,13 +223,15 @@ export const itemIngredients = (itemId: string) =>
   get<Ingredients>(`/api/routine/items/${encodeURIComponent(itemId)}/ingredients`);
 
 export const replaceSearch = (category: Category, replacesItemId: string | null) =>
-  sendJson<Search>("POST", "/api/searches", {
-    mode: "REPLACE",
-    category,
-    replaces_item_id: replacesItemId,
-  });
+  sendJson<Search>(
+    "POST",
+    "/api/searches",
+    { mode: "REPLACE", category, replaces_item_id: replacesItemId },
+    AI_TIMEOUT_MS,
+  );
 
-export const scratchSearch = () => sendJson<Search>("POST", "/api/searches", { mode: "SCRATCH" });
+export const scratchSearch = () =>
+  sendJson<Search>("POST", "/api/searches", { mode: "SCRATCH" }, AI_TIMEOUT_MS);
 
 export const chooseProduct = (recommendationId: string) =>
   sendJson<Item>("POST", "/api/routine-items/choose", { recommendation_id: recommendationId });
@@ -250,13 +266,25 @@ export type ReactionInput = {
   eased_after_washing?: boolean | null;
 };
 
+/** Only a typed message is read by the AI; a tapped warning sign must fail fast. */
 export const reportReaction = (input: ReactionInput) =>
-  sendJson<ReactionResult>("POST", "/api/reactions", input);
+  sendJson<ReactionResult>(
+    "POST",
+    "/api/reactions",
+    input,
+    input.message ? AI_TIMEOUT_MS : TIMEOUT_MS,
+  );
 
+/** A "no" lets the AI read the message; a "yes" is a warning sign and must fail fast. */
 export const answerReactionQuestion = (reportId: string, hasSign: boolean) =>
-  sendJson<ReactionResult>("POST", `/api/reactions/${encodeURIComponent(reportId)}/answer`, {
-    has_sign: hasSign,
-  });
+  sendJson<ReactionResult>(
+    "POST",
+    `/api/reactions/${encodeURIComponent(reportId)}/answer`,
+    { has_sign: hasSign },
+    hasSign ? TIMEOUT_MS : AI_TIMEOUT_MS,
+  );
+
+export const getReactions = () => get<Report[]>("/api/reactions");
 
 export const correctReaction = (reportId: string, input: ReactionInput) =>
   sendJson<ReactionResult>("PATCH", `/api/reactions/${encodeURIComponent(reportId)}`, input);

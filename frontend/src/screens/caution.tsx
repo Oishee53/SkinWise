@@ -23,7 +23,7 @@ type Props = {
 export function Caution({ result, onContinue }: Props) {
   const { exclusions } = result;
   return (
-    <section>
+    <section className="card">
       <h2>We will be careful</h2>
       <p>Because of your answers, SkinWise will follow these limits:</p>
       <ul>
@@ -51,7 +51,7 @@ export function Caution({ result, onContinue }: Props) {
         </ul>
       )}
       <p>
-        <button type="button" onClick={onContinue}>
+        <button type="button" className="primary" onClick={onContinue}>
           Continue
         </button>
       </p>

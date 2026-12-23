@@ -7,9 +7,13 @@ SkinWise is an AI skincare agent for Korean skincare products. It checks safety 
 ## Done
 
 - Phase 0 setup: repo, `CLAUDE.md`, coding standards (`13-coding-standards.md`), this index.
-- Features B, C and D built in one pass on 2026-12-20 (backend and screen tests pass in Docker; browser journeys not yet run): [`22-my-routine/5-results/results.md`](22-my-routine/5-results/results.md), decisions in [`20-skinwise-mvp/3-decisions/04-build-decisions-features-b-to-d.md`](20-skinwise-mvp/3-decisions/04-build-decisions-features-b-to-d.md).
+- Features B, C and D built in one pass on 2026-12-20 (slices 3a to 7b): [`22-my-routine/5-results/results.md`](22-my-routine/5-results/results.md), decisions in [`20-skinwise-mvp/3-decisions/04-build-decisions-features-b-to-d.md`](20-skinwise-mvp/3-decisions/04-build-decisions-features-b-to-d.md).
 
-## Planning
+- Feature A (slices 1 to 2d): [`21-safety-base/5-results/`](21-safety-base/5-results/).
+- Audit of the whole project on 2026-12-23, with fixes and the first full browser run: [`24-after-you-start/5-results/audit-2026-12-23.md`](24-after-you-start/5-results/audit-2026-12-23.md).
+- New look (green), both steps built: [`21-safety-base/4-build/06-design-refresh.md`](21-safety-base/4-build/06-design-refresh.md).
+
+## Planning (finished phases)
 
 - Phase 2 Design (done, decisions accepted by the owner 2026-12-07):
   - Flows: `20-skinwise-mvp/2-design/01-flows.md`
@@ -47,11 +51,9 @@ Build in the order A, B, C, D: each needs the one before. The shared design (flo
 
 ## Next
 
-- Design review of the new scope.
-- Supervisor answers the open questions (by 12 December).
-- The supervisor's written "go" (one for all four features): received, D-30.
-- Phase 4 slice plan: all four features drafted ([`21-safety-base/4-build`](21-safety-base/4-build/README.md), [`22-my-routine/4-build`](22-my-routine/4-build/README.md), [`23-find-products/4-build`](23-find-products/4-build/README.md), [`24-after-you-start/4-build`](24-after-you-start/4-build/README.md)); the drafts add up to more days than are left, so decide the cut line.
-- [`08-implementation-roadmap.md`](08-implementation-roadmap.md) drafted; the loop-first build order (D-25) was accepted on 2026-12-09.
+- Medical reviewer: a named person signs the rules, wording, keyword list and ingredient lists (all draft).
+- Owner: walk the full loop by hand (D-13); check the Skinnora pages and brand list before the first real fetch; set a Claude spend limit and key, then the AI quality checks.
+- Supervisor: answers to the open questions.
 
 ## Document map
 

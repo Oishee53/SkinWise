@@ -48,6 +48,7 @@ from app.services.routine_context import (
     entry_of_item,
     exclusions_of,
     products_of,
+    typed_key,
 )
 from app.services.scratch_builder import build_scratch
 from app.services.shortlist_steps import AI_UNAVAILABLE, kept_payload, shortlist_many, skin_payload
@@ -119,7 +120,7 @@ class SearchService:
         products = products_of(self._repos, items)
         kept = [i for i in items if i.status in COUNTED and (not replaced or i.id != replaced.id)]
         kept_entries = [entry_of_item(i, products) for i in kept]
-        taken = self._taken(items, products)
+        taken = self._taken(items, products, replaced)
         candidates = self._repos.products.in_category(category)
         status, passed = self._filter(candidates, setup.constraints, kept_entries, taken)
         top: list[Product] = []
@@ -227,15 +228,22 @@ class SearchService:
             raise not_found("That product")
         return item
 
-    def _taken(self, items: list[RoutineItem], products: dict[UUID, Product]) -> set[str]:
-        """Keys of products already in the routine (not stopped): they are not offered."""
+    def _taken(
+        self,
+        items: list[RoutineItem],
+        products: dict[UUID, Product],
+        replaced: RoutineItem | None = None,
+    ) -> set[str]:
+        """Names of the products in the routine, typed ones too, and of the one being replaced
+        (also when it is stopped): they are not offered."""
         keys: set[str] = set()
         for item in items:
-            if item.status is RoutineStatus.STOPPED:
+            if item.status is RoutineStatus.STOPPED and (not replaced or item.id != replaced.id):
                 continue
             if item.product_id and item.product_id in products:
                 keys |= product_keys(products[item.product_id])
-                keys.add(str(item.product_id))
+            elif name := typed_key(item.typed_name):
+                keys.add(name)
         return keys
 
     def _filter(
@@ -249,7 +257,7 @@ class SearchService:
             return SearchStatus.FAILED, []
         passed = []
         for product in candidates:
-            if str(product.id) in taken or rejection(product, constraints) is not None:
+            if product_keys(product) & taken or rejection(product, constraints) is not None:
                 continue
             entry = entry_of(product)
             # The same rules "choose" checks, also for an empty routine: never offer a product

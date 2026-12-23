@@ -6,8 +6,10 @@ test("uses fake providers whatever .env says", async ({ request }) => {
   expect(await response.json()).toMatchObject({ llm_provider: "fake", product_source: "fake" });
 });
 
-test("the home page shows ok", async ({ page }) => {
+test("the home page opens and shows no technical text", async ({ page }) => {
   await page.goto("/");
 
-  await expect(page.getByText("Status: ok")).toBeVisible();
+  await expect(page.getByText("How old are you?")).toBeVisible();
+  await expect(page.getByText(/schema version|Status:/)).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });

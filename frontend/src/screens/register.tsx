@@ -28,7 +28,7 @@ export function Register({ band, onRegistered, onLogin }: Props) {
   }
 
   return (
-    <form onSubmit={(event) => void submit(event)}>
+    <form className="card" onSubmit={(event) => void submit(event)}>
       <h2>Create your account</h2>
       <p>
         <label>

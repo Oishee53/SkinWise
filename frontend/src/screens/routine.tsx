@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 
 import {
   describeError,
@@ -13,8 +13,12 @@ import {
   type Routine,
 } from "../api/client";
 import { IngredientList } from "../components/ingredient-list";
-import { CATEGORY_LABEL, SEARCHABLE, TIME_LABEL, statusText } from "../components/labels";
+import { CATEGORY_LABEL, SEARCHABLE, TIME_LABEL } from "../components/labels";
+import { CategoryIcon, StatusLabel } from "../components/product-parts";
 import { AddOwnProduct } from "./add-own-product";
+
+/** The bar is full when the shortest patch test (7 to 10 days) is done. */
+const PATCH_MIN_DAYS = 7;
 
 type Props = {
   /** Opens a search for a replacement (or a new product of this category). */
@@ -62,6 +66,11 @@ export function RoutineScreen({ onSearch, onScratch, onReaction }: Props) {
   const active = routine.items.filter((item) => item.status !== "STOPPED");
   const labels = new Map(routine.items.map((item) => [item.id, item.label]));
   const name = (id: string) => labels.get(id) ?? "a product";
+  const replacedIds = new Set(routine.items.map((item) => item.replaces_item_id));
+  const replaceable = routine.items.filter(
+    (item) =>
+      item.status === "STOPPED" && SEARCHABLE.includes(item.category) && !replacedIds.has(item.id),
+  );
   const waitingPlan = active.find((item) => item.status === "PLANNED")?.plan_id ?? null;
 
   return (
@@ -77,58 +86,61 @@ export function RoutineScreen({ onSearch, onScratch, onReaction }: Props) {
 
       {active.length === 0 && <p>Your routine is empty. Add the products you use now.</p>}
       {active.map((item) => (
-        <ItemCard
-          key={item.id}
-          item={item}
-          onIngredients={() => setIngredientsOf(item.id)}
-          onRemove={() => void act(() => removeOwnProduct(item.id), "Removed.")}
-          onStartUsing={() =>
-            void act(() => startUsing(item.id), `You started using ${item.label}.`)
-          }
-          onStop={() => setStopping(item.id)}
-          onReplace={() => onSearch(item.category, item.id)}
-          onReaction={() => onReaction(item.id)}
-        />
+        <Fragment key={item.id}>
+          <ItemCard
+            item={item}
+            onIngredients={() => setIngredientsOf(item.id)}
+            onRemove={() => void act(() => removeOwnProduct(item.id), "Removed.")}
+            onStartUsing={() =>
+              void act(() => startUsing(item.id), `You started using ${item.label}.`)
+            }
+            onStop={() => setStopping(item.id)}
+            onReplace={() => onSearch(item.category, item.id)}
+            onReaction={() => onReaction(item.id)}
+          />
+          {stopping === item.id && (
+            <section className="panel" aria-label="Stop using">
+              <h3>Stop using {item.label}?</h3>
+              <div className="actions">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void act(
+                      () => stopItem(item.id, true),
+                      "Stopped. We will not suggest it again.",
+                    );
+                    setStopping(null);
+                  }}
+                >
+                  Stop: it did not suit me
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void act(() => stopItem(item.id, false), "Stopped.");
+                    setStopping(null);
+                  }}
+                >
+                  Stop for another reason
+                </button>
+                <button type="button" onClick={() => setStopping(null)}>
+                  Keep using it
+                </button>
+              </div>
+              <p className="small">If you have a reaction, use “Having a reaction?” instead.</p>
+            </section>
+          )}
+          {ingredientsOf === item.id && (
+            <IngredientList load={loadIngredients} onClose={() => setIngredientsOf(null)} />
+          )}
+        </Fragment>
       ))}
-
-      {stopping && (
-        <section className="panel" aria-label="Stop using">
-          <h3>Stop using {name(stopping)}?</h3>
-          <div className="actions">
-            <button
-              type="button"
-              onClick={() => {
-                void act(() => stopItem(stopping, true), "Stopped. We will not suggest it again.");
-                setStopping(null);
-              }}
-            >
-              Stop: it did not suit me
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                void act(() => stopItem(stopping, false), "Stopped.");
-                setStopping(null);
-              }}
-            >
-              Stop for another reason
-            </button>
-            <button type="button" onClick={() => setStopping(null)}>
-              Keep using it
-            </button>
-          </div>
-          <p className="small">If you have a reaction, use “Having a reaction?” instead.</p>
-        </section>
-      )}
-
-      {ingredientsOf && (
-        <IngredientList load={loadIngredients} onClose={() => setIngredientsOf(null)} />
-      )}
 
       {waitingPlan && (
         <p>
           <button
             type="button"
+            className="primary"
             onClick={() => void act(() => startNext(waitingPlan), "Next product started.")}
           >
             Start the next product of my plan
@@ -136,12 +148,28 @@ export function RoutineScreen({ onSearch, onScratch, onReaction }: Props) {
         </p>
       )}
 
+      {replaceable.length > 0 && (
+        <>
+          <h3>Stopped products</h3>
+          <div className="actions">
+            {replaceable.map((item) => (
+              <button key={item.id} type="button" onClick={() => onSearch(item.category, item.id)}>
+                Find another for {item.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
       <h3>Routine check</h3>
       {routine.findings.length === 0 && !routine.is_empty && (
         <p>No problems found between your products.</p>
       )}
       {routine.findings.map((finding) => (
-        <div key={finding.rule_ids.join() + finding.item_ids.join()} className="panel">
+        <div
+          key={finding.rule_ids.join() + finding.item_ids.join()}
+          className={finding.blocking ? "panel blocking" : "panel"}
+        >
           <p>
             <strong>{finding.blocking ? "Do not use these together" : "Check this"}:</strong>{" "}
             {finding.item_ids.map(name).join(", ")}
@@ -231,11 +259,26 @@ function ItemCard(props: CardProps) {
   const own = item.source === "OWN";
   return (
     <article className="card" aria-label={item.label}>
-      <h4>{item.label}</h4>
-      <p className="small">
-        {CATEGORY_LABEL[item.category]} · {TIME_LABEL[item.time_of_day]} · {statusText(item)}
-        {!item.ingredients_readable && " · Ingredients unknown"}
+      <div className="product-head">
+        <CategoryIcon category={item.category} />
+        <div>
+          <h4>{item.label}</h4>
+          <p className="small">
+            {CATEGORY_LABEL[item.category]} · {TIME_LABEL[item.time_of_day]}
+            {!item.ingredients_readable && " · Ingredients unknown"}
+          </p>
+        </div>
+      </div>
+      <p>
+        <StatusLabel item={item} />
       </p>
+      {item.status === "PATCH_TESTING" && (
+        <progress
+          value={item.patch_done ? PATCH_MIN_DAYS : Math.min(item.patch_day ?? 0, PATCH_MIN_DAYS)}
+          max={PATCH_MIN_DAYS}
+          aria-label="Patch test progress"
+        />
+      )}
       {item.status === "PATCH_TESTING" && !item.patch_done && (
         <p className="small">
           Put a coin-sized amount on the inner arm or elbow twice a day. If you see any reaction,
@@ -247,7 +290,7 @@ function ItemCard(props: CardProps) {
           Ingredients
         </button>
         {item.status === "PATCH_TESTING" && item.patch_done && (
-          <button type="button" onClick={props.onStartUsing}>
+          <button type="button" className="primary" onClick={props.onStartUsing}>
             Start using
           </button>
         )}
@@ -266,7 +309,7 @@ function ItemCard(props: CardProps) {
           </button>
         )}
         {item.status !== "PLANNED" && (
-          <button type="button" onClick={props.onReaction}>
+          <button type="button" className="danger" onClick={props.onReaction}>
             Report a reaction
           </button>
         )}

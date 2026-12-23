@@ -1,6 +1,6 @@
 """What the services need from storage and from the AI. Adapters implement these."""
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Protocol
@@ -16,7 +16,7 @@ from app.domain.records import (
     RoutineItem,
     SearchRun,
 )
-from app.domain.routine_item_rules import CheckinAnswer, RoutineStatus
+from app.domain.routine_item_rules import CheckinAnswer
 from app.domain.routine_rules import Category
 from app.services.assessment_service import AssessmentRepository
 from app.services.profile_service import ProfileRepository
@@ -40,9 +40,6 @@ class RoutineRepository(Protocol):
     def save(self, item: RoutineItem) -> None: ...
     def get(self, user_id: UUID, item_id: UUID) -> RoutineItem | None: ...
     def for_user(self, user_id: UUID) -> list[RoutineItem]: ...
-    def with_status(
-        self, user_id: UUID, statuses: Iterable[RoutineStatus]
-    ) -> list[RoutineItem]: ...
     def delete(self, user_id: UUID, item_id: UUID) -> bool: ...
     def count_own(self, user_id: UUID) -> int: ...
     def stop(self, item: RoutineItem, now: datetime) -> RoutineItem: ...

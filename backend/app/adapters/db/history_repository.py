@@ -1,6 +1,5 @@
 """Exclusions and reaction reports: what keeps a product from being suggested again."""
 
-from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
@@ -86,11 +85,18 @@ class SqlHistoryRepository:
         reason: ExclusionReason,
         now: datetime,
     ) -> bool:
-        """Stored once per product or name. False when it was already there."""
+        """Stored once per product or name. False when it was already there. A warning sign
+        replaces an older, weaker reason, so that it can never be undone by accident."""
         for existing in self.exclusions(user_id):
             same_product = product_id is not None and existing.product_id == product_id
             same_name = normalised_name is not None and existing.normalised_name == normalised_name
             if same_product or (product_id is None and same_name):
+                if reason is ExclusionReason.RED_FLAG and existing.reason is not reason:
+                    self._connection.execute(
+                        update(ex_table)
+                        .where(ex_table.c.id == existing.id)
+                        .values(reason=reason.value)
+                    )
                 return False
         self._connection.execute(
             insert(ex_table).values(
@@ -131,11 +137,6 @@ class SqlHistoryRepository:
     def has_waiting_question(self, user_id: UUID) -> bool:
         query = select(table.c.id).where(table.c.user_id == user_id, table.c.question_waiting)
         return self._connection.execute(query.limit(1)).first() is not None
-
-    def clear_waiting(self, report: ReactionReport) -> ReactionReport:
-        cleared = replace(report, question_waiting=False)
-        self.save_report(cleared)
-        return cleared
 
     def age(self, user_id: UUID, days: int) -> None:
         shift = timedelta(days=days)

@@ -1,17 +1,32 @@
-import type { Stop } from "../api/client";
+import type { Sign, Stop } from "../api/client";
+import { StopHeading } from "./stop-heading";
 
 type Props = {
   stop: Stop;
+  /** The product that was really stopped; without one the screen claims nothing. */
+  stoppedLabel?: string | null;
+  /** The server could not be reached: the advice still shows, but nothing was recorded. */
+  unsaved?: boolean;
   children?: React.ReactNode;
 };
 
+/** The stop screen for a warning sign when the server cannot be reached (never wait for it). */
+export function localStop(signs: Sign[]): Stop {
+  return {
+    rule_id: "",
+    outcome: signs.some((sign) => sign.emergency) ? "EMERGENCY" : "SEE_DERMATOLOGIST",
+    message: signs.map((sign) => sign.label).join(". "),
+    what_to_bring: [],
+  };
+}
+
 /** The fixed stop screen after a reaction or a check-in (DRAFT wording, like the safety check).
  * Never a diagnosis; no products are suggested past this point. */
-export function StopNotice({ stop, children }: Props) {
+export function StopNotice({ stop, stoppedLabel, unsaved, children }: Props) {
   const emergency = stop.outcome === "EMERGENCY";
   return (
     <section className="stop-box" role="alert">
-      <h2>{emergency ? "This could be an emergency" : "Please see a doctor"}</h2>
+      <StopHeading>{emergency ? "This could be an emergency" : "Please see a doctor"}</StopHeading>
       {emergency ? (
         <p>Go to the nearest hospital emergency department now. Do not wait.</p>
       ) : (
@@ -21,7 +36,13 @@ export function StopNotice({ stop, children }: Props) {
         </p>
       )}
       <p>{stop.message}</p>
-      <p>We stopped the product and will not suggest it again.</p>
+      {stoppedLabel && <p>We stopped {stoppedLabel} and will not suggest it again.</p>}
+      {unsaved && (
+        <p>
+          Stop using the product. We could not save this. Report it again when you are safe and
+          online.
+        </p>
+      )}
       {stop.what_to_bring.length > 0 && (
         <>
           <h3>What to bring</h3>

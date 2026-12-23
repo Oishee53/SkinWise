@@ -1,4 +1,5 @@
 import type { AssessmentResult } from "../api/client";
+import { StopHeading } from "../components/stop-heading";
 
 type Props = {
   result: AssessmentResult;
@@ -9,7 +10,7 @@ type Props = {
 export function SeeDermatologist({ result, onAnswerAgain }: Props) {
   return (
     <section className="stop-box">
-      <h2>Please see a doctor</h2>
+      <StopHeading>Please see a doctor</StopHeading>
       <p>
         This is not a diagnosis. Your answers mean a doctor or dermatologist should look at your
         skin before you use any new product.

@@ -1,4 +1,4 @@
-import type { Category, Item, TimeOfDay } from "../api/client";
+import type { Category, Item, Symptom, TimeOfDay } from "../api/client";
 
 export const CATEGORY_LABEL: Record<Category, string> = {
   CLEANSER: "Cleanser",
@@ -12,6 +12,15 @@ export const TIME_LABEL: Record<TimeOfDay, string> = {
   MORNING: "Morning",
   EVENING: "Evening",
   BOTH: "Morning and evening",
+};
+
+export const SYMPTOM_LABEL: Record<Symptom, string> = {
+  stinging: "Stinging",
+  redness: "Redness",
+  itching: "Itching",
+  burning: "Burning",
+  dryness: "Dryness or peeling",
+  breakouts: "Breakouts",
 };
 
 export const SEARCHABLE: Category[] = ["CLEANSER", "MOISTURISER", "SUNSCREEN", "TARGETED"];

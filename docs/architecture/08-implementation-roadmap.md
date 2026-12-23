@@ -1,6 +1,6 @@
 # 08 Implementation roadmap
 
-**Status: draft (Phase 4). The build order in section 2 was accepted by the owner on 2026-12-09 (D-25); the supervisor's "go" was received (D-30). No code or tests exist.** The slice plans are in the `4-build/` folder of each feature: [A](21-safety-base/4-build/README.md), [B](22-my-routine/4-build/README.md), [C](23-find-products/4-build/README.md), [D](24-after-you-start/4-build/README.md). Sizes are my guesses and do not include reviews, Docker verification or fixing.
+**Status: draft (Phase 4). The build order in section 2 was accepted by the owner on 2026-12-09 (D-25); the supervisor's "go" was received (D-30). All slices were built by 2026-12-20 and audited on 2026-12-23 ([results](24-after-you-start/5-results/audit-2026-12-23.md)); this page is kept as the plan.** The slice plans are in the `4-build/` folder of each feature: [A](21-safety-base/4-build/README.md), [B](22-my-routine/4-build/README.md), [C](23-find-products/4-build/README.md), [D](24-after-you-start/4-build/README.md). Sizes are my guesses and do not include reviews, Docker verification or fixing.
 
 ## 1. All slices
 

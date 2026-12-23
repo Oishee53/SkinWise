@@ -17,3 +17,5 @@ Made while building slices 3a to 7b in one pass, at the owner's request ("build 
 | B-11 | The fake AI can be switched off through a test tool (`POST /api/test-tools/ai-mode`), only on the e2e stack | Journey J8 needs the "AI down" path in the browser | Never |
 | B-12 | The profile stays under the safety check on the start screen; routine and history are separate views | Existing e2e journeys expect it there, and every search needs a profile | A UX review |
 | B-13 | `scripts/skinwise.ps1` runs the Makefile targets on Windows | `make` is not installed on this machine | Never |
+| B-14 | A warning-sign report may still be given its product afterwards. The product guessed before stays stopped and excluded | Stopping one product too many is safe, one too few is not (audit 2026-12-23) | The reviewer disagrees |
+| B-15 | If a warning sign cannot be saved, the browser shows the stop screen itself | The advice must never depend on the network | Never |
