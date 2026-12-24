@@ -179,6 +179,14 @@ export function RoutineScreen({ onSearch, onScratch, onReaction }: Props) {
               <li key={message}>{message}</li>
             ))}
           </ul>
+          {finding.blocking && (
+            <StoppedButtons
+              items={active.filter(
+                (item) => item.status === "IN_USE" && finding.item_ids.includes(item.id),
+              )}
+              onStopped={(id) => void act(() => stopItem(id, false), "Stopped.")}
+            />
+          )}
         </div>
       ))}
       {routine.unknown_item_ids.length > 0 && (
@@ -241,6 +249,23 @@ export function RoutineScreen({ onSearch, onScratch, onReaction }: Props) {
         </p>
       )}
     </section>
+  );
+}
+
+/** On a clash: say which of the products is no longer used. It is not excluded. */
+function StoppedButtons(props: { items: Item[]; onStopped: (itemId: string) => void }) {
+  if (props.items.length === 0) return null;
+  return (
+    <>
+      <div className="actions">
+        {props.items.map((item) => (
+          <button key={item.id} type="button" onClick={() => props.onStopped(item.id)}>
+            I have stopped using {item.label}
+          </button>
+        ))}
+      </div>
+      <p className="small">If it was prescribed, ask your doctor first.</p>
+    </>
   );
 }
 

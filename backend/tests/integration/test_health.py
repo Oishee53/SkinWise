@@ -99,4 +99,12 @@ def test_health_is_200_with_the_schema_version() -> None:
         "schema_version": newest_migration(),
         "llm_provider": "fake",
         "product_source": "fake",
+        "test_tools": True,
+        "agent": True,
     }
+
+
+def test_health_says_there_is_no_agent_for_an_ai_without_tools() -> None:
+    app = create_app()
+    app.state.llm = object()  # Claude here: it has no next_step
+    assert TestClient(app).get("/api/health").json()["agent"] is False

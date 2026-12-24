@@ -140,10 +140,13 @@ def fixed_cautions(product: Product, exclusions: Exclusions) -> tuple[str, ...]:
     return tuple(dict.fromkeys(cautions))
 
 
+PRICE_ORDER_NOTE = " Ordered by price."
+
+
 def code_reason(product: Product, has_avoid_list: bool) -> str:
     parts = ["Passes your safety answers"]
     if has_avoid_list:
         parts.append("your avoid list")
     parts.append("your budget")
     reason = ", ".join(parts[:-1]) + f" and {parts[-1]}"
-    return f"{reason}, and fits with the products you keep. Ordered by price."
+    return f"{reason}, and fits with the products you keep.{PRICE_ORDER_NOTE}"

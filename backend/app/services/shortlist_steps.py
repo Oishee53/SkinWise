@@ -29,8 +29,13 @@ from app.services.ports import (
 )
 from app.services.routine_context import item_names
 
-MAX_CANDIDATES = 15
-MAX_INGREDIENTS_SENT = 60
+# Small on purpose: the free AI plan allows about 8,000 tokens a minute. Every safety filter has
+# already read the full list, so a shorter one here hides nothing.
+MAX_CANDIDATES = 8
+MAX_INGREDIENTS_SENT = 20
+# A whole routine makes 5 calls in one minute (about 6,500 tokens with these numbers).
+ROUTINE_CANDIDATES = 4
+ROUTINE_INGREDIENTS_SENT = 10
 AI_UNAVAILABLE = "AI explanation is unavailable. Products are ordered by price."
 
 
@@ -60,13 +65,13 @@ def kept_payload(items: Sequence[RoutineItem], products: Mapping[UUID, Product])
     return tuple(dict.fromkeys(names))[: MAX_INGREDIENTS_SENT * 3]
 
 
-def candidate_of(product: Product) -> ShortlistCandidate:
+def candidate_of(product: Product, ingredients: int = MAX_INGREDIENTS_SENT) -> ShortlistCandidate:
     return ShortlistCandidate(
         id=str(product.id),
         name=clean_text(product.display_name),
         price_bdt=product.price_bdt or 0,
         ingredients=tuple(
-            clean_text(name, 80) for name in (product.ingredients or ())[:MAX_INGREDIENTS_SENT]
+            clean_text(name, 80) for name in (product.ingredients or ())[:ingredients]
         ),
     )
 
@@ -90,6 +95,14 @@ def _apply(answer: ShortlistAnswer | None, pool: list[Product]) -> Shortlisted |
     return Shortlisted(ordered, {by_id[p.id].id: p for p in picks}, True)
 
 
+def pool_for_ai(ordered: Sequence[Product], size: int = MAX_CANDIDATES) -> list[Product]:
+    """The products the AI may rank: the first of every brand, then the others, keeping the order.
+    Without this a large catalogue shows it eight cheap products of one brand."""
+    first = {p.brand: p.id for p in reversed(ordered)}
+    others = [p for p in ordered if first[p.brand] != p.id]
+    return [*(p for p in ordered if first[p.brand] == p.id), *others][:size]
+
+
 def shortlist_many(
     ai: AiService,
     user_id: UUID,
@@ -99,21 +112,25 @@ def shortlist_many(
 ) -> dict[str, Shortlisted]:
     """One shortlist call per category, in parallel. A failed category keeps price order."""
     categories = [c for c, pool in pools.items() if pool]
+    whole_routine = len(categories) > 1
+    size = ROUTINE_CANDIDATES if whole_routine else MAX_CANDIDATES
+    ingredients = ROUTINE_INGREDIENTS_SENT if whole_routine else MAX_INGREDIENTS_SENT
+    shown = {c: pool_for_ai(pools[c], size) for c in categories}
 
     def call_for(category: str) -> Callable[[], ShortlistAnswer]:
-        pool = pools[category][:MAX_CANDIDATES]
-        request = ShortlistRequest(category, skin, kept, tuple(candidate_of(p) for p in pool))
+        candidates = tuple(candidate_of(p, ingredients) for p in shown[category])
+        request = ShortlistRequest(category, skin, kept, candidates)
         return lambda: ai.llm.shortlist(request)
 
     answers = ai.run_many(user_id, "shortlist", [call_for(c) for c in categories])
     results: dict[str, Shortlisted] = {}
     for category, answer in zip(categories, answers, strict=True):
-        pool = pools[category][:MAX_CANDIDATES]
-        applied = _apply(answer, pool)
-        rest = pools[category][MAX_CANDIDATES:]
+        applied = _apply(answer, shown[category])
         if applied is None:
             results[category] = Shortlisted(list(pools[category]), {}, False)
         else:
+            seen = {p.id for p in shown[category]}
+            rest = [p for p in pools[category] if p.id not in seen]
             results[category] = Shortlisted(applied.ordered + rest, applied.picks, True)
     return results
 
@@ -128,7 +145,10 @@ def compose(
     """One compose call: one id per category from its top 3. None means fall back to code."""
     request = ComposeRequest(
         skin=skin,
-        top_by_category={c: tuple(candidate_of(p) for p in pool[:3]) for c, pool in top.items()},
+        top_by_category={
+            c: tuple(candidate_of(p, ROUTINE_INGREDIENTS_SENT) for p in pool[:3])
+            for c, pool in top.items()
+        },
         problem=problem,
     )
 

@@ -4,7 +4,7 @@ Runs inside the request and reads only the database (D-28). A run is saved only 
 finishes, so an error leaves nothing half done.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from uuid import UUID, uuid4
@@ -13,6 +13,7 @@ from app.domain.ai_checks import RankedPick
 from app.domain.goal_fit import follows_goal
 from app.domain.product import Product, product_keys
 from app.domain.product_filters import (
+    PRICE_ORDER_NOTE,
     Constraints,
     apply_preferences,
     code_reason,
@@ -80,15 +81,16 @@ class SearchService:
         self._ai = ai
         self._now = now
 
-    def _setup(self, user_id: UUID, assessment: StoredAssessment) -> _Setup:
+    def _setup(
+        self, user_id: UUID, assessment: StoredAssessment, *, limited: bool = True
+    ) -> _Setup:
         stored = self._repos.profiles.get(user_id)
         if stored is None:
             raise Refused(
                 409, "profile_required", "Please fill in your profile first.", "Open your profile."
             )
-        if self._repos.searches.count_since(user_id, self._now - timedelta(hours=1)) >= (
-            SEARCHES_PER_HOUR
-        ):
+        since = self._now - timedelta(hours=1)
+        if limited and self._repos.searches.count_since(user_id, since) >= SEARCHES_PER_HOUR:
             raise Refused(
                 429, "too_many_searches", "You can search 10 times an hour.", "Try again later."
             )
@@ -98,6 +100,51 @@ class SearchService:
             self._repos, user_id, exclusions, avoid, stored.profile.budget_bdt, self._now
         )
         return _Setup(stored, exclusions, constraints)
+
+    def find(
+        self,
+        user_id: UUID,
+        assessment: StoredAssessment,
+        category: Category,
+        replaces_item_id: UUID | None = None,
+    ) -> list[Product]:
+        """For the agent: every product of the category that passes all fixed filters."""
+        setup = self._setup(user_id, assessment, limited=False)
+        replaced = self._replaced(user_id, replaces_item_id)
+        _, passed, _, _ = self._passing(user_id, setup, category, replaced)
+        ordered = price_order(passed)
+        if category is Category.TARGETED:
+            goal = setup.profile.profile.top_goal
+            ordered = sorted(ordered, key=lambda p: 0 if follows_goal(p, goal) else 1)
+        return apply_preferences(ordered, setup.exclusions)
+
+    def save_offer(
+        self,
+        user_id: UUID,
+        assessment: StoredAssessment,
+        products: Sequence[Product],
+        replaces_item_id: UUID | None,
+    ) -> SearchView:
+        """For the agent: the products it wants to show, filtered again and saved as a search, so
+        "choose" works as after any search."""
+        setup = self._setup(user_id, assessment, limited=False)
+        passing = {
+            p.id
+            for category in {p.category for p in products}
+            for p in self.find(user_id, assessment, category, replaces_item_id)
+        }
+        shown = apply_preferences([p for p in products if p.id in passing], setup.exclusions)
+        replaced = self._replaced(user_id, replaces_item_id)
+        status = SearchStatus.DONE if shown else SearchStatus.NO_MATCH
+        run = replace(
+            self._run(user_id, assessment, setup, SearchMode.REPLACE, None, replaced),
+            status=status,
+            failure_reason=_failure(status),
+        )
+        recs = [self._rec(run.id, p, rank, setup, {}) for rank, p in enumerate(shown, 1)]
+        recs = [replace(r, reason=r.reason.removesuffix(PRICE_ORDER_NOTE)) for r in recs]
+        self._repos.searches.add(run, recs)
+        return SearchView(run, recs, {p.id: p for p in shown}, expired=False)
 
     def replace_search(
         self,
@@ -116,13 +163,7 @@ class SearchService:
                 "Choose a cleanser, moisturiser, sunscreen or targeted product.",
             )
         setup = self._setup(user_id, assessment)
-        items = self._repos.routine.for_user(user_id)
-        products = products_of(self._repos, items)
-        kept = [i for i in items if i.status in COUNTED and (not replaced or i.id != replaced.id)]
-        kept_entries = [entry_of_item(i, products) for i in kept]
-        taken = self._taken(items, products, replaced)
-        candidates = self._repos.products.in_category(category)
-        status, passed = self._filter(candidates, setup.constraints, kept_entries, taken)
+        status, passed, kept, products = self._passing(user_id, setup, category, replaced)
         top: list[Product] = []
         picks: Mapping[UUID, RankedPick] = {}
         ai_used = False
@@ -227,6 +268,19 @@ class SearchService:
         if item is None:
             raise not_found("That product")
         return item
+
+    def _passing(
+        self, user_id: UUID, setup: _Setup, category: Category, replaced: RoutineItem | None
+    ) -> tuple[SearchStatus, list[Product], list[RoutineItem], dict[UUID, Product]]:
+        """The products of one category that pass every filter next to the kept routine."""
+        items = self._repos.routine.for_user(user_id)
+        products = products_of(self._repos, items)
+        kept = [i for i in items if i.status in COUNTED and (not replaced or i.id != replaced.id)]
+        kept_entries = [entry_of_item(i, products) for i in kept]
+        taken = self._taken(items, products, replaced)
+        candidates = self._repos.products.in_category(category)
+        status, passed = self._filter(candidates, setup.constraints, kept_entries, taken)
+        return status, passed, kept, products
 
     def _taken(
         self,

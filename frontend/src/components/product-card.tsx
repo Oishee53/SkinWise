@@ -1,5 +1,6 @@
 import type { Recommendation } from "../api/client";
 import { CategoryIcon } from "./product-parts";
+import { Reviews } from "./reviews";
 
 type Props = {
   rec: Recommendation;
@@ -28,8 +29,17 @@ export function ProductCard({ rec, children }: Props) {
           <>
             {" · "}
             <a href={product.shop_url} target="_blank" rel="noopener noreferrer">
-              See it in the shop
+              See it at Skinnora
             </a>
+          </>
+        )}
+        {product.other_shop_url && (
+          <>
+            {" · "}
+            <a href={product.other_shop_url} target="_blank" rel="noopener noreferrer">
+              See it at SkincareBD
+            </a>{" "}
+            <span className="small">(check the price there)</span>
           </>
         )}
       </p>
@@ -43,6 +53,7 @@ export function ProductCard({ rec, children }: Props) {
           <li key={caution}>{caution}</li>
         ))}
       </ul>
+      {!product.sample && <Reviews reviews={product.reviews} />}
       {children}
     </article>
   );

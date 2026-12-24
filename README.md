@@ -1,6 +1,6 @@
 # SkinWise
 
-An AI skincare agent for Korean skincare products. Fixed safety rules come first; the AI only explains and sorts. It never gives a diagnosis. All safety rules and wording are a **draft** until a medical reviewer signs them.
+An AI skincare agent for Korean skincare products. Fixed safety rules come first; the AI only explains and sorts. It never gives a diagnosis. All safety rules and wording are a **draft**: no medical professional has checked them.
 
 ## Run it (Windows, with Docker Desktop running)
 
@@ -18,5 +18,19 @@ An AI skincare agent for Korean skincare products. Fixed safety rules come first
 | `.\scripts\skinwise.ps1 down` | Stops the app, keeps the data |
 
 In Ubuntu/WSL the same targets work with `make`. By default the app uses sample products and a fake AI, so it needs no key.
+
+For real shop products and the free AI, set these in `.env` (key from <https://console.groq.com>), then run `up` again:
+
+```
+PRODUCT_SOURCE=skinnora
+LLM_PROVIDER=groq
+GROQ_API_KEY=your key
+```
+
+Load the products now, and again **every week** (prices older than 7 days are not used). It takes about 5 minutes:
+
+```powershell
+docker compose exec api python -m app.seed
+```
 
 Docs: [`docs/architecture/README.md`](docs/architecture/README.md)

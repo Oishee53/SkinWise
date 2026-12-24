@@ -1,7 +1,8 @@
 """Ingredient names to safety tags, and avoid-list matching.
 
-Only exact normalised names (or a bracketed alternative) match a list. A name on no list gets
-no tag: that is the known limit written down in doc 05.
+A name matches a list when it is a listed name, has one as a bracketed or slashed alternative, or
+ends with one ("Capryloyl Salicylic Acid"). A name on no list gets no tag: that is the known limit
+written down in doc 05.
 """
 
 from collections.abc import Iterable
@@ -19,7 +20,9 @@ for _list in SAFETY_LISTS:
 def tags_for(name: str) -> frozenset[IngredientTag]:
     found: frozenset[IngredientTag] = frozenset()
     for variant in name_variants(name):
-        found |= _TAGS_BY_NAME.get(variant, frozenset())
+        words = variant.split()
+        for start in range(len(words)):
+            found |= _TAGS_BY_NAME.get(" ".join(words[start:]), frozenset())
     return found
 
 

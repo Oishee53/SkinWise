@@ -556,6 +556,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agent/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask */
+        post: operations["ask_api_agent_ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/test-tools/age-data": {
         parameters: {
             query?: never;
@@ -621,6 +638,11 @@ export interface components {
              */
             scope: string;
         };
+        /**
+         * AgentKind
+         * @enum {string}
+         */
+        AgentKind: "answer" | "partial" | "unavailable" | "safety_question" | "reaction" | "health";
         /** AiModeRequest */
         AiModeRequest: {
             /** Down */
@@ -650,6 +672,25 @@ export interface components {
             answered_at: string | null;
             /** Has Details */
             has_details: boolean;
+        };
+        /** AskIn */
+        AskIn: {
+            /** Message */
+            message: string;
+            /** Earlier */
+            earlier?: components["schemas"]["EarlierLine"][];
+        };
+        /** AskOut */
+        AskOut: {
+            kind: components["schemas"]["AgentKind"];
+            /** Text */
+            text: string;
+            /** Steps */
+            steps: string[];
+            /** Searches */
+            searches: components["schemas"]["SearchOut"][];
+            /** Report Id */
+            report_id: string | null;
         };
         /** AssessmentRequest */
         AssessmentRequest: {
@@ -745,6 +786,16 @@ export interface components {
             selected: components["schemas"]["Condition"][];
             /** Skipped */
             skipped: boolean;
+        };
+        /** EarlierLine */
+        EarlierLine: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /** Text */
+            text: string;
         };
         /** ErrorBody */
         ErrorBody: {
@@ -844,12 +895,16 @@ export interface components {
              * Llm Provider
              * @enum {string}
              */
-            llm_provider: "fake" | "claude";
+            llm_provider: "fake" | "claude" | "groq";
             /**
              * Product Source
              * @enum {string}
              */
             product_source: "fake" | "skinnora";
+            /** Test Tools */
+            test_tools: boolean;
+            /** Agent */
+            agent: boolean;
         };
         /** HistoryOut */
         HistoryOut: {
@@ -1012,6 +1067,10 @@ export interface components {
             has_ingredients: boolean;
             /** Shop Url */
             shop_url: string | null;
+            /** Other Shop Url */
+            other_shop_url: string | null;
+            /** Reviews */
+            reviews: components["schemas"]["ReviewOut"][];
             /** Sample */
             sample: boolean;
             /** Price Current */
@@ -1182,6 +1241,17 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** ReviewOut */
+        ReviewOut: {
+            /** Liked */
+            liked: boolean;
+            /** Who */
+            who: string;
+            /** Summary */
+            summary: string;
+            /** Url */
+            url: string;
         };
         /** RoutineOut */
         RoutineOut: {
@@ -3160,6 +3230,66 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    ask_api_agent_ask_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

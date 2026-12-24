@@ -31,7 +31,8 @@ packages = []
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
+# The second folder lets one API test file use the helpers of another.
+pythonpath = [".", "tests/integration"]
 addopts = "--import-mode=importlib"
 
 [tool.ruff]

@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { ProductCard } from "../components/product-card";
 import { CheckinScreen } from "./checkin";
 import { ReactionScreen } from "./reaction";
 import { Results } from "./results";
@@ -214,6 +215,8 @@ test("results show the AI-down banner, sample label and fixed cautions", async (
           in_stock: true,
           has_ingredients: true,
           shop_url: null,
+          other_shop_url: null,
+          reviews: [],
           sample: true,
           price_current: true,
           ingredients_current: true,
@@ -239,7 +242,7 @@ test("results show the AI-down banner, sample label and fixed cautions", async (
   expect(await screen.findByText(/ordered by price/)).toBeDefined();
   expect(screen.getByText("Patch test first (R-PATCH-01).")).toBeDefined();
   expect(screen.getByText(/৳1,150/)).toBeDefined();
-  expect(screen.queryByRole("link", { name: "See it in the shop" })).toBeNull();
+  expect(screen.queryByRole("link", { name: /See it at/ })).toBeNull();
 });
 
 test("a closed safety gate sends the user back to the safety questions", async () => {
@@ -292,4 +295,72 @@ test("a check-in asks about warning signs before how it is going", async () => {
 
   expect(await screen.findByText("We stopped it.")).toBeDefined();
   expect(sent(fetchMock, "/api/checkins/c-1")).toEqual({ answer: "stopped" });
+});
+
+const REAL_REC = {
+  id: "rec-1",
+  rank: 1,
+  category: "CLEANSER",
+  product: {
+    id: "p-1",
+    name: "COSRX Low pH Good Morning Gel Cleanser",
+    brand: "COSRX",
+    category: "CLEANSER",
+    price_bdt: 935,
+    in_stock: true,
+    has_ingredients: true,
+    shop_url: "https://www.skinnora.com/product/low-ph/",
+    other_shop_url: "https://skincarebd.com/product/low-ph/",
+    reviews: [
+      { liked: true, who: "A verified buyer", summary: "Gentle.", url: "https://r.example/1" },
+      { liked: false, who: "A buyer", summary: "Felt dry after it.", url: "https://r.example/1" },
+    ],
+    sample: false,
+    price_current: true,
+    ingredients_current: true,
+  },
+  reason: "Passes your safety answers",
+  reason_is_ai: false,
+  cautions: [],
+  ai_caution: null,
+  time_of_day: null,
+};
+
+test("a real product shows both shop links and what buyers liked and disliked", () => {
+  render(<ProductCard rec={REAL_REC as never} />);
+
+  const link = (name: RegExp) => screen.getByRole("link", { name }).getAttribute("href");
+  expect(link(/See it at Skinnora/)).toBe("https://www.skinnora.com/product/low-ph/");
+  expect(link(/See it at SkincareBD/)).toBe("https://skincarebd.com/product/low-ph/");
+  const liked = screen.getByRole("list", { name: "People liked" });
+  expect(within(liked).getByText(/Gentle/).textContent).toContain("A verified buyer");
+  const disliked = screen.getByRole("list", { name: "People complained about" });
+  expect(within(disliked).getByText(/Felt dry after it/)).toBeDefined();
+  expect(screen.getByText(/personal opinions, not medical advice/)).toBeDefined();
+});
+
+test("a real product without reviews says so instead of guessing", () => {
+  const rec = {
+    ...REAL_REC,
+    product: { ...REAL_REC.product, reviews: [], other_shop_url: null },
+  };
+  render(<ProductCard rec={rec as never} />);
+
+  expect(screen.getByText("We have not found reviews yet.")).toBeDefined();
+  expect(screen.queryByRole("link", { name: /SkincareBD/ })).toBeNull();
+});
+
+test("a clash offers to say which product was stopped, without excluding it", async () => {
+  const own = { ...ITEM, id: "item-2", label: "My retinol", source: "OWN", status: "IN_USE" };
+  const clash = { ...ROUTINE.findings[0], item_ids: ["item-1", "item-2"], blocking: true };
+  const fetchMock = stub(() => ({ ...ROUTINE, items: [ITEM, own], findings: [clash] }));
+  render(<RoutineScreen onSearch={vi.fn()} onScratch={vi.fn()} onReaction={vi.fn()} />);
+
+  const button = await screen.findByRole("button", { name: "I have stopped using My retinol" });
+  expect(screen.getByText(/If it was prescribed, ask your doctor first/)).toBeDefined();
+  expect(screen.queryByRole("button", { name: /I have stopped using COSRX/ })).toBeNull();
+  fireEvent.click(button);
+
+  expect(await screen.findByText("Stopped.")).toBeDefined();
+  expect(sent(fetchMock, "/api/routine-items/item-2/stop")).toEqual({ did_not_suit: false });
 });

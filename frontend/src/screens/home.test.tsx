@@ -34,6 +34,7 @@ test("shows no technical text when the health check succeeds", async () => {
     schema_version: "0001",
     llm_provider: "fake",
     product_source: "fake",
+    test_tools: false,
   };
   stubFetch(() => Promise.resolve(Response.json(body)));
 
@@ -42,4 +43,12 @@ test("shows no technical text when the health check succeeds", async () => {
 
   expect(fetch).toHaveBeenCalled();
   expect(container.textContent).toBe("");
+});
+
+test("says so when the test tools are switched on", async () => {
+  stubFetch(() => Promise.resolve(Response.json({ status: "ok", test_tools: true })));
+
+  render(<Home />);
+
+  expect(await screen.findByText(/Test tools are on/)).toBeDefined();
 });

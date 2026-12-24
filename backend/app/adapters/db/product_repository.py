@@ -3,14 +3,16 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import Connection, Row, select
+from sqlalchemy import Connection, Row, delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from app.adapters.db.tables import products as table
+from app.adapters.db.tables import reaction_reports, routine_items
 from app.domain.product import Product
 from app.domain.routine_rules import Category
 
 MAX_SEARCH_RESULTS = 10
+_IS_SAMPLE = table.c.source_url.like("sample://%")
 
 
 def _to_product(row: Row[Any]) -> Product:
@@ -69,8 +71,21 @@ class SqlProductRepository:
         return [_to_product(row) for row in self._connection.execute(statement)]
 
     def has_samples(self) -> bool:
-        query = select(table.c.id).where(table.c.source_url.like("sample://%")).limit(1)
+        """Sample products a search could still offer."""
+        query = select(table.c.id).where(_IS_SAMPLE, table.c.in_stock.is_(True)).limit(1)
         return self._connection.execute(query).first() is not None
+
+    def retire_samples(self) -> None:
+        """Once real products are loaded: samples go, and one still in somebody's routine or
+        reaction report is kept but marked out of stock, so it is never offered."""
+        used = select(routine_items.c.product_id).where(routine_items.c.product_id.is_not(None))
+        reported = select(reaction_reports.c.product_id).where(
+            reaction_reports.c.product_id.is_not(None)
+        )
+        self._connection.execute(
+            delete(table).where(_IS_SAMPLE, table.c.id.not_in(used), table.c.id.not_in(reported))
+        )
+        self._connection.execute(update(table).where(_IS_SAMPLE).values(in_stock=False))
 
     def all_urls(self) -> list[str]:
         return [str(url) for url in self._connection.execute(select(table.c.source_url)).scalars()]

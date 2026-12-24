@@ -113,9 +113,9 @@ All calls go through `adapters/llm.py`. Nothing else imports the SDK.
 | `compose_routine` | Skin details, goals, climate, the top 3 of each category | One id per category and a short "why these work together" |
 | `read_reaction` | The typed message; id and name of each product in the user's routine | A routine item id or "unclear"; symptoms, onset, strength, eased after washing, all from fixed sets. No free text |
 
-**Safety answers (pregnancy, medicines, conditions, procedures) are never sent to the AI.** Code has already applied them in step 3. The one exception to "no typed text" is the reaction message (D-22), with the routine product names needed to match it, including names the user typed. A message may mention health matters, so the screen says it is read by an AI before the user sends it. The search jobs get no typed text.
+**Safety answers (pregnancy, medicines, conditions, procedures) are never sent to the AI.** Code has already applied them in step 3. The one exception to "no typed text" is the reaction message (D-22), with the routine product names needed to match it, including names the user typed. A message may mention health matters, so the screen says it is read by an AI before the user sends it. The search jobs get no typed text. The agent (D-34) is the second exception: it gets the typed question and the names of routine products. Messages with health words are stopped by code first.
 
-There are no free-roaming agents: each job is one call with a fixed input and a checked output.
+The jobs above are one call each, with a fixed input and a checked output. The one agent (D-34) picks its own steps, but only from fixed tools: see [26-agent-chat](26-agent-chat/4-build/01-plan.md).
 
 ### Call settings
 

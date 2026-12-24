@@ -3,7 +3,18 @@
 from fastapi import Depends, FastAPI
 
 from app.adapters.fake_llm import FakeLlm
-from app.api import auth, health, me, profile, reactions, routine, safety, searches, test_tools
+from app.api import (
+    agent,
+    auth,
+    health,
+    me,
+    profile,
+    reactions,
+    routine,
+    safety,
+    searches,
+    test_tools,
+)
 from app.api.errors import register_error_handlers
 from app.api.security import check_request_origin
 from app.config import ConfigError, Settings, load_settings
@@ -33,6 +44,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routine.router)
     app.include_router(searches.router)
     app.include_router(reactions.router)
+    app.include_router(agent.router)
     if settings.enable_test_tools:
         app.include_router(test_tools.router)
     return app
@@ -41,6 +53,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 def create_llm(settings: Settings) -> LlmClient:
     if settings.llm_provider == "fake":
         return FakeLlm()
+    if settings.llm_provider == "groq":
+        if not settings.groq_api_key:
+            raise ConfigError("Missing or unknown value for: GROQ_API_KEY. See .env.example.")
+        from app.adapters.groq_llm import GroqLlm
+
+        return GroqLlm(settings.groq_api_key, settings.groq_model)
     if not settings.anthropic_api_key:
         raise ConfigError("Missing or unknown value for: ANTHROPIC_API_KEY. See .env.example.")
     from app.adapters.llm import ClaudeLlm  # the SDK is only loaded when it is used

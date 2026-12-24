@@ -3,7 +3,7 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol, runtime_checkable
 from uuid import UUID
 
 from app.domain.product import Product
@@ -169,3 +169,52 @@ class LlmClient(Protocol):
     def shortlist(self, request: ShortlistRequest) -> ShortlistAnswer: ...
     def compose(self, request: ComposeRequest) -> ComposeAnswer: ...
     def read_reaction(self, request: ReactionReadRequest) -> ReactionReadAnswer: ...
+
+
+# The agent (feature 26): the AI picks one tool at a time, code runs it.
+
+
+@dataclass(frozen=True)
+class ToolSpec:
+    name: str
+    description: str
+    parameters: Mapping[str, Any]  # JSON schema
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    id: str
+    name: str
+    arguments: str  # JSON as the AI wrote it: not checked yet
+
+
+@dataclass(frozen=True)
+class AgentStep:
+    call: ToolCall
+    result: str
+
+
+@dataclass(frozen=True)
+class ChatLine:
+    role: Literal["user", "assistant"]
+    text: str
+
+
+@dataclass(frozen=True)
+class AgentRequest:
+    system: str
+    conversation: tuple[ChatLine, ...]
+    steps: tuple[AgentStep, ...]
+    tools: tuple[ToolSpec, ...]
+    timeout: float
+
+
+@dataclass(frozen=True)
+class AgentTurn:
+    call: ToolCall | None
+    text: str | None  # when the AI answered without a tool; both None: its call was not readable
+
+
+@runtime_checkable
+class AgentLlm(Protocol):
+    def next_step(self, request: AgentRequest) -> AgentTurn: ...

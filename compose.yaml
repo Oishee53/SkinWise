@@ -27,6 +27,8 @@ services:
       LLM_PROVIDER: ${LLM_PROVIDER:-fake}
       LLM_MODEL: ${LLM_MODEL:-claude-opus-5-5}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
       AI_DAILY_CALL_LIMIT: ${AI_DAILY_CALL_LIMIT:-200}
       PRODUCT_SOURCE: ${PRODUCT_SOURCE:-fake}
       SCRAPE_USER_AGENT: ${SCRAPE_USER_AGENT:-SkinWisePrototype/0.1}
@@ -79,6 +81,7 @@ services:
       LLM_PROVIDER: fake
       PRODUCT_SOURCE: fake
       ANTHROPIC_API_KEY: ""
+      GROQ_API_KEY: ""
       ENABLE_TEST_TOOLS: "true"
     depends_on:
       db:

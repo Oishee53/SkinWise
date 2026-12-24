@@ -1,0 +1,219 @@
+"""The Skinnora reader on saved, shortened pages. Nothing here opens a network connection."""
+
+import json
+from collections.abc import Mapping
+
+import pytest
+
+from app.adapters.skinnora import BASE, CATEGORY_PAGES, SkinnoraFetcher, is_right_kind, parse_page
+from app.domain.korean_brands import brand_in_name
+from app.domain.routine_rules import Category
+from app.services.catalogue_service import readable_names
+
+FULL_LIST = "Water, Glycerin, Panthenol, Betaine, Salicylic Acid, Parfum"
+LONG_LIST = f"{FULL_LIST}, Squalane, Allantoin, Carbomer, Arginine"
+CREAM = f"{BASE}/product/cosrx-ceramide-cream-80ml/"
+
+
+def product_page(
+    name: str = "COSRX Ceramide Cream 80ml",
+    panel: str | None = f"<p>{LONG_LIST}</p>",
+    price: str | None = "1445.00",
+    origin: str | None = "Korea",
+) -> str:
+    data: dict[str, object] = {"@type": "Product", "name": name}
+    offer = {"@type": "Offer", "availability": "http://schema.org/InStock"}
+    data["offers"] = offer | ({"price": price} if price else {})
+    if origin:
+        data["additionalProperty"] = [{"name": "pa_origin", "value": origin}]
+    section = (
+        ""
+        if panel is None
+        else '<h2><button><span>Ingredients</span><span class="icon"></span></button></h2>'
+        f'<div class="sk-acc-panel" hidden><div class="inner"><div>{panel}</div></div></div>'
+    )
+    return (
+        f'<script type="application/ld+json">{json.dumps({"@graph": [data]})}</script>'
+        '<h2><button><span>Key Ingredients</span></button></h2><div class="sk-acc-panel">'
+        "<p>Ceramide NP helps the skin barrier, and Panthenol soothes.</p></div>"
+        f"{section}<p>Free delivery over 2000 taka, everywhere, every day.</p>"
+    )
+
+
+def list_page(*slugs: str) -> str:
+    links = "".join(f'<a href="{BASE}/product/{slug}/">x</a>' for slug in slugs)
+    menu = f'<a href="{BASE}/product/anua-menu-advert-cream-50ml/">advert</a>'
+    return f"<nav>{menu}</nav><main>{links}</main><footer>{menu}</footer>"
+
+
+class SavedPages(SkinnoraFetcher):
+    def __init__(self, pages: Mapping[str, str]) -> None:
+        super().__init__("Test/1", 1.0)
+        self.pages = pages
+        self.asked: list[str] = []
+
+    def _get(self, url: str, check_robots: bool = True) -> str | None:
+        self.asked.append(url)
+        return self.pages.get(url)
+
+
+# Ingredient lists: a missed name could hide something the user must avoid ------------------
+
+
+@pytest.mark.parametrize(
+    "panel",
+    [
+        "<p>Water, Glycerin, Panthenol, Betaine, <strong>Salicylic Acid</strong>, Parfum</p>",
+        "<p>Water, Glycerin, Panthenol, Betaine,</p><p>Salicylic Acid, Parfum</p>",
+        "Water, Glycerin, Panthenol,<br/>Betaine, <a href='#'>Salicylic Acid</a>,<br>Parfum",
+        "<p>Water, Glycerin, Panthenol,\n Betaine, Salicylic\n Acid, Parfum</p>",
+    ],
+)
+def test_the_whole_ingredient_section_is_read_not_only_its_first_piece(panel: str) -> None:
+    names = readable_names(parse_page(product_page(panel=panel)).ingredients)
+    assert names == ["Water", "Glycerin", "Panthenol", "Betaine", "Salicylic Acid", "Parfum"]
+
+
+def test_words_before_the_list_are_dropped_so_the_first_ingredient_is_kept() -> None:
+    panel = f"<p>We leave out parabens. Here is the complete list of ingredients: {FULL_LIST}</p>"
+    names = readable_names(parse_page(product_page(panel=panel)).ingredients)
+    assert names == FULL_LIST.split(", ")
+
+
+def test_a_kit_with_two_lists_keeps_both() -> None:
+    panel = f"<p>Ingredients: {FULL_LIST}</p><p>Serum ingredients: Water, Retinol, Squalane</p>"
+    names = readable_names(parse_page(product_page(panel=panel)).ingredients)
+    assert names is not None and "Retinol" in names and "Parfum" in names
+
+
+def test_active_ingredients_named_before_the_other_ones_are_never_dropped() -> None:
+    panel = f"<p>Active: Avobenzone 3%, Homosalate 7%. Inactive ingredients: {FULL_LIST}</p>"
+    names = readable_names(parse_page(product_page(panel=panel)).ingredients)
+    assert names is not None and "Homosalate 7%" in names and "Water" in names
+
+
+def test_a_list_of_only_the_main_ingredients_is_stored_as_no_list() -> None:
+    few = "<p>Snail Filtrate, Niacinamide, Adenosine, Collagen, Allantoin, Shea Butter</p>"
+    [product] = fetch(product_page(panel=few))[0]
+    assert getattr(product, "ingredient_text") is None  # noqa: B009
+
+
+def test_key_ingredients_are_never_taken_for_the_full_list() -> None:
+    assert parse_page(product_page(panel=None)).ingredients is None
+
+
+def test_a_section_that_never_closes_is_not_readable() -> None:
+    page = product_page().replace("</div></div></div>", "") + "word, " * 900
+    assert readable_names(parse_page(page).ingredients) is None
+
+
+# Brand and kind ----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("name", "brand"),
+    [
+        ("Cosrx The Ceramide Skin Barrier Moisturizer 80ml", "COSRX"),
+        ("beauty-of-joseon-dynasty-cream-50g", "Beauty of Joseon"),
+        ("AXIS-Y Dark Spot Correcting Glow Serum 50ml", "Axis-Y"),
+        ("im-from-rice-cream", "I'm From"),
+        ("Nivea Sun Protect SPF50", None),
+        ("Cosrxy Cream", None),
+        ("", None),
+    ],
+)
+def test_the_brand_is_read_from_the_start_of_the_name(name: str, brand: str | None) -> None:
+    assert brand_in_name(name) == brand
+
+
+@pytest.mark.parametrize(
+    ("slug", "category", "right"),
+    [
+        ("cosrx-low-ph-good-morning-gel-cleanser-150ml", Category.CLEANSER, True),
+        ("anua-heartleaf-pore-control-cleansing-oil-200ml", Category.CLEANSER, False),
+        ("cosrx-low-ph-good-morning-gel-cleanser-50ml", Category.CLEANSER, False),
+        ("skin1004-madagascar-centella-ampoule-foam-125ml", Category.MOISTURISER, False),
+        ("purito-seoul-oat-in-calming-gel-cream-100ml", Category.MOISTURISER, True),
+        ("isntree-hyaluronic-acid-watery-sun-gel-10ml", Category.SUNSCREEN, False),
+        ("beauty-of-joseon-matte-sun-stick-mugwort-spf-50-pa-18g", Category.SUNSCREEN, True),
+        ("anua-niacinamide-10-txa-4-serum-30ml", Category.TARGETED, True),
+        ("anua-niacinamide-10-txa-4-serum-10ml", Category.TARGETED, False),
+        ("some-by-mi-hair-serum-50ml", Category.TARGETED, False),
+        ("some-by-mi-serum-and-cream-kit", Category.TARGETED, False),
+    ],
+)
+def test_wrong_kinds_and_tiny_sizes_are_skipped(slug: str, category: Category, right: bool) -> None:
+    assert is_right_kind(slug, category) is right
+
+
+# Whole pages -------------------------------------------------------------------------------
+
+
+def fetch(page: str) -> tuple[list[object], SavedPages]:
+    listing = CATEGORY_PAGES[Category.MOISTURISER]
+    fetcher = SavedPages({listing: list_page("cosrx-ceramide-cream-80ml"), CREAM: page})
+    return list(fetcher.products()), fetcher
+
+
+def test_a_real_page_gives_name_brand_price_stock_and_list() -> None:
+    listing = CATEGORY_PAGES[Category.MOISTURISER]
+    fetcher = SavedPages({listing: list_page("cosrx-ceramide-cream-80ml"), CREAM: product_page()})
+    [product] = list(fetcher.products())
+    assert (product.brand, product.price_bdt, product.in_stock) == ("COSRX", 1445, True)
+    assert product.source_url == CREAM and product.category is Category.MOISTURISER
+    assert readable_names(product.ingredient_text) is not None
+
+
+def test_an_escaped_sign_in_the_name_is_shown_as_the_sign() -> None:
+    [product] = fetch(product_page(name="Anua Snail &amp; Rice Cream 60ml"))[0]
+    assert getattr(product, "name") == "Anua Snail & Rice Cream 60ml"  # noqa: B009
+
+
+def test_a_page_without_a_price_keeps_the_price_unknown() -> None:
+    [product] = fetch(product_page(price=None))[0]
+    assert getattr(product, "price_bdt") is None  # noqa: B009
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        product_page(name="Nivea Soft Cream 80ml"),
+        product_page(origin="Germany"),
+        "<html>no product data</html>",
+    ],
+)
+def test_pages_we_cannot_use_are_skipped_and_counted(page: str) -> None:
+    products, fetcher = fetch(page)
+    assert products == []
+    assert sum(fetcher.skipped.values()) == 1
+
+
+def test_menu_links_and_other_brands_are_not_opened() -> None:
+    listing = CATEGORY_PAGES[Category.MOISTURISER]
+    fetcher = SavedPages({listing: list_page("nivea-soft-cream-80ml")})
+    assert list(fetcher.products()) == []
+    assert not [url for url in fetcher.asked if "/product/" in url]
+
+
+def test_further_list_pages_are_read_until_one_is_missing() -> None:
+    listing = CATEGORY_PAGES[Category.MOISTURISER]
+    second = f"{BASE}/product/anua-rice-cream-60ml/"
+    fetcher = SavedPages(
+        {
+            listing: list_page("cosrx-ceramide-cream-80ml"),
+            f"{listing}page/2/": list_page("anua-rice-cream-60ml"),
+            CREAM: product_page(),
+            second: product_page(name="Anua Rice Cream 60ml"),
+        }
+    )
+    assert [p.brand for p in fetcher.products()] == ["COSRX", "Anua"]
+    assert f"{listing}page/3/" in fetcher.asked and f"{listing}page/4/" not in fetcher.asked
+
+
+def test_a_product_listed_twice_is_loaded_once() -> None:
+    slug = "cosrx-ceramide-cream-80ml"
+    listing = CATEGORY_PAGES[Category.MOISTURISER]
+    fetcher = SavedPages(
+        {listing: list_page(slug), f"{listing}page/2/": list_page(slug), CREAM: product_page()}
+    )
+    assert len(list(fetcher.products())) == 1

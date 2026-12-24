@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.api.errors import AppError, ErrorBody
 from app.config import Settings
 from app.db import read_schema_version
+from app.services.ports import AgentLlm
 
 logger = logging.getLogger("skinwise")
 router = APIRouter(prefix="/api")
@@ -18,8 +19,10 @@ router = APIRouter(prefix="/api")
 class HealthResponse(BaseModel):
     status: Literal["ok"]
     schema_version: str
-    llm_provider: Literal["fake", "claude"]
+    llm_provider: Literal["fake", "claude", "groq"]
     product_source: Literal["fake", "skinnora"]
+    test_tools: bool
+    agent: bool  # this AI can work with tools, so the page can show "Ask"
 
 
 @router.get("/health", responses={503: {"model": ErrorBody}})
@@ -38,4 +41,6 @@ def health(request: Request) -> HealthResponse:
         schema_version=version,
         llm_provider=settings.llm_provider,
         product_source=settings.product_source,
+        test_tools=settings.enable_test_tools,
+        agent=isinstance(request.app.state.llm, AgentLlm),
     )

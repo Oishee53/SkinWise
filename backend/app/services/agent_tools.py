@@ -1,0 +1,348 @@
+"""The agent's tools (feature 26). Each one is existing app code with every fixed filter on.
+
+The agent only sees products that passed, by a number that is valid for this question. There is no
+tool that switches a filter off, chooses a product or changes the routine. Results never carry a
+safety answer, the avoid list or the reason a product is missing (D-05).
+"""
+
+import json
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from app.domain.agent_checks import MAX_SHOWN, invented_claim
+from app.domain.ingredient_explainer import explain
+from app.domain.ingredient_parser import normalise_name
+from app.domain.product import Product, clean_text, normalise_product_name
+from app.domain.product_filters import price_order
+from app.domain.records import RoutineItem
+from app.domain.routine_rules import SEARCHABLE_CATEGORIES, Category
+from app.domain.safety_outcome import StoredAssessment
+from app.reference.product_reviews import notes_for
+from app.services.ports import Repos, ToolCall, ToolSpec
+from app.services.refusal import Refused
+from app.services.routine_context import COUNTED
+from app.services.routine_service import RoutineService
+from app.services.search_service import SearchService, SearchView
+from app.services.shortlist_steps import pool_for_ai, skin_payload
+
+FOUND = 5
+INGREDIENTS_SENT = 6
+_SIZE = re.compile(r"( \d+)* ?(ml|g)$")
+_SENTENCE = re.compile(r"(?<=[.!?;])\s+")
+_ABOUT_REVIEWS = re.compile(r"complain|review|buyers?", re.IGNORECASE)
+
+
+class _Args(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class NoArgs(_Args):
+    pass
+
+
+class FindArgs(_Args):
+    category: Literal["CLEANSER", "MOISTURISER", "SUNSCREEN", "TARGETED"]
+    max_price_bdt: int = Field(default=0, ge=0)  # 0: only the user's own budget
+    ingredient: str = Field(default="", max_length=60)
+    replaces: int = Field(default=0, ge=0)  # 0: replaces nothing
+
+
+class CheckArgs(_Args):
+    product_number: int = Field(default=0, ge=0)
+    name: str = Field(default="", max_length=100)
+
+
+class AnswerArgs(_Args):
+    text: str
+    product_numbers: list[int] = Field(default_factory=list)
+    topic: Literal["products", "reaction", "health"] = "products"
+
+
+def _spec(name: str, description: str, args: type[_Args]) -> ToolSpec:
+    def slim(value: Any) -> Any:
+        """The schema without the titles pydantic adds: they only cost tokens."""
+        if isinstance(value, dict):
+            return {k: slim(v) for k, v in value.items() if k != "title"}
+        return value
+
+    return ToolSpec(name, description, slim(args.model_json_schema()))
+
+
+ANSWER_TOOL = _spec(
+    "give_answer",
+    "Finish. text: the reply. product_numbers: up to 3 products to show as cards.",
+    AnswerArgs,
+)
+TOOLS = (
+    _spec(
+        "look_at_my_routine",
+        "The user's skin, goal, budget, numbered products in use, and clashes between them.",
+        NoArgs,
+    ),
+    _spec(
+        "find_products",
+        "Up to 5 products, with what buyers liked and disliked, that already fit the user, the "
+        "budget and the routine. TARGETED means "
+        "serums and treatments. ingredient: only products with it. replaces: the number of a "
+        "routine product to replace.",
+        FindArgs,
+    ),
+    _spec(
+        "check_product",
+        "Main ingredients, what they do and reviews. Use name when the user names a product, and "
+        "product_number for a product from find_products.",
+        CheckArgs,
+    ),
+    _spec(
+        "build_routine",
+        "Build a complete new routine. Only if the user asks for a whole routine.",
+        NoArgs,
+    ),
+    ANSWER_TOOL,
+)
+
+
+@dataclass(frozen=True)
+class Offered:
+    product: Product
+    replaces_item_id: UUID | None
+
+
+class ToolProblem(Exception):
+    """A wrong tool call. The agent reads the message and may try again."""
+
+
+class AgentTools:
+    def __init__(
+        self, repos: Repos, searches: SearchService, user_id: UUID, assessment: StoredAssessment
+    ) -> None:
+        self._repos = repos
+        self._searches = searches
+        self._user_id = user_id
+        self._assessment = assessment
+        self._done: set[tuple[str, str]] = set()
+        self.offered: dict[int, Offered] = {}
+        self._not_offered: list[Product] = []  # looked up by name, but it may not be suggested
+        self.last_found: list[int] = []
+        self.steps: list[str] = []  # what the user sees under "What I did"
+        self.plan: SearchView | None = None
+
+    def run(self, call: ToolCall) -> str:
+        try:
+            result = self._run(call)
+        except ToolProblem as problem:
+            result = {"error": str(problem)}
+        except Refused as refused:
+            result = {"error": refused.message}
+        return json.dumps(result, ensure_ascii=False)
+
+    def _run(self, call: ToolCall) -> dict[str, Any]:
+        runs: dict[str, tuple[type[_Args], Callable[[Any], dict[str, Any]]]] = {
+            "look_at_my_routine": (NoArgs, self._routine),
+            "find_products": (FindArgs, self._find),
+            "check_product": (CheckArgs, self._check),
+            "build_routine": (NoArgs, self._build),
+        }
+        if call.name not in runs:
+            raise ToolProblem("There is no such tool.")
+        model, run = runs[call.name]
+        args = parse_args(model, call.arguments)
+        key = (call.name, args.model_dump_json())
+        if key in self._done:
+            raise ToolProblem("You already did this. Use that result, or give_answer.")
+        self._done.add(key)
+        return run(args)
+
+    def _items(self) -> list[RoutineItem]:
+        return [i for i in self._repos.routine.for_user(self._user_id) if i.status in COUNTED]
+
+    def _routine(self, _: NoArgs) -> dict[str, Any]:
+        stored = self._repos.profiles.get(self._user_id)
+        if stored is None:
+            raise ToolProblem("There is no profile.")
+        view = RoutineService(self._repos).view(self._user_id)
+        self.steps.append("Looked at your skin details and routine")
+        # view.warnings come from the safety answers, so they are left out on purpose.
+        return {
+            "skin": skin_payload(stored.profile),
+            "budget_bdt_per_product": stored.profile.budget_bdt,
+            "products_in_use": [
+                {
+                    "number": number,
+                    "name": clean_text(view.labels[item.id], 100),
+                    "category": item.category.value,
+                    "used": item.time_of_day.value,
+                }
+                for number, item in enumerate(self._items(), 1)
+            ],
+            "clashes": [reason for found in view.check.findings for reason in found.reasons],
+        }
+
+    def _find(self, args: FindArgs) -> dict[str, Any]:
+        category = Category(args.category)
+        items = self._items()
+        if args.replaces > len(items):
+            raise ToolProblem("No routine product has this number. Use look_at_my_routine.")
+        replaced = items[args.replaces - 1] if args.replaces else None
+        if replaced and replaced.category is not category:
+            raise ToolProblem("The product to replace is in another category.")
+        replaces_id = replaced.id if replaced else None
+        passed = self._searches.find(self._user_id, self._assessment, category, replaces_id)
+        if wanted := normalise_name(args.ingredient):
+            passed = [p for p in passed if _has_ingredient(p, wanted)]
+        cheapest = price_order(passed)[:MAX_SHOWN]
+        if args.max_price_bdt:
+            passed = [p for p in passed if (p.price_bdt or 0) <= args.max_price_bdt]
+        shown = pool_for_ai(passed, FOUND) or cheapest
+        self.last_found = [self._number(p, replaces_id) for p in shown]
+        limit = f" under {args.max_price_bdt} taka" if args.max_price_bdt else ""
+        kind = f"{args.category.lower()} products"
+        word = f" with {clean_text(args.ingredient, 60)}" if wanted else ""
+        self.steps.append(f"Searched {kind}{word}{limit}: {len(passed)} passed every check")
+        note = {"note": "None at that price. These are the cheapest that pass."}
+        return {
+            "passed": len(passed),
+            **(note if shown and not passed else {}),
+            "products": [
+                self._short(n, p, wanted) for n, p in zip(self.last_found, shown, strict=True)
+            ],
+        }
+
+    def _number(self, product: Product, replaces_item_id: UUID | None) -> int:
+        offer = Offered(product, replaces_item_id)
+        for number, known in self.offered.items():
+            if (known.product.id, known.replaces_item_id) == (product.id, replaces_item_id):
+                return number
+        number = len(self.offered) + 1
+        self.offered[number] = offer
+        return number
+
+    def _short(self, number: int, product: Product, wanted: str) -> dict[str, Any]:
+        names = product.ingredients or ()
+        if wanted:  # the ingredient that was asked for comes first
+            names = tuple(sorted(names, key=lambda n: wanted not in normalise_name(n)))
+        names = names[:INGREDIENTS_SENT]
+        return {
+            "number": number,
+            "name": clean_text(product.display_name, 100),
+            "price_bdt": product.price_bdt,
+            "main_ingredients": [clean_text(name, 60) for name in names],
+            **_reviews(product),
+        }
+
+    def _check(self, args: CheckArgs) -> dict[str, Any]:
+        if args.product_number:
+            product = self._offer(args.product_number).product
+            number = args.product_number
+        elif args.name.strip():
+            matches = self._repos.products.search_by_name(args.name.strip())
+            if not matches:
+                self.steps.append("Looked for a product by name: not in our catalogue")
+                return {"found": False}
+            product = matches[0]
+            passing = (
+                self._searches.find(self._user_id, self._assessment, product.category)
+                if product.category in SEARCHABLE_CATEGORIES
+                else []
+            )
+            if product.id not in {p.id for p in passing}:
+                self._not_offered.append(product)
+                name = clean_text(product.display_name, 100)
+                self.steps.append(f"Checked {name}: we cannot suggest it to you now")
+                note = "In our catalogue, but not suggested to this user now. Reason not shared."
+                result = {"found": True, "name": name, "can_suggest": False, "note": note}
+                return result | _reviews(product)
+            number = self._number(product, None)
+        else:
+            raise ToolProblem("Give a product_number or a name.")
+        known = [e for e in explain(product.ingredients or (), ()) if e.known][:INGREDIENTS_SENT]
+        self.steps.append(f"Checked the ingredients of {clean_text(product.display_name, 100)}")
+        return {
+            "number": number,
+            "name": clean_text(product.display_name, 100),
+            "price_bdt": product.price_bdt,
+            "can_suggest": True,
+            "fits_routine": True,
+            **_reviews(product),
+            "ingredients": {clean_text(e.label_name, 60): e.does for e in known},
+        }
+
+    def named_in(self, text: str) -> list[int]:
+        """The products an answer names without giving their numbers."""
+        said = normalise_product_name(text)
+        named: dict[UUID, int] = {}
+        for number, offer in self.offered.items():
+            name = _SIZE.sub("", normalise_product_name(offer.product.display_name))
+            if name and name in said:
+                named.setdefault(offer.product.id, number)
+        return list(named.values())[:MAX_SHOWN]
+
+    def invented(self, text: str, numbers: list[int]) -> str | None:
+        """What the answer says about products that their shop data and reviews do not say."""
+        for sentence in _SENTENCE.split(text):
+            about = self.named_in(sentence) or numbers
+            products = [self.offered[number].product for number in about if number in self.offered]
+            claim = invented_claim(sentence, " ".join(map(_facts, products or self._not_offered)))
+            if claim:
+                return (
+                    f'Our data does not say "{claim}" about these products. Leave it out, or write '
+                    f"that we have no information about it."
+                )
+        return None
+
+    def not_suggested_note(self) -> str:
+        """Never left to the AI: a product the user asked about that did not pass."""
+        names = ", ".join(clean_text(p.display_name, 100) for p in self._not_offered)
+        return (
+            f" We do not suggest {names} to you now: it did not pass your checks." if names else ""
+        )
+
+    def review_note(self, text: str, numbers: list[int]) -> str:
+        """An answer about complaints must not make "no reviews" sound like praise."""
+        if not _ABOUT_REVIEWS.search(text):
+            return ""
+        products = [self.offered[number].product for number in numbers]
+        silent = [p.display_name for p in products if not notes_for(p.source_url)]
+        return f" We have no buyer reviews for: {', '.join(silent)}." if silent else ""
+
+    def _offer(self, number: int) -> Offered:
+        if number not in self.offered:
+            raise ToolProblem("No product has this number. Use find_products first.")
+        return self.offered[number]
+
+    def _build(self, _: NoArgs) -> dict[str, Any]:
+        self.plan = self._searches.scratch_search(self._user_id, self._assessment)
+        self.steps.append("Built a whole routine and checked that the products fit together")
+        return {"done": True}
+
+
+def parse_args[A: _Args](model: type[A], raw: str) -> A:
+    try:
+        return model.model_validate_json(raw or "{}")
+    except ValidationError as error:
+        places = ", ".join(sorted({".".join(map(str, e["loc"])) or "JSON" for e in error.errors()}))
+        raise ToolProblem(f"Wrong input: {places}.") from None
+
+
+def _facts(product: Product) -> str:
+    notes = (note.summary for note in notes_for(product.source_url))
+    return " ".join([product.display_name, *(product.ingredients or ()), *notes])
+
+
+def _reviews(product: Product) -> dict[str, Any]:
+    notes = notes_for(product.source_url)
+    liked = [note.summary for note in notes if note.liked]
+    disliked = [note.summary for note in notes if not note.liked]
+    if not notes:
+        return {"reviews": "none"}  # said plainly, or the AI reads silence as "no complaints"
+    return ({"liked": liked} if liked else {}) | ({"disliked": disliked} if disliked else {})
+
+
+def _has_ingredient(product: Product, wanted: str) -> bool:
+    names = (product.name, *(product.ingredients or ()))
+    return any(wanted in normalise_name(name) for name in names)

@@ -1,8 +1,16 @@
-import { History, ListChecks, ShieldCheck, TriangleAlert, type LucideIcon } from "lucide-react";
+import {
+  History,
+  ListChecks,
+  MessageCircle,
+  ShieldCheck,
+  TriangleAlert,
+  type LucideIcon,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 
 import {
   dueCheckins,
+  getHealth,
   getProfile,
   getReactions,
   getRoutine,
@@ -15,6 +23,7 @@ import {
 import { Brand } from "../components/brand";
 import { statusText } from "../components/labels";
 import { Account } from "./account";
+import { Ask } from "./ask";
 import { CheckinScreen } from "./checkin";
 import { HistoryScreen } from "./history";
 import { Profile } from "./profile";
@@ -26,6 +35,7 @@ import { SafetyFlow } from "./safety-flow";
 type View =
   | { name: "safety"; next?: SearchRequest }
   | { name: "profile"; next?: SearchRequest }
+  | { name: "ask" }
   | { name: "routine" }
   | { name: "search"; request: SearchRequest }
   | { name: "reaction"; itemId: string | null; waiting?: Report }
@@ -34,6 +44,7 @@ type View =
 
 const TABS: { view: View; label: string; icon: LucideIcon }[] = [
   { view: { name: "safety" }, label: "Safety check", icon: ShieldCheck },
+  { view: { name: "ask" }, label: "Ask", icon: MessageCircle },
   { view: { name: "routine" }, label: "My routine", icon: ListChecks },
   { view: { name: "history" }, label: "History", icon: History },
 ];
@@ -50,6 +61,15 @@ export function SignedIn({ user, onLeft }: Props) {
   const [waiting, setWaiting] = useState<Report | null>(null);
   const [testing, setTesting] = useState<Item | null>(null);
   const [noProfile, setNoProfile] = useState(false);
+  const [hasAgent, setHasAgent] = useState(false);
+
+  useEffect(() => {
+    // Not every AI can be an agent. Without one there is no "Ask" page.
+    getHealth().then(
+      (health) => setHasAgent(health.agent),
+      () => setHasAgent(false),
+    );
+  }, []);
 
   useEffect(() => {
     document.documentElement.scrollTop = 0; // a new page starts at the top
@@ -73,6 +93,15 @@ export function SignedIn({ user, onLeft }: Props) {
     setView({ name: "reaction", itemId: null, waiting: waiting ?? undefined });
   }
 
+  /** The chat just saved a report: load its question. Without it, the warning signs are shown. */
+  function openNewQuestion(): void {
+    const show = (report?: Report) => setView({ name: "reaction", itemId: null, waiting: report });
+    getReactions().then(
+      (reports) => show(reports.find((report) => report.question_waiting)),
+      () => show(),
+    );
+  }
+
   function findAnother(category: Category, replacesItemId: string | null): void {
     setView({ name: "search", request: { mode: "REPLACE", category, replacesItemId } });
   }
@@ -87,17 +116,19 @@ export function SignedIn({ user, onLeft }: Props) {
           <Brand />
           <nav aria-label="Main">
             <ul>
-              {TABS.map(({ view: target, label, icon: Icon }) => (
-                <li key={label}>
-                  <button
-                    type="button"
-                    aria-current={view.name === target.name ? "page" : undefined}
-                    onClick={() => setView(target)}
-                  >
-                    <Icon aria-hidden="true" size={20} /> {label}
-                  </button>
-                </li>
-              ))}
+              {TABS.filter((tab) => hasAgent || tab.view.name !== "ask").map(
+                ({ view: target, label, icon: Icon }) => (
+                  <li key={label}>
+                    <button
+                      type="button"
+                      aria-current={view.name === target.name ? "page" : undefined}
+                      onClick={() => setView(target)}
+                    >
+                      <Icon aria-hidden="true" size={20} /> {label}
+                    </button>
+                  </li>
+                ),
+              )}
             </ul>
           </nav>
           <button
@@ -152,6 +183,16 @@ export function SignedIn({ user, onLeft }: Props) {
               </button>
             </p>
           </>
+        )}
+        {view.name === "ask" && (
+          <Ask
+            onSafetyCheck={() => setView({ name: "safety" })}
+            onQuestion={openNewQuestion}
+            onProfile={() => setView({ name: "profile" })}
+            onReaction={() => setView({ name: "reaction", itemId: null })}
+            onSearch={() => setView({ name: "routine" })}
+            onStarted={() => setView({ name: "routine" })}
+          />
         )}
         {view.name === "routine" && (
           <RoutineScreen

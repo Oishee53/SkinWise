@@ -89,6 +89,42 @@ def test_names_on_the_safety_lists_get_their_tag(name: str, tag: IngredientTag) 
     assert tag in tags_for(name)
 
 
+@pytest.mark.parametrize(
+    ("name", "tag"),
+    [  # spellings seen on real shop pages on 2026-12-24
+        ("Fragrance / Parfum", T.FRAGRANCE),
+        ("Perfume/Fragrance", T.FRAGRANCE),
+        ("Capryloyl Salicylic Acid", T.SALICYLIC_ACID),
+        ("3-0-Ethyl Ascorbic Acid", T.VITAMIN_C),
+        ("Micro Particle Zinc Oxide", T.MINERAL_UV_FILTER),
+        ("Salicylic Acid (BHA; 2%)", T.SALICYLIC_ACID),
+        ("Retinol(500 IU; 0.1%)", T.RETINOID),
+        ("Some Seed Oil (5, Retinol, Seed Oil 750mg", T.RETINOID),  # bracket never closed
+    ],
+)
+def test_real_label_spellings_get_their_tag(name: str, tag: IngredientTag) -> None:
+    assert tag in tags_for(name)
+
+
+def test_an_avoided_name_is_found_when_its_bracket_is_messy() -> None:
+    assert avoid_hits(("niacinamide",), ("Niacinamide(Vitamin B3; 10%)",))
+    assert avoid_hits(("linalool",), ("Seed Oil (5, Linalool, Seed Oil 750mg",))
+
+
+def test_a_full_stop_or_a_star_between_two_names_splits_them() -> None:
+    parsed = parse_list(
+        "Water, Glycerin, Pentylene Glycol'. Capryloyl Salicylic Acid, "
+        "Aloe Extract *Retinol, C.I. 77491"
+    )
+    assert "Capryloyl Salicylic Acid" in parsed.names
+    assert "Retinol" in parsed.names and "C.I. 77491" in parsed.names
+
+
+def test_a_list_with_names_run_together_is_not_readable() -> None:
+    blob = "Skin Conditioning 5 Prunus Seed Meal Abrasive 6 Parfum Masking 7 Emollient " * 2
+    assert not parse_list(f"Water, Glycerin, Betaine, Panthenol, Allantoin, {blob}").readable
+
+
 def test_citric_acid_is_not_treated_as_an_exfoliating_acid() -> None:
     assert T.EXFOLIATING_ACID not in tags_for("Citric Acid")
 

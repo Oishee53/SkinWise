@@ -35,6 +35,9 @@ Status: D-01 to D-12 accepted (D-03 to D-10 confirmed 2026-12-07). D-15 and D-17
 | D-29 | Pregnancy rules widened from five articles the owner supplied: AHA acids excluded too (R-PREG-02); a pregnancy avoid list (R-PREG-03); products with azelaic acid, niacinamide, vitamin C or hyaluronic acid listed first (R-PREG-04). Parabens, phthalates and fragrance not added. Shop and blog pages may only make a rule stricter or change the order | Owner's request | Follow the articles exactly, allowing low-strength acids | Accepted 2026-12-13 (owner confirmed the AHA block); the reviewer still has to sign |
 | D-30 | The supervisor gave the written "go" for all four features (D-23). Coding still waits for the owner's "start coding" | Playbook gate (Phase 3) | Start without it | Reported by the owner on 2026-12-13; the message itself is not stored here |
 | D-31 | Emergency signs (R-EMG-01 to 07) show "Go to the nearest hospital emergency department now. Do not wait." No phone number | 999 was not confirmed from an official page; the owner does not want a call instruction | "Consult a dermatologist" (the owner's first idea; rejected because it could delay urgent care); show 999 | Accepted 2026-12-13; the reviewer still has to sign |
+| D-32 | No medical reviewer, supervisor review or code reviewer. The rules stay on and stay marked as drafts. The app never says or suggests that a doctor approved them | The owner's choice: "no medical reviewer or my supervisor or code reviewer is needed" | A named medical reviewer signs the rules (the earlier plan) | Accepted by the owner 2026-12-24. Known risk: nobody qualified has checked the rules |
+| D-33 | Groq (`openai/gpt-oss-120b`) is the AI for now. Claude stays available in the settings | Free, no card, and the account can switch data keeping off; users type about reactions, which is health information | Google Gemini free tier (people may read the data); a paid Claude key | Accepted by the owner 2026-12-24 |
+| D-34 | One real agent, "Ask SkinWise": the AI chooses the next step, but only from fixed tools, at most 6 calls and 60 seconds. Code keeps every filter, routes warning signs, reactions and health details before the AI, and checks the answer. **Amends D-18** (free-text requests are in) **and D-20** (no free-roaming agents: this one is bounded). The reaction chat (D-22) does not change | The supervisor wants a real agent. One agent fits the free limit | Several agents in parallel (more calls than the free plan allows) | Accepted by the owner 2026-12-24 |
 
 ### D-22 limits
 
@@ -52,7 +55,7 @@ Findings from the design reviews: [02-design-review.md](02-design-review.md) (20
 
 ## Open items
 
-1. Supervisor: answers to the open questions, and a named reviewer for the medical rules.
+1. Closed by D-32: no supervisor answers or medical reviewer will follow. The rules stay drafts.
 2. Weak sources: many rules are only partly supported or careful defaults (see [09](../../09-safety-sources.md), gaps). Official DGDA cosmetics rules and the NICE acne guideline could not be read.
-3. Owner: Claude Console spend limit and API key before slice 4d.
+3. Closed by D-33: a free Groq key is used. A Claude key is needed only if you switch back.
 4. Design review 2: the time and money findings (C) and cuts D2 to D6 are not decided. The plan is 31.5 days with 19 left.

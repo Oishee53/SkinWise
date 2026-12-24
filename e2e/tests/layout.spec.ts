@@ -155,7 +155,7 @@ test("on a phone the pages and the reaction button stay in reach while scrolling
   const nav = page.getByRole("navigation", { name: "Main" });
   const box = await nav.boundingBox();
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeCloseTo(PHONE.height, 0);
-  for (const name of ["Safety check", "My routine", "History"]) {
+  for (const name of ["Safety check", "Ask", "My routine", "History"]) {
     const size = await nav.getByRole("button", { name }).boundingBox();
     expect(size?.height).toBeGreaterThanOrEqual(44);
   }
@@ -192,6 +192,7 @@ test("a chosen answer is easy to tap and visibly different", async ({ page }) =>
 test("the top bar fits small phones and small laptops", async ({ page }) => {
   await registerAndOpenSafetyForm(page, "layout-widths");
   const nav = page.getByRole("navigation", { name: "Main" });
+  await expect(nav.getByRole("button")).toHaveCount(4);
   for (const width of [320, 360, 768, 864, 1024]) {
     await page.setViewportSize({ width, height: 800 });
     await expectNoSidewaysScroll(page);
@@ -204,7 +205,7 @@ test("the top bar fits small phones and small laptops", async ({ page }) => {
         return text.getClientRects().length;
       }),
     );
-    expect(lines, `at ${width}px`).toEqual([1, 1, 1]);
+    expect(lines, `at ${width}px`).toEqual([1, 1, 1, 1]);
   }
 });
 

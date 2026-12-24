@@ -14,7 +14,11 @@ MIN_READABLE_NAMES = 5
 
 _PERCENT = re.compile(r"\(?\s*\d+(?:[.,]\d+)?\s*%\s*\)?")
 _BRACKET = re.compile(r"\(([^()]*)\)")
+_PARTS = re.compile(r"[()\[\]/,;]")
 _ELLIPSIS = re.compile(r"\.\.\.|…|\betc\b\.?", re.IGNORECASE)
+# Two names with a full stop or a star between them instead of a comma (seen on real pages).
+_RUN_ON = re.compile(r"(?<=[a-z)'%])\.\s+(?=[A-Z*])|(?<=\w)\s+\*(?=[A-Za-z])")
+MAX_NAME_CHARACTERS = 100  # longer than any real name: several names have run together
 _LABEL = re.compile(r"^\s*(full\s+)?ingredients?\s*(list)?\s*:\s*", re.IGNORECASE)
 
 
@@ -38,17 +42,15 @@ def normalise_name(name: str) -> str:
 
 
 def name_variants(name: str) -> frozenset[str]:
-    """Every key a label name can match: "Aqua (Water)" gives "aqua" and "water"."""
+    """Every key a label name can match: "Aqua (Water)" gives "aqua" and "water",
+    and "Fragrance / Parfum" gives both words."""
     base = normalise_name(name)
     variants = {base}
     without = " ".join(_BRACKET.sub(" ", base).split())
     if without:
         variants.add(without)
-    for inner in _BRACKET.findall(base):
-        for part in inner.split("/"):
-            cleaned = " ".join(part.split())
-            if cleaned:
-                variants.add(cleaned)
+    # Each part on its own, also when a bracket is never closed: "Salicylic Acid (BHA; 2%)".
+    variants |= {" ".join(part.split()) for part in _PARTS.split(base)}
     return frozenset(item for item in variants if item)
 
 
@@ -80,7 +82,7 @@ def parse_list(text: str) -> ParsedList:
     if len(text) > MAX_LIST_CHARACTERS:
         raise ListTooLong(f"An ingredient list can be at most {MAX_LIST_CHARACTERS} characters.")
     has_ellipsis = _ELLIPSIS.search(text) is not None
-    body = _LABEL.sub("", text.strip())
+    body = _RUN_ON.sub(", ", _LABEL.sub("", text.strip()))
     names: list[str] = []
     for raw in _split(body):
         cleaned = " ".join(_ELLIPSIS.sub(" ", raw).split()).strip(" .")
@@ -92,4 +94,6 @@ def parse_list(text: str) -> ParsedList:
         return ParsedList(tuple(names), False, "The list is cut short (it has '...' or 'etc.').")
     if len(names) < MIN_READABLE_NAMES:
         return ParsedList(tuple(names), False, "The list has fewer than 5 ingredients.")
+    if any(len(name) > MAX_NAME_CHARACTERS for name in names):
+        return ParsedList(tuple(names), False, "Some ingredient names have run together.")
     return ParsedList(tuple(names), True)

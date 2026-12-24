@@ -12,6 +12,7 @@ services:
       LLM_PROVIDER: fake
       PRODUCT_SOURCE: fake
       ANTHROPIC_API_KEY: ""
+      GROQ_API_KEY: ""
       ENABLE_TEST_TOOLS: "true"
 
   web:

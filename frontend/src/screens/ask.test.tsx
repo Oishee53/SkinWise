@@ -1,0 +1,364 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import { SignedIn } from "./signed-in";
+
+// Feature 26, step 2: the "Ask SkinWise" page, opened through the real tabs.
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const REC = {
+  id: "rec-1",
+  rank: 1,
+  category: "CLEANSER",
+  product: {
+    id: "p-1",
+    name: "COSRX Gentle Gel Cleanser",
+    brand: "COSRX",
+    category: "CLEANSER",
+    price_bdt: 405,
+    in_stock: true,
+    has_ingredients: true,
+    shop_url: "https://www.skinnora.com/p/1",
+    other_shop_url: null,
+    reviews: [],
+    sample: false,
+    price_current: true,
+    ingredients_current: true,
+  },
+  reason: "Passes your safety answers",
+  reason_is_ai: false,
+  cautions: ["Patch test first (R-PATCH-01)."],
+  ai_caution: null,
+  time_of_day: null,
+};
+const SEARCH = {
+  id: "s-1",
+  mode: "REPLACE",
+  category: "CLEANSER",
+  replaces_item_id: null,
+  status: "DONE",
+  failure_reason: null,
+  ai_used: false,
+  banners: [],
+  compose_reason: null,
+  empty_slots: {},
+  expired: false,
+  created_at: "2026-12-24T08:00:00Z",
+  recommendations: [REC],
+};
+const ANSWER = {
+  kind: "answer",
+  text: "This cleanser fits your budget.",
+  steps: ["Looked at your skin details and routine", "Searched cleanser products: 4 passed"],
+  searches: [SEARCH],
+  report_id: null,
+};
+const WAITING = {
+  id: "r-1",
+  message: "my lips are swollen",
+  routine_item_id: null,
+  product_label: null,
+  symptoms: [],
+  onset: null,
+  strength: null,
+  eased_after_washing: null,
+  red_flag: false,
+  red_flag_rule_id: null,
+  question_waiting: true,
+  waiting_signs: [{ id: "face_swelling", label: "Swelling of the face", emergency: true }],
+  read_by: "KEYWORD",
+  created_at: "2026-12-24T08:00:00Z",
+};
+const EMPTY_ROUTINE = {
+  items: [],
+  findings: [],
+  unknown_item_ids: [],
+  strong_active_allowed: true,
+  offer_scratch: true,
+  is_empty: true,
+  warnings: [],
+  warnings_based_on: null,
+  warnings_note: null,
+  sample_catalogue: false,
+};
+
+type Reply = object | (() => object);
+
+function refusal(status: number, code: string): Response {
+  const body = { code, message: `Refused: ${code}.`, next_action: "Do this first." };
+  return Response.json(body, { status });
+}
+
+function reply(kind: string, text: string, more: object = {}) {
+  return { kind, text, steps: [], searches: [], report_id: null, ...more };
+}
+
+function showApp(answers: Record<string, Reply> = {}, agent: boolean | null = true) {
+  const all: Record<string, Reply> = {
+    "GET /api/health": agent === null ? new Error("down") : { status: "ok", agent },
+    "GET /api/routine": EMPTY_ROUTINE,
+    "GET /api/profile": {
+      profile: null,
+      version: null,
+      suggested_weather: "cool_dry",
+      common_allergens: ["Fragrance"],
+    },
+    "GET /api/history": { reports: [], checkins: [], items: [], exclusions: [] },
+    "GET /api/checkins/due": [],
+    "GET /api/reactions": [],
+    "GET /api/reactions/form": {
+      signs: WAITING.waiting_signs,
+      symptoms: ["redness"],
+      onsets: ["hours"],
+      advice: [],
+      not_a_diagnosis: "This is not a diagnosis.",
+    },
+    "GET /api/safety/form": { product_reaction_required: false },
+    "GET /api/safety/answers/latest": {
+      answered_at: null,
+      older_than_30_days: false,
+      health: null,
+    },
+    ...answers,
+  };
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    const found = all[`${init?.method ?? "GET"} ${url}`];
+    const answer = typeof found === "function" ? await (found as () => object)() : found;
+    if (answer instanceof Error) throw answer;
+    if (answer instanceof Response) return answer.clone();
+    return Response.json(answer ?? {});
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  render(<SignedIn user={{ email: "a@example.com" } as never} onLeft={vi.fn()} />);
+  return fetchMock;
+}
+
+async function openAsk(): Promise<HTMLInputElement> {
+  fireEvent.click(await screen.findByRole("button", { name: "Ask" }));
+  return screen.getByLabelText<HTMLInputElement>("Your question");
+}
+
+async function ask(text: string): Promise<void> {
+  fireEvent.change(await openAsk(), { target: { value: text } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+}
+
+function bodies(fetchMock: ReturnType<typeof showApp>, url: string): unknown[] {
+  return fetchMock.mock.calls
+    .filter(([called, init]) => called === url && init?.body)
+    .map(([, init]) => JSON.parse(String(init?.body)));
+}
+
+// Errors and safety first
+
+test.each([[false], [null]])("without an agent (%s) there is no Ask page", async (agent) => {
+  showApp({}, agent);
+  await screen.findByRole("button", { name: "Check my answers" });
+  expect(screen.queryByRole("button", { name: "Ask" })).toBeNull();
+});
+
+test("an empty question is not sent, and the box takes at most 500 characters", async () => {
+  const fetchMock = showApp();
+  const box = await openAsk();
+  expect(box.maxLength).toBe(500);
+  fireEvent.change(box, { target: { value: "   " } });
+  fireEvent.submit(box.form as HTMLFormElement);
+  expect(bodies(fetchMock, "/api/agent/ask")).toEqual([]);
+});
+
+test("when nothing answers, it says where to go in an emergency and keeps the question", async () => {
+  showApp({ "POST /api/agent/ask": new TypeError("network down") });
+  await ask("my lips are swollen");
+
+  expect((await screen.findByRole("alert")).textContent).toContain("not available right now");
+  expect(screen.getByText(/go to the nearest hospital emergency department now/)).toBeDefined();
+  expect(screen.getByLabelText<HTMLInputElement>("Your question").value).toBe(
+    "my lips are swollen",
+  );
+});
+
+test.each([
+  ["safety_check_required", 403, "Answer the safety questions", "Check my answers"],
+  ["profile_required", 409, "Open my skin profile", "Save profile"],
+  ["reaction_question_waiting", 403, "Answer the safety question", "Yes, I have one of these"],
+])("%s shows the way out", async (code, status, button, there) => {
+  const answers = { "POST /api/agent/ask": refusal(status, code), "GET /api/reactions": [WAITING] };
+  showApp(answers);
+  await ask("Find a cleanser");
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain(code);
+
+  const page = screen.getByRole("region", { name: "Ask SkinWise" });
+  fireEvent.click(within(page).getByRole("button", { name: button }));
+  expect(await screen.findByRole("button", { name: there })).toBeDefined();
+});
+
+test("a warning word opens the safety question by itself", async () => {
+  let saved = false;
+  showApp({
+    "POST /api/agent/ask": () => {
+      saved = true;
+      return reply("safety_question", "Please answer the safety question first.", {
+        report_id: "r-1",
+      });
+    },
+    "GET /api/reactions": () => (saved ? [WAITING] : []),
+  });
+  await ask("my lips are swollen");
+  expect(await screen.findByRole("button", { name: "Yes, I have one of these" })).toBeDefined();
+});
+
+test("if the question cannot be loaded, the warning-sign page opens instead", async () => {
+  let saved = false;
+  showApp({
+    "POST /api/agent/ask": () => {
+      saved = true;
+      return reply("safety_question", "Please answer the safety question first.");
+    },
+    "GET /api/reactions": () => (saved ? new TypeError("network down") : []),
+  });
+  await ask("my lips are swollen");
+  expect(await screen.findByRole("heading", { name: "Having a reaction?" })).toBeDefined();
+});
+
+test.each([
+  ["reaction", "Report a reaction", "Having a reaction?"],
+  ["health", "Open the safety check", "Safety check"],
+  ["unavailable", "Go to the product search", "My routine"],
+])("a %s reply has a button to the right page", async (kind, button, heading) => {
+  showApp({ "POST /api/agent/ask": reply(kind, `Text for ${kind}.`) });
+  await ask("something");
+  expect(await screen.findByText(`Text for ${kind}.`)).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: button }));
+  if (kind === "health") {
+    expect(await screen.findByRole("button", { name: "Check my answers" })).toBeDefined();
+  } else {
+    expect(await screen.findByRole("heading", { name: heading })).toBeDefined();
+  }
+});
+
+test("a refused choice shows its reason and the way out", async () => {
+  showApp({
+    "POST /api/agent/ask": ANSWER,
+    "POST /api/routine-items/choose": refusal(403, "safety_check_required"),
+  });
+  await ask("Find a cleanser");
+  fireEvent.click(await screen.findByRole("button", { name: "Choose and start the patch test" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("safety_check_required");
+  expect(screen.getByRole("button", { name: "Answer the safety questions" })).toBeDefined();
+});
+
+test("a routine that could not be built says why only once", async () => {
+  const why = "No product passed every check.";
+  const empty = { ...SEARCH, mode: "SCRATCH", failure_reason: why, recommendations: [] };
+  showApp({ "POST /api/agent/ask": { ...ANSWER, text: why, searches: [empty] } });
+  await ask("Build a routine");
+  expect(await screen.findAllByText(why)).toHaveLength(1);
+});
+
+// It works
+
+test("the page says what happens to the text before anything is typed", async () => {
+  showApp();
+  await openAsk();
+  expect(screen.getByText(/sent to Groq/)).toBeDefined();
+  expect(screen.getByText(/warning sign is kept as a reaction report/)).toBeDefined();
+  expect(screen.getByText(/can be wrong/)).toBeDefined();
+});
+
+test("it shows the answer, what the agent did, and cards; choosing opens the routine", async () => {
+  const fetchMock = showApp({ "POST /api/agent/ask": ANSWER });
+  await ask("  Find a cheap cleanser ");
+
+  expect(await screen.findByText(ANSWER.text)).toBeDefined();
+  const did = screen.getByRole("list", { name: "What I did" });
+  expect(
+    within(did)
+      .getAllByRole("listitem")
+      .map((li) => li.textContent),
+  ).toEqual(ANSWER.steps);
+  expect(screen.getByText("Find a cheap cleanser")).toBeDefined();
+  expect(screen.getByRole("link", { name: "See it at Skinnora" })).toBeDefined();
+  expect(screen.getByLabelText<HTMLInputElement>("Your question").value).toBe("");
+  expect(bodies(fetchMock, "/api/routine-items/choose")).toEqual([]); // never by itself
+
+  fireEvent.click(screen.getByRole("button", { name: "Choose and start the patch test" }));
+  expect(await screen.findByRole("heading", { name: "My routine" })).toBeDefined();
+  expect(bodies(fetchMock, "/api/routine-items/choose")).toEqual([{ recommendation_id: "rec-1" }]);
+});
+
+test("while it works it says so, and a second question has to wait", async () => {
+  let finish: (body: object) => void = () => undefined;
+  const pending = new Promise<object>((resolve) => (finish = resolve));
+  const fetchMock = showApp({ "POST /api/agent/ask": () => pending });
+  await ask("Find a cleanser");
+
+  expect(screen.getByRole("status").textContent).toMatch(/working/i);
+  const box = screen.getByLabelText<HTMLInputElement>("Your question");
+  fireEvent.change(box, { target: { value: "Another one" } });
+  fireEvent.submit(box.form as HTMLFormElement);
+  expect(bodies(fetchMock, "/api/agent/ask")).toHaveLength(1);
+
+  finish(ANSWER);
+  expect(await screen.findByText(ANSWER.text)).toBeDefined();
+  expect(box.value).toBe("Another one");
+});
+
+test("it sends the last 4 messages back, each cut to what the API takes", async () => {
+  const long = "a".repeat(700);
+  let turn = 0;
+  const fetchMock = showApp({
+    "POST /api/agent/ask": () => ({ ...ANSWER, searches: [], text: `${++turn} ${long}` }),
+  });
+  for (const question of ["one", "two", "three", "four"]) {
+    await ask(question);
+    await screen.findByText(new RegExp(`^${turn} a`));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe(""));
+  }
+
+  const sent = bodies(fetchMock, "/api/agent/ask") as {
+    message: string;
+    earlier: { role: string; text: string }[];
+  }[];
+  expect(sent[0]).toEqual({ message: "one", earlier: [] });
+  expect(sent[3].message).toBe("four");
+  expect(sent[3].earlier.map((line) => [line.role, line.text.slice(0, 5)])).toEqual([
+    ["user", "two"],
+    ["assistant", "2 aaa"],
+    ["user", "three"],
+    ["assistant", "3 aaa"],
+  ]);
+  for (const line of sent[3].earlier) expect(line.text.length).toBeLessThanOrEqual(600);
+});
+
+test("a follow-up can say 'that one': the names of the shown products go back too", async () => {
+  const fetchMock = showApp({ "POST /api/agent/ask": { ...ANSWER, text: "Here is a routine." } });
+  await ask("Build a routine");
+  await screen.findByText("Here is a routine.");
+  await waitFor(() => expect(screen.getByRole("status").textContent).toBe(""));
+  await ask("A cheaper one than that");
+  await waitFor(() => expect(bodies(fetchMock, "/api/agent/ask")).toHaveLength(2));
+
+  const [, second] = bodies(fetchMock, "/api/agent/ask") as { earlier: { text: string }[] }[];
+  expect(second.earlier[1].text).toBe(
+    "Here is a routine. Shown: COSRX Gentle Gel Cleanser (405 taka).",
+  );
+});
+
+test("an example can be tapped, and leaving the page forgets the chat", async () => {
+  const fetchMock = showApp({ "POST /api/agent/ask": ANSWER });
+  await openAsk();
+  fireEvent.click(screen.getByRole("button", { name: "Find a cleanser under 1000 taka" }));
+  expect(await screen.findByText(ANSWER.text)).toBeDefined();
+  expect(bodies(fetchMock, "/api/agent/ask")).toEqual([
+    { message: "Find a cleanser under 1000 taka", earlier: [] },
+  ]);
+
+  fireEvent.click(screen.getByRole("button", { name: "History" }));
+  await openAsk();
+  expect(screen.queryByText(ANSWER.text)).toBeNull();
+});

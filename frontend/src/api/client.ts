@@ -233,6 +233,13 @@ export const replaceSearch = (category: Category, replacesItemId: string | null)
 export const scratchSearch = () =>
   sendJson<Search>("POST", "/api/searches", { mode: "SCRATCH" }, AI_TIMEOUT_MS);
 
+export type AgentReply = Schemas["AskOut"];
+export type EarlierLine = Schemas["EarlierLine"];
+
+/** One question to the agent. The chat is not saved, so the page sends the last lines back. */
+export const askAgent = (message: string, earlier: EarlierLine[]) =>
+  sendJson<AgentReply>("POST", "/api/agent/ask", { message, earlier }, AI_TIMEOUT_MS);
+
 export const chooseProduct = (recommendationId: string) =>
   sendJson<Item>("POST", "/api/routine-items/choose", { recommendation_id: recommendationId });
 

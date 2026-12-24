@@ -38,7 +38,7 @@ class Product:
     def display_name(self) -> str:
         return (
             self.name
-            if self.name.lower().startswith(self.brand.lower())
+            if self.name.replace("\u2019", "'").lower().startswith(self.brand.lower())
             else (f"{self.brand} {self.name}")
         )
 

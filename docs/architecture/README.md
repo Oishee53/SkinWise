@@ -13,6 +13,8 @@ SkinWise is an AI skincare agent for Korean skincare products. It checks safety 
 - Audit of the whole project on 2026-12-23, with fixes and the first full browser run: [`24-after-you-start/5-results/audit-2026-12-23.md`](24-after-you-start/5-results/audit-2026-12-23.md).
 - New look (green), both steps built: [`21-safety-base/4-build/06-design-refresh.md`](21-safety-base/4-build/06-design-refresh.md).
 
+- Real Skinnora products, shop links, buyer reviews and a free AI (Groq) on 2026-12-24: [`25-real-products/5-results/results.md`](25-real-products/5-results/results.md).
+
 ## Planning (finished phases)
 
 - Phase 2 Design (done, decisions accepted by the owner 2026-12-07):
@@ -46,14 +48,16 @@ SkinWise is an AI skincare agent for Korean skincare products. It checks safety 
 | B My routine | 3 | [`22-my-routine`](22-my-routine/README.md) |
 | C Find products | 4, 5 | [`23-find-products`](23-find-products/README.md) |
 | D After you start | 6, 7 | [`24-after-you-start`](24-after-you-start/README.md) |
+| Real products, links, reviews, free AI | 25 | [`25-real-products`](25-real-products/5-results/results.md) |
 
 Build in the order A, B, C, D: each needs the one before. The shared design (flows, containers, inputs, decisions) stays in `20-skinwise-mvp`; the feature folders hold only what is specific to them, and slice docs go in each `4-build/`.
 
 ## Next
 
-- Medical reviewer: a named person signs the rules, wording, keyword list and ingredient lists (all draft).
-- Owner: walk the full loop by hand (D-13); check the Skinnora pages and brand list before the first real fetch; set a Claude spend limit and key, then the AI quality checks.
-- Supervisor: answers to the open questions.
+- A real agent, "Ask SkinWise": [plan](26-agent-chat/4-build/01-plan.md). Built: [step 1, the agent](26-agent-chat/5-results/step-1.md) and [step 2, the page](26-agent-chat/5-results/step-2.md). [Step 3](26-agent-chat/5-results/step-3.md) asked 10 fixed questions: 4 passed, 7 after fixes; 3 still have to be repeated.
+- Owner: reload the shop products every week, and click through the SkincareBD links once.
+- No medical, supervisor or code review will be done (D-32). The safety rules stay on and stay marked as drafts.
+- Owner: walk the full loop by hand (D-13).
 
 ## Document map
 

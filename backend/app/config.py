@@ -11,10 +11,13 @@ class Settings(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     database_url: str = Field(min_length=1)
-    llm_provider: Literal["fake", "claude"] = "fake"
+    llm_provider: Literal["fake", "claude", "groq"] = "fake"
     llm_model: str = Field(default="claude-opus-5-5", min_length=1)
     # Only read when llm_provider is "claude". Never logged.
     anthropic_api_key: str = ""
+    # Only read when llm_provider is "groq". Never logged.
+    groq_api_key: str = ""
+    groq_model: str = Field(default="openai/gpt-oss-120b", min_length=1)
     ai_daily_call_limit: int = Field(default=200, ge=0)
     product_source: Literal["fake", "skinnora"] = "fake"
     scrape_user_agent: str = Field(default="SkinWisePrototype/0.1", min_length=1)

@@ -17,11 +17,15 @@ class InvalidAiAnswer(ValueError):
     pass
 
 
+def has_link(text: str) -> bool:
+    return bool(_LINK.search(text))
+
+
 def clean_ai_text(text: str | None) -> str | None:
     """Cut to 300 characters; dropped if it holds a link. Plain text only."""
     if not text:
         return None
-    if _LINK.search(text):
+    if has_link(text):
         return None
     flat = " ".join(text.split())
     return flat[:MAX_REASON] if flat else None

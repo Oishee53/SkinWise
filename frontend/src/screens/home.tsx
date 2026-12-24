@@ -2,13 +2,17 @@ import { useEffect, useState } from "react";
 
 import { getHealth } from "../api/client";
 
-/** Says so when SkinWise is not available; otherwise shows nothing. */
+/** Says so when SkinWise is not available or its test tools are on; otherwise shows nothing. */
 export function Home() {
   const [failed, setFailed] = useState(false);
+  const [testTools, setTestTools] = useState(false);
 
   useEffect(() => {
     getHealth().then(
-      () => setFailed(false),
+      (health) => {
+        setFailed(false);
+        setTestTools(health.test_tools);
+      },
       (error: unknown) => {
         console.error(error);
         setFailed(true);
@@ -16,6 +20,13 @@ export function Home() {
     );
   }, []);
 
+  if (testTools) {
+    return (
+      <p className="page-note banner">
+        Test tools are on. This copy of SkinWise is for testing: saved dates can be moved.
+      </p>
+    );
+  }
   if (!failed) return null;
   return (
     <p role="alert" className="page-note">

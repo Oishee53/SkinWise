@@ -3,6 +3,8 @@
 Runs on the labelled sample catalogue and the fake AI; nothing calls Skinnora or Claude.
 """
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from typing import Any
 
 import pytest
@@ -11,7 +13,9 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 from sqlalchemy import text
 
+from app.adapters.db.product_repository import SqlProductRepository
 from app.adapters.fake_llm import FakeLlm
+from app.domain.routine_rules import Category
 from app.domain.safety_rules import WarningSign
 
 PASSWORD = "a-long-test-password"  # a test value, not a real password
@@ -615,3 +619,92 @@ def test_saying_no_to_the_ai_question_then_saving_still_stops_the_named_product(
 
     assert saved.json()["kind"] == "recorded"
     assert status_of(client, named) == "STOPPED"
+
+
+# Real products (feature 25) ---------------------------------------------------------------
+
+
+def test_retired_samples_are_not_offered_but_a_used_one_stays_in_the_routine(
+    app: FastAPI,
+) -> None:
+    client = ready(app)
+    used = product_id(client, "Gentle Gel Cleanser")
+    added = client.post(
+        "/api/routine/own-products",
+        json={"category": "CLEANSER", "time_of_day": "MORNING", "product_id": used},
+    )
+    assert added.status_code == 201, added.text
+
+    with app.state.engine.begin() as connection:
+        repository = SqlProductRepository(connection)
+        repository.retire_samples()
+        left = [p for c in Category for p in repository.in_category(c) if p.in_stock]
+        assert left == [] and not repository.has_samples()
+
+    routine = client.get("/api/routine").json()
+    assert "Gentle Gel Cleanser" in routine["items"][0]["label"]
+    assert routine["sample_catalogue"] is False
+
+
+def test_a_real_product_shows_its_shop_links_and_reviews_and_a_sample_shows_none(
+    app: FastAPI,
+) -> None:
+    client = ready(app)
+    slug = "cosrx-low-ph-good-morning-gel-cleanser-150ml"
+    with app.state.engine.begin() as connection:
+        connection.execute(
+            text("UPDATE products SET source_url = :url WHERE source_url = :sample"),
+            {
+                "url": f"https://www.skinnora.com/product/{slug}/",
+                "sample": "sample://gentle-gel-cleanser",
+            },
+        )
+    try:
+        real = client.get("/api/products", params={"name": "Gentle Gel Cleanser"}).json()[0]
+        sample = client.get("/api/products", params={"name": "Low pH Foam"}).json()[0]
+    finally:
+        with app.state.engine.begin() as connection:
+            connection.execute(
+                text("UPDATE products SET source_url = :sample WHERE source_url LIKE :url"),
+                {"url": f"%{slug}/", "sample": "sample://gentle-gel-cleanser"},
+            )
+    assert real["shop_url"].startswith("https://www.skinnora.com/")
+    assert real["other_shop_url"].startswith("https://skincarebd.com/product/")
+    assert {note["liked"] for note in real["reviews"]} == {True, False}
+    assert sample["other_shop_url"] is None and sample["reviews"] == []
+
+
+# Limits -----------------------------------------------------------------------------------
+
+
+def test_the_11th_search_in_an_hour_is_refused(app: FastAPI) -> None:
+    client = ready(app)
+    for _ in range(10):
+        replace_search(client, "CLEANSER")
+    refused = client.post("/api/searches", json={"mode": "REPLACE", "category": "CLEANSER"})
+    assert refused.status_code == 429
+    assert code(refused) == "too_many_searches"
+
+
+def test_two_choices_at_the_same_moment_start_only_one_patch_test(app: FastAPI) -> None:
+    client = ready(app)
+    chosen = [
+        replace_search(client, category)["recommendations"][0]["id"]
+        for category in ("CLEANSER", "MOISTURISER")
+    ]
+    together = Barrier(2)
+
+    def choose(rec_id: str) -> Response:
+        own = TestClient(app, headers={"Content-Type": "application/json"})
+        own.cookies.update(client.cookies)
+        together.wait()
+        return own.post("/api/routine-items/choose", json={"recommendation_id": rec_id})
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(choose, chosen))
+
+    assert sorted(r.status_code for r in responses) == [201, 409]
+    refused = next(r for r in responses if r.status_code == 409)
+    assert code(refused) == "patch_test_running"
+    items = client.get("/api/routine").json()["items"]
+    assert [item["status"] for item in items] == ["PATCH_TESTING"]

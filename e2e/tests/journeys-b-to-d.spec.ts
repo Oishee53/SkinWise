@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import {
   ageData,
@@ -159,4 +159,92 @@ test("the full loop: choose, patch test, start, check in, stop, find another", a
   await expect(page.getByRole("article", { name: stoppedName, exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Choose and start the patch test" }).first().click();
   await expect(page.getByText("Patch test: day 1 of 7 to 10")).toBeVisible();
+});
+
+// "Ask SkinWise" (feature 26). In this file because "AI down" is one switch for the whole server,
+// and the tests of one file run one after another.
+
+async function ask(page: Page, question: string): Promise<void> {
+  await page.getByLabel("Your question").fill(question);
+  await page.getByRole("button", { name: "Send" }).click();
+}
+
+async function expectNoSidewaysScroll(page: Page): Promise<void> {
+  const extra = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(extra).toBeLessThanOrEqual(0);
+}
+
+test("before the safety check the agent does not answer", async ({ page }) => {
+  await registerAndOpenSafetyForm(page, "ask-gate");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await ask(page, "Find a cleanser");
+  await page.getByRole("button", { name: "Answer the safety questions" }).click();
+  await expect(page.getByRole("button", { name: "Check my answers" })).toBeVisible();
+});
+
+test("a warning word opens the safety question", async ({ page }) => {
+  await registerAndOpenSafetyForm(page, "ask-warning");
+  await saveProfile(page);
+  await passSafetyCheck(page);
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await ask(page, "my lips feel swollen after the new cream");
+  await expect(page.getByRole("heading", { name: "One safety question first" })).toBeVisible();
+  await page.getByRole("button", { name: "Yes, I have one of these" }).click();
+  await expect(
+    page.getByText("Go to the nearest hospital emergency department now. Do not wait."),
+  ).toBeVisible();
+});
+
+test("ask, see the steps and the cards, choose: phone and desktop", async ({ page }) => {
+  await registerAndOpenSafetyForm(page, "ask");
+  await saveProfile(page);
+  await passSafetyCheck(page);
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await ask(page, "Find a cleanser under 2000 taka");
+
+  const steps = page.getByRole("list", { name: "What I did" });
+  await expect(steps.getByRole("listitem")).toHaveCount(2);
+  await expect(page.getByRole("article").first()).toBeVisible();
+  const box = page.getByLabel("Your question");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  for (const [width, height] of [
+    [320, 640],
+    [375, 812],
+    [1280, 800],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expectNoSidewaysScroll(page);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(box).toBeInViewport({ ratio: 1 }); // always in reach, also above the cards
+    if (width < 864) {
+      const [form, bar] = [await box.boundingBox(), await nav.boundingBox()];
+      expect((form?.y ?? 0) + (form?.height ?? 0)).toBeLessThanOrEqual(bar?.y ?? 0);
+    }
+    // A button reached with the keyboard is never under the question box.
+    const choose = page.getByRole("button", { name: "Choose and start the patch test" }).first();
+    await choose.scrollIntoViewIfNeeded();
+    await choose.focus();
+    const [button, form] = [await choose.boundingBox(), await box.boundingBox()];
+    expect((button?.y ?? 0) + (button?.height ?? 0)).toBeLessThanOrEqual(form?.y ?? 0);
+  }
+
+  await page.getByRole("button", { name: "Choose and start the patch test" }).first().click();
+  await expect(page.getByText("Patch test: day 1 of 7 to 10")).toBeVisible();
+});
+
+test("when the AI is down it points to the normal search", async ({ page }) => {
+  await registerAndOpenSafetyForm(page, "ask-down");
+  await saveProfile(page);
+  await passSafetyCheck(page);
+  await setAiDown(page, true);
+  try {
+    await page.getByRole("button", { name: "Ask", exact: true }).click();
+    await ask(page, "Find a cleanser");
+    await page.getByRole("button", { name: "Go to the product search" }).click();
+    await expect(page.getByRole("button", { name: "Find a cleanser" })).toBeVisible();
+  } finally {
+    await setAiDown(page, false);
+  }
 });

@@ -57,7 +57,7 @@ class SearchOut(BaseModel):
     recommendations: list[RecommendationOut]
 
 
-def _out(view: SearchView) -> SearchOut:
+def search_out(view: SearchView) -> SearchOut:
     now = utc_now()
     run = view.run
     return SearchOut(
@@ -106,12 +106,12 @@ def create_search(
     else:
         view = service.replace_search(user.id, gate, body.category, body.replaces_item_id)
     connection.commit()
-    return _out(view)
+    return search_out(view)
 
 
 @router.get("/searches/{run_id}", responses=ERRORS)
 def get_search(run_id: UUID, user: CurrentUser, repos: ReposDep, ai: AiServiceDep) -> SearchOut:
-    return _out(SearchService(repos, ai, utc_now()).get(user.id, run_id))
+    return search_out(SearchService(repos, ai, utc_now()).get(user.id, run_id))
 
 
 def _items_out(repos: Repos, items: list[RoutineItem]) -> list[ItemOut]:

@@ -1,0 +1,141 @@
+"""What fixed code decides around the agent (feature 26): where a message goes before any AI sees
+it, and whether the agent's answer may be shown. DRAFT word lists, like the reaction keywords.
+"""
+
+import re
+from collections.abc import Collection, Sequence
+from enum import StrEnum
+
+from app.domain.ai_checks import has_link
+from app.domain.korean_brands import brand_in_name
+from app.domain.reaction_rules import keyword_signs
+
+MAX_ANSWER = 600
+MAX_SHOWN = 3
+
+
+class Route(StrEnum):
+    WARNING_SIGN = "warning_sign"  # the safety question
+    REACTION = "reaction"  # the "Having a reaction?" page
+    HEALTH = "health"  # the safety check: health details are never sent to the AI (D-05)
+    AGENT = "agent"
+
+
+_REACTION = re.compile(
+    r"\b(rash(es)?|hives|itch\w*|sting(s|ing)?|stung|burn(s|ed|ing|t)?|irritated|reaction)\b"
+)
+_HEALTH = re.compile(
+    r"pregnan|breast ?feed|\b(have|having|expecting|trying for) (a|our|my|another)( first)? baby\b"
+    r"(?! (sun|cream|lotion|cleanser|soap|oil|skin|product|shampoo))"
+    r"|\bdue date\b|trimester|\bnursing\b|isotretinoin|accutane|tretinoin"
+    r"|eczema|rosacea|psoriasis|dermatitis|melasma|prescri|steroid|\blaser\b|chemical peel"
+    r"|\bmy (doctor|dermatologist)\b"
+)
+
+
+def route(message: str) -> Route:
+    text = message.casefold()
+    if keyword_signs(message):
+        return Route.WARNING_SIGN
+    if _REACTION.search(text):
+        return Route.REACTION
+    if _HEALTH.search(text):
+        return Route.HEALTH
+    return Route.AGENT
+
+
+_MEDICAL = re.compile(
+    r"\bcur(e|es|ed|ing)\b|diagnos|\bheal(s|ed|ing)?\b|\btreats?\b|guarantee|prescri|pregnan"
+    r"|breast ?feed|medically|clinically"
+    r"|\b(doctor|dermatologist)s?[ -](approved|recommended|tested)"
+    r"|(completely|totally|perfectly|100%) safe|\bsafe (for|to|with|during)\b",
+    re.IGNORECASE,
+)
+
+
+# What the AI likes to add although no shop or buyer said it (step 3 of feature 26).
+_CLAIMS = tuple(
+    re.compile(pattern, re.IGNORECASE)
+    for pattern in (
+        r"white[- ]?cast",
+        r"\bmatt(e|ify\w*)\b|\bshin(e|y)\b",
+        r"\blight[- ]?weight\b|\blight (texture|feel|formula|cream|gel|lotion)\b",
+        r"\b(non-?)?greasy\b|\bstick(y|iness)\b",
+        r"\babsorb\w*|\bsinks? in\b",
+        r"\b(fragrance|scent|perfume)[- ]free\b|\bunscented\b"
+        r"|\b(no|without) (added )?(fragrance|perfume)\b",
+        r"\bsmells?\b|\bscent(ed)?\b(?![- ]free)",
+        r"\b(oil|alcohol|paraben|sul(ph|f)ate|silicone)s?[- ]free\b",
+        r"comedogenic|hypoallergenic|\bvegan\b|cruelty[- ]free",
+        r"\btextures?\b|\bfinish\b",
+        r"\bgentle\b|\bmild\b",
+        r"\bpopular\b|\bbest[- ]?sell\w*|\bfavou?rite\b|\bhighly rated\b",
+    )
+)
+_NOT_KNOWN = re.compile(
+    r"\bno (information|data|details)\b|\bfound (no|none|nothing)\b"
+    r"|(\bnot|n't|\bcannot) (know|say|tell|confirm|check|find)\b",
+    re.IGNORECASE,
+)
+
+
+def _plain_signs(text: str) -> str:
+    """The AI writes special hyphens and apostrophes that a word list would miss."""
+    return re.sub(r"[\u2010-\u2015]", "-", text).replace("\u2019", "'")
+
+
+def invented_claim(sentence: str, facts: str) -> str | None:
+    """A property the sentence gives a product that is nowhere in that product's own data."""
+    sentence, facts = _plain_signs(sentence), _plain_signs(facts)
+    if _NOT_KNOWN.search(sentence):
+        return None
+    for claim in _CLAIMS:
+        if (found := claim.search(sentence)) and not claim.search(facts):
+            return found.group()
+    return None
+
+
+_MARKS = re.compile(r"[*`#]+(?!\d)")
+_CARD_LIST = re.compile(r"\s*\bcards?: *\d[\d, and]*\.?", re.IGNORECASE)
+_CARD_NUMBER = re.compile(r"(, | ?\()product #?\d+(?=\))", re.IGNORECASE)
+_PRODUCT_NUMBER = re.compile(r"\bproduct (#|no\.? ?|number )?\d+\b(?! ?(ml|g)\b)", re.IGNORECASE)
+
+
+def plain_text(text: str) -> str:
+    """The answer without markdown and without the numbers only the AI knows."""
+    text = _CARD_LIST.sub("", _MARKS.sub("", text))
+    text = _CARD_NUMBER.sub(lambda m: "" if m[1] == ", " else " (", text).replace(" ()", "")
+    return " ".join(text.split())
+
+
+def _brands(text: str) -> set[str]:
+    words = text.split()
+    found = (brand_in_name(" ".join(words[start:])) for start in range(len(words)))
+    return {brand for brand in found if brand}
+
+
+def answer_problem(
+    text: str, wanted: Sequence[int], offered: Collection[int], known_text: str
+) -> str | None:
+    """Why the answer may not be shown, in words the agent can act on. None means it may.
+
+    `known_text` is everything the agent was given: it may only name brands it has seen there."""
+    if not text.strip():
+        return "The text is empty."
+    if len(text) > MAX_ANSWER:
+        return f"The text is too long. Use at most {MAX_ANSWER} characters."
+    if has_link(text):
+        return "Do not write a link."
+    if _MEDICAL.search(text):
+        return "Do not make a medical or safety claim. Describe the product only."
+    if _PRODUCT_NUMBER.search(text):
+        return "Do not write product numbers in the text. The user cannot see them: use names."
+    if (
+        len(wanted) > MAX_SHOWN
+        or len(set(wanted)) != len(wanted)
+        or not set(wanted) <= set(offered)
+    ):
+        return f"Use at most {MAX_SHOWN} different product numbers that the tools gave you."
+    if _brands(text) - _brands(known_text):
+        return "You named a brand that no tool gave you."
+    return None

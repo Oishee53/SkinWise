@@ -1,55 +1,107 @@
-"""The reviewed list of Korean brands (D-19). A product from any other brand is never used.
+"""The list of Korean brands (D-19). A product from any other brand is never used.
 
-DRAFT: the owner approves this list after looking at the real shop (slice 4a, step 0).
+Kept as the names we show. The owner approves changes to this list.
 """
+
+import re
+import unicodedata
 
 from app.domain.ingredient_parser import normalise_name
 
-KOREAN_BRANDS: frozenset[str] = frozenset(
-    {
-        "abib",
-        "anua",
-        "aestura",
-        "axis-y",
-        "banila co",
-        "beauty of joseon",
-        "benton",
-        "by wishtrend",
-        "cosrx",
-        "dr. jart+",
-        "dr.g",
-        "etude",
-        "goodal",
-        "haruharu wonder",
-        "heimish",
-        "i'm from",
-        "illiyoon",
-        "innisfree",
-        "isntree",
-        "klairs",
-        "laneige",
-        "ma:nyo",
-        "mediheal",
-        "missha",
-        "mixsoon",
-        "neogen",
-        "numbuzin",
-        "purito",
-        "round lab",
-        "skin1004",
-        "skinfood",
-        "some by mi",
-        "sulwhasoo",
-        "tocobo",
-        "torriden",
-        "tirtir",
-        "medicube",
-        "jumiso",
-        "nacific",
-        "pyunkang yul",
-    }
+BRAND_NAMES: tuple[str, ...] = (
+    "3W Clinic",
+    "Abib",
+    "Acwell",
+    "Aestura",
+    "Anua",
+    "APLB",
+    "Aprilskin",
+    "Arencia",
+    "Aromatica",
+    "Axis-Y",
+    "B-Lab",
+    "Banila Co",
+    "Beauty of Joseon",
+    "Benton",
+    "Biodance",
+    "By Wishtrend",
+    "Celimax",
+    "Centellian24",
+    "Cos De Baha",
+    "COSRX",
+    "Coxir",
+    "Dabo",
+    "Dr. Althea",
+    "Dr. Ceuracle",
+    "Dr. Jart+",
+    "Dr.G",
+    "Etude",
+    "Farmstay",
+    "Frudia",
+    "Goodal",
+    "Hanskin",
+    "Haruharu Wonder",
+    "Heimish",
+    "I'm From",
+    "Illiyoon",
+    "Innisfree",
+    "Isntree",
+    "iUNIK",
+    "Jumiso",
+    "K-Secret",
+    "Klairs",
+    "Laneige",
+    "Make P:rem",
+    "Ma:nyo",
+    "Medi-Peel",
+    "Mediheal",
+    "Medicube",
+    "Missha",
+    "Mixsoon",
+    "Nacific",
+    "Neogen",
+    "Nineless",
+    "Numbuzin",
+    "Purito",
+    "Pyunkang Yul",
+    "Round Lab",
+    "Rovectin",
+    "Secret Key",
+    "SKIN1004",
+    "Skinfood",
+    "Some By Mi",
+    "Sulwhasoo",
+    "Tiam",
+    "Tirtir",
+    "Tocobo",
+    "Tony Moly",
+    "Torriden",
+    "The Face Shop",
+    "VT Cosmetics",
 )
+
+KOREAN_BRANDS: frozenset[str] = frozenset(normalise_name(name) for name in BRAND_NAMES)
+
+_NOT_WORD = re.compile(r"[^a-z0-9]+")
+
+
+def _words(text: str) -> list[str]:
+    folded = unicodedata.normalize("NFKC", text).casefold().replace("'", "").replace("’", "")
+    return [word for word in _NOT_WORD.split(folded) if word]
+
+
+_BY_LETTERS = {"".join(_words(name)): name for name in BRAND_NAMES}
 
 
 def is_korean_brand(brand: str) -> bool:
     return normalise_name(brand) in KOREAN_BRANDS
+
+
+def brand_in_name(name: str) -> str | None:
+    """The listed brand a product name (or address) starts with, whole words only."""
+    letters = ""
+    found: str | None = None
+    for word in _words(name)[:5]:
+        letters += word
+        found = _BY_LETTERS.get(letters, found)
+    return found

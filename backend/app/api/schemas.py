@@ -9,7 +9,15 @@ from app.domain.product import Product, ingredients_are_current, price_is_curren
 from app.domain.records import RoutineItem
 from app.domain.routine_item_rules import ItemSource, RoutineStatus, patch_day, patch_test_done
 from app.domain.routine_rules import Category, TimeOfDay
+from app.reference.product_reviews import notes_for, other_shop_url
 from app.reference.sample_catalogue import SAMPLE_URL_PREFIX
+
+
+class ReviewOut(BaseModel):
+    liked: bool
+    who: str
+    summary: str
+    url: str
 
 
 class ProductOut(BaseModel):
@@ -21,6 +29,8 @@ class ProductOut(BaseModel):
     in_stock: bool | None
     has_ingredients: bool
     shop_url: str | None  # None for sample products
+    other_shop_url: str | None  # the same product at SkincareBD; its price is not known
+    reviews: list[ReviewOut]
     sample: bool
     price_current: bool
     ingredients_current: bool
@@ -37,6 +47,8 @@ class ProductOut(BaseModel):
             in_stock=product.in_stock,
             has_ingredients=product.ingredients is not None,
             shop_url=None if sample else product.source_url,
+            other_shop_url=other_shop_url(product.source_url),
+            reviews=[ReviewOut(**vars(note)) for note in notes_for(product.source_url)],
             sample=sample,
             price_current=price_is_current(product, now),
             ingredients_current=ingredients_are_current(product, now),

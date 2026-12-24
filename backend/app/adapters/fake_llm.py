@@ -1,11 +1,14 @@
 """A deterministic stand-in for Claude (LLM_PROVIDER=fake). Tests and the local stack use it, so
 no test ever calls the real AI. The e2e test tools can switch it to "down" to show fallbacks."""
 
+import json
 import re
 from typing import ClassVar
 
 from app.domain.reaction_rules import KEYWORDS, Onset, Symptom
 from app.services.ports import (
+    AgentRequest,
+    AgentTurn,
     ComposeAnswer,
     ComposeRequest,
     LlmUnavailable,
@@ -13,6 +16,7 @@ from app.services.ports import (
     ReactionReadRequest,
     ShortlistAnswer,
     ShortlistRequest,
+    ToolCall,
 )
 
 _SYMPTOM_WORDS: dict[Symptom, tuple[str, ...]] = {
@@ -28,6 +32,13 @@ _ONSET_WORDS: dict[Onset, tuple[str, ...]] = {
     Onset.HOURS: ("hour",),
     Onset.DAYS: ("day", "week"),
 }
+_CATEGORY_WORDS = {
+    "SUNSCREEN": ("sun",),
+    "CLEANSER": ("cleanser", "face wash"),
+    "MOISTURISER": ("moistur", "cream"),
+    "TARGETED": ("serum", "acid", "treatment"),
+}
+_PRICE = re.compile(r"(\d{3,5}) ?(?:taka|tk|bdt)")
 _STRENGTH = re.compile(r"\b([1-5])\s*(?:/|out of)\s*5\b")
 
 
@@ -79,6 +90,30 @@ class FakeLlm:
             eased_after_washing=True if "wash" in text and "better" in text else None,
             off_topic=not symptoms and not signs and not matches,
         )
+
+    def next_step(self, request: AgentRequest) -> AgentTurn:
+        """Looks at the routine, searches once, then answers with the first two products."""
+        self._check()
+        text = request.conversation[-1].text.casefold()
+        category = next((c for c, words in _CATEGORY_WORDS.items() if _has(text, words)), None)
+        if "routine" in text:
+            return _tool("build_routine")
+        if category is None:
+            return _tool("give_answer", text="Which type of product do you want?")
+        if not request.steps:
+            return _tool("look_at_my_routine")
+        if len(request.steps) == 1:
+            price = _PRICE.search(text)
+            limit = {"max_price_bdt": int(price.group(1))} if price else {}
+            return _tool("find_products", category=category, **limit)
+        found = json.loads(request.steps[-1].result).get("products", [])
+        numbers = [product["number"] for product in found[:2]]
+        words = "These fit your skin and your budget." if numbers else "Nothing passed the checks."
+        return _tool("give_answer", text=words, product_numbers=numbers)
+
+
+def _tool(name: str, **arguments: object) -> AgentTurn:
+    return AgentTurn(ToolCall("fake", name, json.dumps(arguments)), None)
 
 
 def _has(text: str, words: tuple[str, ...]) -> bool:
