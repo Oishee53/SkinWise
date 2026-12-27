@@ -6,6 +6,7 @@ from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
+from app.domain.concern_fit import Match
 from app.domain.routine_item_rules import CheckinAnswer, ItemSource, RoutineStatus
 from app.domain.routine_rules import Category, TimeOfDay
 
@@ -55,6 +56,8 @@ class Recommendation:
     ai_caution: str | None = None
     time_of_day: TimeOfDay | None = None
     in_plan: bool = False
+    matches: tuple[Match, ...] = ()  # which ingredient helps with which concern
+    compatibility: str | None = None  # next to the other products
 
 
 @dataclass(frozen=True)
@@ -73,6 +76,7 @@ class SearchRun:
     created_at: datetime
     compose_reason: str | None = None
     empty_slots: dict[str, str] = field(default_factory=dict)
+    agent_steps: tuple[str, ...] = ()  # what each agent and the fixed rules did
 
 
 class ExclusionReason(StrEnum):

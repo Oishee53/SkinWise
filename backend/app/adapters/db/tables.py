@@ -122,6 +122,7 @@ search_runs = Table(
     Column("banners", ARRAY(Text), nullable=False),
     Column("compose_reason", Text),
     Column("empty_slots", JSONB, nullable=False),
+    Column("agent_steps", ARRAY(Text), nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
 )
 
@@ -140,6 +141,8 @@ recommendations = Table(
     Column("cautions", ARRAY(Text), nullable=False),
     Column("time_of_day", Text),
     Column("in_plan", Boolean, nullable=False),
+    Column("matches", JSONB, nullable=False),
+    Column("compatibility", Text),
 )
 
 product_exclusions = Table(

@@ -104,12 +104,12 @@ class SqlAiCallRepository:
             )
         )
 
-    def count_user_since(self, user_id: UUID, since: datetime) -> int:
-        query = select(func.count()).where(
-            ai_calls.c.user_id == user_id, ai_calls.c.created_at >= since
+    def counts_since(self, since: datetime, user_id: UUID | None = None) -> dict[str, int]:
+        query = (
+            select(ai_calls.c.job, func.count())
+            .where(ai_calls.c.created_at >= since)
+            .group_by(ai_calls.c.job)
         )
-        return int(self._connection.execute(query).scalar_one())
-
-    def count_all_since(self, since: datetime) -> int:
-        query = select(func.count()).where(ai_calls.c.created_at >= since)
-        return int(self._connection.execute(query).scalar_one())
+        if user_id is not None:
+            query = query.where(ai_calls.c.user_id == user_id)
+        return {job: int(count) for job, count in self._connection.execute(query)}

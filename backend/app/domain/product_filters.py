@@ -10,6 +10,7 @@ from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
 
+from app.domain.concern_fit import NEED_WORDS, Fit
 from app.domain.ingredient_lists import TARGETED_ACTIVES
 from app.domain.ingredient_matcher import avoid_hits
 from app.domain.korean_brands import is_korean_brand
@@ -132,21 +133,22 @@ PATCH_CAUTION = (
 )
 
 
-def fixed_cautions(product: Product, exclusions: Exclusions) -> tuple[str, ...]:
-    cautions = [PATCH_CAUTION, *exclusions.notes]
+def fixed_cautions(
+    product: Product, exclusions: Exclusions, less_suited: Sequence[str] = ()
+) -> tuple[str, ...]:
+    cautions = [*less_suited, PATCH_CAUTION, *exclusions.notes]
     tags = product.tags
     if tags & {_T.RETINOID, _T.EXFOLIATING_ACID, _T.SALICYLIC_ACID}:
         cautions.append("Use a sunscreen every morning with this product (R-SUN-01).")
     return tuple(dict.fromkeys(cautions))
 
 
-PRICE_ORDER_NOTE = " Ordered by price."
-
-
-def code_reason(product: Product, has_avoid_list: bool) -> str:
-    parts = ["Passes your safety answers"]
-    if has_avoid_list:
-        parts.append("your avoid list")
-    parts.append("your budget")
-    reason = ", ".join(parts[:-1]) + f" and {parts[-1]}"
-    return f"{reason}, and fits with the products you keep.{PRICE_ORDER_NOTE}"
+def code_reason(fit: Fit, has_avoid_list: bool) -> str:
+    """Why the product is shown: what helps with what, then the checks it passed."""
+    checks = "your safety answers, your avoid list" if has_avoid_list else "your safety answers"
+    passed = f"It passes {checks} and your budget."
+    if not fit.matches:
+        return f"We found nothing in it that targets your concerns. {passed}"
+    first = fit.matches[0].need
+    names = " and ".join(match.ingredient for match in fit.matches if match.need == first)
+    return f"Chosen for {NEED_WORDS[first]}: it has {names}. {passed}"

@@ -115,6 +115,7 @@ const SEARCH = {
   banners: [],
   compose_reason: null,
   empty_slots: {},
+  agent_steps: [],
   expired: false,
   created_at: "2026-12-20T08:00:00Z",
   recommendations: [],

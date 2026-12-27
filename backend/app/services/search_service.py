@@ -10,16 +10,14 @@ from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
 from app.domain.ai_checks import RankedPick
-from app.domain.goal_fit import follows_goal
+from app.domain.concern_fit import Fit, Needs, by_fit, fit_of, needs_of
 from app.domain.product import Product, product_keys
 from app.domain.product_filters import (
-    PRICE_ORDER_NOTE,
     Constraints,
     apply_preferences,
     code_reason,
     fixed_cautions,
     has_current_data,
-    price_order,
     rejection,
 )
 from app.domain.records import (
@@ -29,7 +27,7 @@ from app.domain.records import (
     SearchRun,
     SearchStatus,
 )
-from app.domain.routine_composer import entry_of
+from app.domain.routine_composer import entry_of, fits_in_a_plan
 from app.domain.routine_item_rules import RoutineStatus
 from app.domain.routine_rules import (
     SEARCHABLE_CATEGORIES,
@@ -39,6 +37,8 @@ from app.domain.routine_rules import (
     breaks_unknown_rule,
 )
 from app.domain.safety_outcome import Exclusions, StoredAssessment
+from app.domain.skin_profile import Concern
+from app.services.agent_team import TeamAdvice, advise
 from app.services.ai_service import AiService
 from app.services.ports import Repos
 from app.services.profile_service import StoredProfile
@@ -48,16 +48,17 @@ from app.services.routine_context import (
     constraints_for,
     entry_of_item,
     exclusions_of,
+    item_label,
     products_of,
     typed_key,
 )
 from app.services.scratch_builder import build_scratch
-from app.services.shortlist_steps import AI_UNAVAILABLE, kept_payload, shortlist_many, skin_payload
+from app.services.shortlist_steps import AI_UNAVAILABLE, skin_payload
 
 SEARCHES_PER_HOUR = 10
 TOP = 3
 UNAVAILABLE = "Product information is unavailable right now."
-NO_MATCH = "No safe match within your limits. You could raise your budget or try another category."
+NO_MATCH = "No match within your limits. You could raise your budget or try another category."
 
 
 @dataclass(frozen=True)
@@ -73,6 +74,15 @@ class _Setup:
     profile: StoredProfile
     exclusions: Exclusions
     constraints: Constraints
+
+
+@dataclass(frozen=True)
+class _Found:
+    status: SearchStatus
+    products: list[Product]
+    kept: list[RoutineItem]  # the routine without the product being replaced
+    kept_products: dict[UUID, Product]
+    clashing: int  # passed every other filter, but would clash
 
 
 class SearchService:
@@ -107,16 +117,61 @@ class SearchService:
         assessment: StoredAssessment,
         category: Category,
         replaces_item_id: UUID | None = None,
+        goal: Concern | None = None,
     ) -> list[Product]:
-        """For the agent: every product of the category that passes all fixed filters."""
+        """For the agent: every product of the category that passes all fixed filters, the best
+        fit for the user's concerns first."""
         setup = self._setup(user_id, assessment, limited=False)
         replaced = self._replaced(user_id, replaces_item_id)
-        _, passed, _, _ = self._passing(user_id, setup, category, replaced)
-        ordered = price_order(passed)
-        if category is Category.TARGETED:
-            goal = setup.profile.profile.top_goal
-            ordered = sorted(ordered, key=lambda p: 0 if follows_goal(p, goal) else 1)
+        passed = self._passing(user_id, setup, category, replaced).products
+        ordered = by_fit(passed, needs_of(setup.profile.profile, goal))
         return apply_preferences(ordered, setup.exclusions)
+
+    def advice(
+        self,
+        user_id: UUID,
+        assessment: StoredAssessment,
+        category: Category,
+        pool: Sequence[Product],
+        replaces_item_id: UUID | None,
+        goal: Concern | None,
+    ) -> TeamAdvice:
+        """For the agent: its two helpers look at products that `find` gave."""
+        setup = self._setup(user_id, assessment, limited=False)
+        replaced = self._replaced(user_id, replaces_item_id)
+        found = self._passing(user_id, setup, category, replaced)
+        return self._advise(user_id, setup, category, pool, found, goal)
+
+    def _advise(
+        self,
+        user_id: UUID,
+        setup: _Setup,
+        category: Category,
+        pool: Sequence[Product],
+        found: "_Found",
+        goal: Concern | None = None,
+    ) -> TeamAdvice:
+        profile = setup.profile.profile
+        advice = advise(
+            self._ai,
+            user_id,
+            category,
+            skin_payload(profile, goal),
+            needs_of(profile, goal),
+            pool,
+            found.kept,
+            found.kept_products,
+        )
+        ordered = apply_preferences(advice.ordered, setup.exclusions)
+        steps = advice.steps
+        if found.kept:
+            left_out = (
+                f"{found.clashing} left out because they clash with your products"
+                if found.clashing
+                else "no clash with your products"
+            )
+            steps = (*steps, f"Fixed rules: {left_out}")
+        return replace(advice, ordered=ordered, steps=steps)
 
     def save_offer(
         self,
@@ -124,6 +179,8 @@ class SearchService:
         assessment: StoredAssessment,
         products: Sequence[Product],
         replaces_item_id: UUID | None,
+        goal: Concern | None = None,
+        notes: Mapping[UUID, str] | None = None,
     ) -> SearchView:
         """For the agent: the products it wants to show, filtered again and saved as a search, so
         "choose" works as after any search."""
@@ -135,14 +192,18 @@ class SearchService:
         }
         shown = apply_preferences([p for p in products if p.id in passing], setup.exclusions)
         replaced = self._replaced(user_id, replaces_item_id)
+        needs = needs_of(setup.profile.profile, goal)
+        beside = self._beside(user_id, replaced)
         status = SearchStatus.DONE if shown else SearchStatus.NO_MATCH
         run = replace(
             self._run(user_id, assessment, setup, SearchMode.REPLACE, None, replaced),
             status=status,
             failure_reason=_failure(status),
         )
-        recs = [self._rec(run.id, p, rank, setup, {}) for rank, p in enumerate(shown, 1)]
-        recs = [replace(r, reason=r.reason.removesuffix(PRICE_ORDER_NOTE)) for r in recs]
+        recs = [
+            self._rec(run.id, p, rank, setup, needs, {}, _joined(beside, (notes or {}).get(p.id)))
+            for rank, p in enumerate(shown, 1)
+        ]
         self._repos.searches.add(run, recs)
         return SearchView(run, recs, {p.id: p for p in shown}, expired=False)
 
@@ -163,38 +224,35 @@ class SearchService:
                 "Choose a cleanser, moisturiser, sunscreen or targeted product.",
             )
         setup = self._setup(user_id, assessment)
-        status, passed, kept, products = self._passing(user_id, setup, category, replaced)
-        top: list[Product] = []
-        picks: Mapping[UUID, RankedPick] = {}
-        ai_used = False
-        banners: list[str] = []
-        if passed:
-            ordered = price_order(passed)
-            shortlisted = shortlist_many(
-                self._ai,
-                user_id,
-                skin_payload(setup.profile.profile),
-                kept_payload(kept, products),
-                {category.value: ordered},
-            )[category.value]
-            ai_used, picks = shortlisted.ai_used, shortlisted.picks
-            if not ai_used:
-                banners.append(AI_UNAVAILABLE)
-            top = apply_preferences(shortlisted.ordered, setup.exclusions)[:TOP]
+        found = self._passing(user_id, setup, category, replaced)
+        needs = needs_of(setup.profile.profile)
+        advice = self._advise(user_id, setup, category, by_fit(found.products, needs), found)
+        top = advice.ordered[:TOP]
+        beside = self._beside(user_id, replaced)
         run = self._run(user_id, assessment, setup, SearchMode.REPLACE, category, replaced)
         run = replace(
             run,
-            status=status,
-            ai_used=ai_used,
-            banners=tuple(banners),
-            failure_reason=_failure(status),
+            status=found.status,
+            ai_used=advice.ai_used,
+            banners=() if advice.ai_used or not top else (AI_UNAVAILABLE,),
+            failure_reason=_failure(found.status),
+            agent_steps=advice.steps,
         )
-        recs = [self._rec(run.id, p, rank, setup, picks) for rank, p in enumerate(top, 1)]
+        recs = [
+            self._rec(
+                run.id, p, rank, setup, needs, advice.picks, _joined(beside, advice.notes.get(p.id))
+            )
+            for rank, p in enumerate(top, 1)
+        ]
         self._repos.searches.add(run, recs)
         return SearchView(run, recs, {p.id: p for p in top}, expired=False)
 
-    def scratch_search(self, user_id: UUID, assessment: StoredAssessment) -> SearchView:
+    def scratch_search(
+        self, user_id: UUID, assessment: StoredAssessment, goal: Concern | None = None
+    ) -> SearchView:
         setup = self._setup(user_id, assessment)
+        profile = setup.profile.profile
+        needs = needs_of(profile, goal)
         items = self._repos.routine.for_user(user_id)
         taken = self._taken(items, products_of(self._repos, items))
         categories = [
@@ -207,19 +265,17 @@ class SearchService:
         for category in categories:
             candidates = self._repos.products.in_category(category)
             any_data = any_data or any(has_current_data(p, self._now) for p in candidates)
-            _, passed = self._filter(candidates, setup.constraints, [], taken)
-            ordered = price_order(passed)
-            if category is Category.TARGETED:
-                goal = setup.profile.profile.top_goal
-                ordered = sorted(ordered, key=lambda p: 0 if follows_goal(p, goal) else 1)
-            pools[category.value] = ordered
+            passed = [
+                p for p in self._allowed(candidates, setup.constraints, taken) if fits_in_a_plan(p)
+            ]
+            pools[category.value] = apply_preferences(by_fit(passed, needs), setup.exclusions)
         run = self._run(user_id, assessment, setup, SearchMode.SCRATCH, None, None)
         if not any_data:
             run = replace(run, status=SearchStatus.FAILED, failure_reason=UNAVAILABLE)
             self._repos.searches.add(run, [])
             return SearchView(run, [], {}, expired=False)
         built = build_scratch(
-            self._ai, user_id, skin_payload(setup.profile.profile), pools, setup.exclusions
+            self._ai, user_id, skin_payload(profile, goal), needs, pools, setup.exclusions
         )
         status = SearchStatus.DONE if built.picks else SearchStatus.NO_MATCH
         run = replace(
@@ -229,11 +285,14 @@ class SearchService:
             ai_used=built.ai_used,
             banners=built.banners,
             compose_reason=built.why_together,
-            empty_slots={c: reason for c, reason in built.empty.items()},
+            empty_slots=dict(built.empty),
+            agent_steps=built.steps,
         )
         recs = [
             replace(
-                self._rec(run.id, product, 1, setup, built.reasons),
+                self._rec(
+                    run.id, product, 1, setup, needs, built.reasons, built.notes.get(product.id)
+                ),
                 time_of_day=entry_of(product).time_of_day,
                 in_plan=True,
             )
@@ -271,7 +330,7 @@ class SearchService:
 
     def _passing(
         self, user_id: UUID, setup: _Setup, category: Category, replaced: RoutineItem | None
-    ) -> tuple[SearchStatus, list[Product], list[RoutineItem], dict[UUID, Product]]:
+    ) -> "_Found":
         """The products of one category that pass every filter next to the kept routine."""
         items = self._repos.routine.for_user(user_id)
         products = products_of(self._repos, items)
@@ -279,8 +338,28 @@ class SearchService:
         kept_entries = [entry_of_item(i, products) for i in kept]
         taken = self._taken(items, products, replaced)
         candidates = self._repos.products.in_category(category)
-        status, passed = self._filter(candidates, setup.constraints, kept_entries, taken)
-        return status, passed, kept, products
+        if not any(has_current_data(p, self._now) for p in candidates):
+            return _Found(SearchStatus.FAILED, [], kept, products, 0)
+        allowed = self._allowed(candidates, setup.constraints, taken)
+        passed = [p for p in allowed if _goes_with(kept_entries, entry_of(p))]
+        status = SearchStatus.DONE if passed else SearchStatus.NO_MATCH
+        return _Found(status, passed, kept, products, len(allowed) - len(passed))
+
+    def _beside(self, user_id: UUID, replaced: RoutineItem | None) -> str | None:
+        """What the fixed rules can say about the products in use next to a suggested one."""
+        items = self._repos.routine.for_user(user_id)
+        products = products_of(self._repos, items)
+        kept = [i for i in items if i.status in COUNTED and (not replaced or i.id != replaced.id)]
+        known = [i for i in kept if entry_of_item(i, products).known]
+        unknown = [i for i in kept if i not in known]
+        parts = []
+        if known:
+            names = ", ".join(item_label(i, products) for i in known)
+            parts.append(f"No clash found with {names}.")
+        if unknown:
+            names = ", ".join(item_label(i, products) for i in unknown)
+            parts.append(f"Not fully compared with {names}: we do not have the full list.")
+        return " ".join(parts) or None
 
     def _taken(
         self,
@@ -300,26 +379,15 @@ class SearchService:
                 keys.add(name)
         return keys
 
-    def _filter(
-        self,
-        candidates: list[Product],
-        constraints: Constraints,
-        kept: list[RoutineEntry],
-        taken: set[str],
-    ) -> tuple[SearchStatus, list[Product]]:
-        if not any(has_current_data(p, self._now) for p in candidates):
-            return SearchStatus.FAILED, []
-        passed = []
-        for product in candidates:
-            if product_keys(product) & taken or rejection(product, constraints) is not None:
-                continue
-            entry = entry_of(product)
-            # The same rules "choose" checks, also for an empty routine: never offer a product
-            # that cannot be chosen (a drying cleanser alone breaks R-BAL-01).
-            if added_findings(kept, entry) or breaks_unknown_rule(kept, entry):
-                continue
-            passed.append(product)
-        return (SearchStatus.DONE if passed else SearchStatus.NO_MATCH), passed
+    def _allowed(
+        self, candidates: list[Product], constraints: Constraints, taken: set[str]
+    ) -> list[Product]:
+        """Not in the routine already, and through every hard filter."""
+        return [
+            p
+            for p in candidates
+            if not product_keys(p) & taken and rejection(p, constraints) is None
+        ]
 
     def _run(
         self,
@@ -351,8 +419,11 @@ class SearchService:
         product: Product,
         rank: int,
         setup: _Setup,
+        needs: Needs,
         picks: Mapping[UUID, RankedPick],
+        compatibility: str | None,
     ) -> Recommendation:
+        fit: Fit = fit_of(product, needs)
         pick = picks.get(product.id)
         ai_reason = pick.reason if pick else None
         ai_caution = pick.caution if pick else None
@@ -363,11 +434,23 @@ class SearchService:
             product_id=product.id,
             category=product.category,
             rank=rank,
-            reason=ai_reason or code_reason(product, has_avoid),
+            reason=ai_reason or code_reason(fit, has_avoid),
             reason_is_ai=ai_reason is not None,
-            cautions=fixed_cautions(product, setup.exclusions),
+            cautions=fixed_cautions(product, setup.exclusions, fit.less_suited),
             ai_caution=ai_caution,
+            matches=fit.matches,
+            compatibility=compatibility,
         )
+
+
+def _goes_with(kept: list[RoutineEntry], entry: RoutineEntry) -> bool:
+    """The same rules "choose" checks, also for an empty routine: never offer a product that
+    cannot be chosen (a drying cleanser alone breaks R-BAL-01)."""
+    return not added_findings(kept, entry) and not breaks_unknown_rule(kept, entry)
+
+
+def _joined(*parts: str | None) -> str | None:
+    return " ".join(part for part in parts if part) or None
 
 
 def _failure(status: SearchStatus) -> str | None:

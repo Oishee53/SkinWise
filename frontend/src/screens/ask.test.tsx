@@ -34,6 +34,8 @@ const REC = {
   cautions: ["Patch test first (R-PATCH-01)."],
   ai_caution: null,
   time_of_day: null,
+  matches: [],
+  compatibility: null,
 };
 const SEARCH = {
   id: "s-1",
@@ -46,6 +48,7 @@ const SEARCH = {
   banners: [],
   compose_reason: null,
   empty_slots: {},
+  agent_steps: [],
   expired: false,
   created_at: "2026-12-24T08:00:00Z",
   recommendations: [REC],
@@ -225,7 +228,7 @@ test("if the question cannot be loaded, the warning-sign page opens instead", as
   expect(await screen.findByRole("heading", { name: "Having a reaction?" })).toBeDefined();
 });
 
-test.each(["answer", "unavailable", "reaction", "health", "partial"])(
+test.each(["answer", "unavailable", "reaction", "health", "allergy", "partial"])(
   "a %s reply without products says where to go in an emergency",
   async (kind) => {
     showApp({ "POST /api/agent/ask": reply(kind, "Some text.") });
@@ -246,6 +249,7 @@ test.each([
   ["reaction", "Report a reaction", "Having a reaction?"],
   ["health", "Open the safety check", "Safety check"],
   ["unavailable", "Go to the product search", "My routine"],
+  ["allergy", "Open my profile", "Your skin profile"],
 ])("a %s reply has a button to the right page", async (kind, button, heading) => {
   showApp({ "POST /api/agent/ask": reply(kind, `Text for ${kind}.`) });
   await ask("something");

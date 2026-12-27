@@ -80,7 +80,7 @@ test("my own routine: a typed product with a clashing list is flagged", async ({
   await expect(page.getByText(/retinoid/i).first()).toBeVisible();
 });
 
-test("when the AI is down, results still come, in price order, with a banner", async ({ page }) => {
+test("when the AI is down, results still come, by our knowledge base, with a banner", async ({ page }) => {
   await registerAndOpenSafetyForm(page, "ai-down");
   await saveProfile(page);
   await passSafetyCheck(page);
@@ -88,7 +88,7 @@ test("when the AI is down, results still come, in price order, with a banner", a
   try {
     await page.getByRole("button", { name: "I have a routine" }).click();
     await page.getByRole("button", { name: "Find a sunscreen" }).click();
-    await expect(page.getByText(/ordered by price/)).toBeVisible();
+    await expect(page.getByText(/ordered by our ingredient knowledge base/)).toBeVisible();
     await expect(page.getByRole("article").first()).toBeVisible();
   } finally {
     await setAiDown(page, false);
@@ -205,7 +205,8 @@ test("ask, see the steps and the cards, choose: phone and desktop", async ({ pag
   await ask(page, "Find a cleanser under 2000 taka");
 
   const steps = page.getByRole("list", { name: "What I did" });
-  await expect(steps.getByRole("listitem")).toHaveCount(2);
+  await expect(steps.getByRole("listitem").first()).toBeVisible();
+  await expect(steps.getByText(/Concern agent/)).toBeVisible();
   await expect(page.getByRole("article").first()).toBeVisible();
   const box = page.getByLabel("Your question");
   const nav = page.getByRole("navigation", { name: "Main" });
@@ -234,14 +235,17 @@ test("ask, see the steps and the cards, choose: phone and desktop", async ({ pag
   await expect(page.getByText("Patch test: day 1 of 7 to 10")).toBeVisible();
 });
 
-test("when the AI is down it points to the normal search", async ({ page }) => {
+test("when the AI is down a simple question still gets products, another the normal search", async ({ page }) => {
   await registerAndOpenSafetyForm(page, "ask-down");
   await saveProfile(page);
   await passSafetyCheck(page);
   await setAiDown(page, true);
   try {
     await page.getByRole("button", { name: "Ask", exact: true }).click();
-    await ask(page, "Find a cleanser");
+    await ask(page, "suggest a serum for dark spots");
+    await expect(page.getByText(/The main AI cannot answer now/)).toBeVisible();
+    await expect(page.getByRole("list", { name: "Why it fits you" }).first()).toBeVisible();
+    await ask(page, "Which of these would my sister like?");
     await page.getByRole("button", { name: "Go to the product search" }).click();
     await expect(page.getByRole("button", { name: "Find a cleanser" })).toBeVisible();
   } finally {

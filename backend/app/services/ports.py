@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Any, Literal, Protocol, runtime_checkable
 from uuid import UUID
 
+from app.domain.compatibility import Compared, RawNote
 from app.domain.product import Product
 from app.domain.records import (
     Checkin,
@@ -90,8 +91,9 @@ class CheckinRepository(Protocol):
 
 class AiCallRepository(Protocol):
     def add(self, user_id: UUID | None, job: str, outcome: str, now: datetime) -> None: ...
-    def count_user_since(self, user_id: UUID, since: datetime) -> int: ...
-    def count_all_since(self, since: datetime) -> int: ...
+    def counts_since(self, since: datetime, user_id: UUID | None = None) -> Mapping[str, int]:
+        """Calls for each job: of one user, or of everybody."""
+        ...
 
 
 @dataclass(frozen=True)
@@ -112,6 +114,10 @@ class Repos:
 class LlmUnavailable(Exception):
     """Time-out, error, refusal, cut-off or an invalid object. The caller falls back to code."""
 
+    def __init__(self, job: str = "", retry_after: float | None = None) -> None:
+        super().__init__(job)
+        self.retry_after = retry_after  # seconds, when the AI service says how long to wait
+
 
 @dataclass(frozen=True)
 class ShortlistCandidate:
@@ -119,13 +125,13 @@ class ShortlistCandidate:
     name: str
     price_bdt: int
     ingredients: tuple[str, ...]
+    helps: tuple[str, ...] = ()  # from the knowledge base
 
 
 @dataclass(frozen=True)
 class ShortlistRequest:
     category: str
     skin: Mapping[str, str]  # skin details, goals, climate: never safety answers
-    kept_ingredients: tuple[str, ...]
     candidates: tuple[ShortlistCandidate, ...]
 
 
@@ -149,6 +155,19 @@ class ComposeAnswer:
 
 
 @dataclass(frozen=True)
+class CompatibilityRequest:
+    """Products to compare. Those in use stay; the others are the ones being suggested."""
+
+    skin: Mapping[str, str]
+    products: tuple[Compared, ...]
+
+
+@dataclass(frozen=True)
+class CompatibilityAnswer:
+    notes: tuple[RawNote, ...]  # not trusted: domain/compatibility.py checks each one
+
+
+@dataclass(frozen=True)
 class ReactionReadRequest:
     message: str
     products: tuple[tuple[str, str], ...]  # routine item id, name
@@ -168,6 +187,7 @@ class ReactionReadAnswer:
 class LlmClient(Protocol):
     def shortlist(self, request: ShortlistRequest) -> ShortlistAnswer: ...
     def compose(self, request: ComposeRequest) -> ComposeAnswer: ...
+    def compare(self, request: CompatibilityRequest) -> CompatibilityAnswer: ...
     def read_reaction(self, request: ReactionReadRequest) -> ReactionReadAnswer: ...
 
 

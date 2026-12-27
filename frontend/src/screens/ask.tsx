@@ -99,7 +99,8 @@ export function Ask({ onReaction, onSearch, onStarted, ...exits }: Props) {
       <h2>Ask SkinWise</h2>
       <p>
         Say what you are looking for. The agent looks at your routine, searches the shop and shows
-        products that passed your safety answers.
+        products that passed your safety answers. Its helper agents compare products for your
+        concern and with what you already use.
       </p>
       <p className="small">
         What you type is sent to Groq, an AI service, so leave out your name and health details. The
@@ -144,6 +145,11 @@ export function Ask({ onReaction, onSearch, onStarted, ...exits }: Props) {
                   {reply.kind === "health" && (
                     <button type="button" onClick={exits.onSafetyCheck}>
                       Open the safety check
+                    </button>
+                  )}
+                  {reply.kind === "allergy" && (
+                    <button type="button" onClick={exits.onProfile}>
+                      Open my profile
                     </button>
                   )}
                   {reply.kind === "unavailable" && (

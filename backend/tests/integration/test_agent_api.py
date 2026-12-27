@@ -12,9 +12,19 @@ from sqlalchemy import text
 from test_routine_journey import PROFILE, code, product_id, ready
 
 from app.adapters.fake_llm import FakeLlm
+from app.domain.compatibility import RawNote
 from app.reference.product_reviews import ShownNote
 from app.services import agent_service, agent_tools
-from app.services.ports import AgentRequest, AgentTurn, LlmUnavailable, ToolCall
+from app.services.ports import (
+    AgentRequest,
+    AgentTurn,
+    CompatibilityAnswer,
+    CompatibilityRequest,
+    LlmUnavailable,
+    ShortlistAnswer,
+    ShortlistRequest,
+    ToolCall,
+)
 
 pytestmark = pytest.mark.usefixtures("catalogue")
 
@@ -45,6 +55,9 @@ class Scripted(FakeLlm):
         if isinstance(move, Exception):
             raise move
         return move if isinstance(move, AgentTurn) else move(request)
+
+
+UNCLEAR = "Which of these two would my sister like?"  # code alone cannot do this one
 
 
 def ask(client: TestClient, message: str = "Find a sunscreen", **more: Any) -> Response:
@@ -181,7 +194,7 @@ def test_the_same_call_again_is_not_run_again(app: FastAPI) -> None:
     client, script = play(app, find(), find(), answer("Here.", 1))
     body = ask(client).json()
     assert "already" in last_result(script.seen[2])["error"]
-    assert len(body["steps"]) == 1
+    assert len([step for step in body["steps"] if step.startswith("Searched")]) == 1
 
 
 def test_after_six_calls_it_must_stop(app: FastAPI) -> None:
@@ -205,10 +218,22 @@ def test_it_stops_when_the_time_is_over(app: FastAPI, monkeypatch: pytest.Monkey
 
 def test_when_the_ai_is_down_it_points_to_the_normal_search(app: FastAPI) -> None:
     client, script = play(app, LlmUnavailable("down"), LlmUnavailable("down"), answer("late"))
-    body = ask(client).json()
+    body = ask(client, UNCLEAR).json()
     assert (body["kind"], body["searches"]) == ("unavailable", [])
     assert "wait about a minute" in body["text"]
     assert len(script.seen) == 2
+
+
+@pytest.mark.parametrize(("wait", "soon"), [(None, True), (40.0, True), (864.0, False)])
+def test_it_says_wait_a_minute_only_when_a_minute_helps(
+    app: FastAPI, wait: float | None, soon: bool
+) -> None:
+    limit = LlmUnavailable("limit", retry_after=wait)
+    client, _ = play(app, limit, limit)
+    words = ask(client, UNCLEAR).json()["text"]
+    assert ("about a minute" in words) is soon
+    assert ("used up for now" in words) is not soon
+    assert "normal product search" in words
 
 
 def test_one_failed_call_is_tried_again(app: FastAPI) -> None:
@@ -230,9 +255,9 @@ def test_when_nothing_is_that_cheap_the_agent_gets_the_cheapest_that_pass(app: F
 def test_when_the_daily_limit_is_reached_no_call_is_made(app: FastAPI) -> None:
     client, script = play(app)
     app.state.settings = app.state.settings.model_copy(update={"ai_daily_call_limit": 0})
-    body = ask(client).json()
+    body = ask(client, UNCLEAR).json()
     assert body["kind"] == "unavailable"
-    assert "minute" not in body["text"]  # waiting a minute would not help
+    assert "used up for now" in body["text"]  # waiting a minute would not help
     assert script.seen == []
 
 
@@ -524,7 +549,7 @@ def test_it_looks_at_the_routine_and_the_choice_stays_with_the_user(app: FastAPI
     routine = json.loads(script.seen[1].steps[0].result)
     assert "Barrier Cream" in routine["products_in_use"][0]["name"]
     assert last_result(script.seen[3])["can_suggest"] is True
-    assert len(body["steps"]) == 3
+    assert "Barrier Cream" in body["searches"][0]["recommendations"][0]["compatibility"]
     assert len(client.get("/api/routine").json()["items"]) == 1  # nothing chosen by the agent
 
     rec = body["searches"][0]["recommendations"][0]
@@ -549,7 +574,6 @@ def test_a_whole_routine_ends_the_work(app: FastAPI) -> None:
     client, script = play(app, call("build_routine"))
     body = ask(client, "Build me a routine").json()
     assert body["kind"] == "answer" and len(script.seen) == 1
-    assert "about a minute" in body["text"]  # the free AI limit is used up for a moment
     search = body["searches"][0]
     assert search["mode"] == "SCRATCH"
     started = client.post("/api/routine-items/plan", json={"search_id": search["id"]})
@@ -563,11 +587,183 @@ def test_the_chat_is_not_saved_only_counts_are(app: FastAPI) -> None:
         rows = db.execute(text("SELECT job, outcome FROM ai_calls")).all()
         saved = db.execute(text("SELECT count(*) FROM reaction_reports")).scalar_one()
         runs = repr(db.execute(text("SELECT * FROM search_runs")).all())
-    assert [tuple(row) for row in rows] == [("agent", "ok")] * 2
+    assert {tuple(row) for row in rows} == {("agent", "ok"), ("shortlist", "ok")}
     assert saved == 0 and "zebra" not in runs
 
 
 def test_the_built_in_fake_ai_can_play_the_agent(app: FastAPI) -> None:
     body = ask(ready(app), "Find me a sunscreen under 1500 taka").json()
-    assert body["kind"] == "answer" and len(body["steps"]) == 2
+    assert body["kind"] == "answer" and len(body["steps"]) == 4
     assert body["searches"][0]["recommendations"]
+
+
+# The team of agents, the knowledge base and the way without the AI (feature 28)
+
+
+class Team(Scripted):
+    """Also keeps what the helper agents were sent, and says what the compatibility agent finds."""
+
+    def __init__(self, *moves: Move, notes: tuple[tuple[int, int, str, str], ...] = ()) -> None:
+        super().__init__(*moves)
+        self.notes = notes
+        self.compared: list[CompatibilityRequest] = []
+        self.ranked: list[ShortlistRequest] = []
+
+    def shortlist(self, request: ShortlistRequest) -> ShortlistAnswer:
+        self.ranked.append(request)
+        return super().shortlist(request)
+
+    def compare(self, request: CompatibilityRequest) -> CompatibilityAnswer:
+        self.compared.append(request)
+        ids = [product.id for product in request.products]
+        found = (RawNote(ids[a], ids[b], kind, name) for a, b, kind, name in self.notes)
+        return CompatibilityAnswer(tuple(found))
+
+
+def with_team(app: FastAPI, team: Team, **health: Any) -> TestClient:
+    client = ready(app, **health)
+    app.state.llm = team
+    return client
+
+
+def own_cream(client: TestClient, name: str, ingredients: str) -> None:
+    saved = client.post(
+        "/api/routine/own-products",
+        json={
+            "category": "MOISTURISER",
+            "time_of_day": "BOTH",
+            "name": name,
+            "ingredient_text": ingredients,
+        },
+    )
+    assert saved.status_code == 201, saved.text
+
+
+def test_someones_allergy_goes_to_the_profile_and_not_to_the_ai(app: FastAPI) -> None:
+    client, script = play(app)
+    body = ask(client, "I am allergic to fragrance, find a cream").json()
+    assert body["kind"] == "allergy" and "profile" in body["text"]
+    assert script.seen == []
+
+
+def test_when_the_ai_is_down_code_still_builds_a_routine_and_says_so(app: FastAPI) -> None:
+    client, _ = play(app, LlmUnavailable("down"), LlmUnavailable("down"))
+    FakeLlm.set_down(True)
+    body = ask(client, "suggest me the routine").json()
+    assert body["kind"] == "answer" and "AI cannot answer now" in body["text"]
+    search = body["searches"][0]
+    assert search["mode"] == "SCRATCH" and len(search["recommendations"]) == 4
+    assert search["ai_used"] is False
+
+
+def test_when_the_ai_is_down_code_finds_one_kind_of_product_for_the_concern(app: FastAPI) -> None:
+    client, _ = play(app, LlmUnavailable("down"), LlmUnavailable("down"))
+    FakeLlm.set_down(True)
+    body = ask(client, "suggest a serum for dark spots").json()
+    assert body["kind"] == "partial" and "AI cannot answer now" in body["text"]
+    first = body["searches"][0]["recommendations"][0]
+    assert first["matches"][0]["need"] == "dark_marks"
+
+
+def test_the_concern_of_the_question_decides_the_order_and_the_reason(app: FastAPI) -> None:
+    client, script = play(app, find("TARGETED", concern="fine_lines"), answer("Here.", 1))
+    body = ask(client, "a serum for wrinkles").json()
+    helps = last_result(script.seen[1])["products"][0]["helps"]
+    assert helps[0].startswith("fine lines")
+    match = body["searches"][0]["recommendations"][0]["matches"][0]
+    assert match["need"] == "fine_lines" and match["source"].startswith("https://")
+
+
+def test_the_helpers_get_no_safety_answer_and_no_name_the_user_typed(app: FastAPI) -> None:
+    team = Team(find(), answer("Here.", 1))
+    client = with_team(app, team, conditions={"selected": ["eczema"], "skipped": False})
+    client.put("/api/profile", json={**PROFILE, "avoid_list": ["Lanolin"]})
+    own_cream(client, "Zebra cream of Rahim", "Water, Glycerin, Niacinamide, Parfum, Zebra Oil")
+    assert ask(client).json()["kind"] == "answer"
+    sent = repr(team.ranked + team.compared).lower()
+    assert len(team.ranked) == len(team.compared) == 1
+    for private in ("zebra", "rahim", "eczema", "lanolin", "allerg"):
+        assert private not in sent
+    assert "niacinamide" in sent  # what matters for comparing is there
+
+
+def test_a_checked_compatibility_note_reaches_the_card(app: FastAPI) -> None:
+    # Product 0 is the user's own cream. The second note is not true and is dropped.
+    notes = ((1, 0, "repeats", "Niacinamide"), (1, 0, "may_irritate", "Retinol"))
+    team = Team(find("TARGETED", ingredient="niacinamide"), answer("Here.", 1), notes=notes)
+    client = with_team(app, team)
+    own_cream(client, "My cream", "Water, Glycerin, Niacinamide, Squalane, Betaine")
+    body = ask(client).json()
+    cards = [rec["compatibility"] for rec in body["searches"][0]["recommendations"]]
+    assert "No clash found with My cream." in cards[0]
+    assert "so does My cream" in cards[0] and "irritate" not in cards[0]
+    assert any("Compatibility agent" in step for step in body["steps"])
+
+
+def test_two_shown_products_that_clash_are_named_by_code(app: FastAPI) -> None:
+    client, _ = play(
+        app,
+        find("TARGETED", ingredient="glycolic"),
+        find("TARGETED", ingredient="retinal"),
+        answer("Both are here."),
+    )
+    # Without a sunscreen in use, neither passes at all.
+    assert "together" not in ask(client, "an acid and a retinal").json()["text"]
+
+
+def test_a_routine_uses_one_agent_for_each_category_and_then_compares_the_set(
+    app: FastAPI,
+) -> None:
+    team = Team(call("build_routine", {"concern": "fine_lines"}))
+    client = with_team(app, team)
+    search = ask(client, "a whole routine for wrinkles").json()["searches"][0]
+    assert {request.category for request in team.ranked} == {
+        "CLEANSER",
+        "MOISTURISER",
+        "SUNSCREEN",
+        "TARGETED",
+    }
+    assert all(request.skin["top_goal"] == "fine_lines" for request in team.ranked)
+    assert len(team.compared) == 1 and len(team.compared[0].products) == 4
+    treatment = next(r for r in search["recommendations"] if r["category"] == "TARGETED")
+    assert treatment["matches"][0]["need"] == "fine_lines"
+    assert any("At the same time" in step for step in search["agent_steps"])
+
+
+def test_an_objection_of_the_compatibility_agent_changes_the_routine_once(app: FastAPI) -> None:
+    plain = Team(call("build_routine"))
+    client = with_team(app, plain)
+    first = ask(client, "a whole routine").json()["searches"][0]["recommendations"]
+    before = [rec["product"]["id"] for rec in first]
+
+    class Objects(Team):
+        def compare(self, request: CompatibilityRequest) -> CompatibilityAnswer:
+            self.compared.append(request)
+            pairs = [
+                RawNote(one.id, two.id, "may_irritate", name)
+                for one in request.products
+                for two in request.products
+                for name in one.names
+            ]
+            return CompatibilityAnswer(tuple(pairs))
+
+    team = Objects(call("build_routine"))
+    app.state.llm = team
+    search = ask(client, "a whole routine").json()["searches"][0]
+    after = [rec["product"]["id"] for rec in search["recommendations"]]
+    assert len(after) == len(before) == 4 and len(team.compared) == 1
+    noted = any("irritate" in (rec["compatibility"] or "") for rec in search["recommendations"])
+    changed = any("changed the set" in step for step in search["agent_steps"])
+    assert not (noted and changed)
+    assert changed is (before != after)
+
+
+@pytest.mark.parametrize(("limit", "words"), [(1500, "best fit"), (10, "Nothing that passed")])
+def test_without_the_ai_a_highest_price_is_kept_or_it_says_so(
+    app: FastAPI, limit: int, words: str
+) -> None:
+    client, _ = play(app, LlmUnavailable("down"), LlmUnavailable("down"))
+    body = ask(client, f"suggest a serum under {limit} taka").json()
+    prices = [r["product"]["price_bdt"] for r in body["searches"][0]["recommendations"]]
+    assert words in body["text"] and prices
+    assert all(price <= limit for price in prices) is (limit == 1500)

@@ -1,6 +1,8 @@
 """The Groq adapter: a free key, no card (feature 25). One plain HTTPS call per job.
 
-Never retried: a retry would use up the free limit, and the service falls back to code anyway.
+A failed call is not retried: that would use up the free limit, and the service falls back to code
+anyway. Helpers get one more try when the model wrote broken JSON, or when the limit of the minute
+is over within seconds.
 Logs hold the job, model, time and token counts or the error type: never the key, the prompt or
 the answer.
 """
@@ -14,6 +16,7 @@ import urllib.request
 from typing import Any
 
 from app.adapters.llm_jobs import LlmJobs
+from app.services.ai_service import HELPER_JOBS
 from app.services.ports import AgentRequest, AgentTurn, LlmUnavailable, ToolCall
 
 logger = logging.getLogger("skinwise")
@@ -22,18 +25,21 @@ URL = "https://api.groq.com/openai/v1/chat/completions"
 # The free plan counts tokens per minute, and the room asked for may count too.
 MAX_OUTPUT_TOKENS = 1500
 AGENT_OUTPUT_TOKENS = 700
+HELPER_OUTPUT_TOKENS = 900  # up to four helpers share one minute
+WAIT_AT_MOST = 12.0  # seconds
 
 
 class _UnreadableCall(LlmUnavailable):
-    """The model wrote a tool call that is not JSON. Groq answers 400."""
+    """The model wrote a tool call or an answer that is not the JSON asked for. Groq answers 400."""
 
 
 class GroqLlm(LlmJobs):
-    def __init__(self, api_key: str, model: str) -> None:
+    def __init__(self, api_key: str, model: str, helper_model: str = "") -> None:
         if not api_key:
             raise ValueError("GROQ_API_KEY is empty")
         self._key = api_key
         self._model = model
+        self._helper_model = helper_model or model  # each model has its own free limit
 
     def _call(
         self,
@@ -44,8 +50,9 @@ class GroqLlm(LlmJobs):
         max_tokens: int,
         timeout: float,
     ) -> str:
+        room = HELPER_OUTPUT_TOKENS if job in HELPER_JOBS else MAX_OUTPUT_TOKENS
         body = {
-            "max_completion_tokens": min(max_tokens, MAX_OUTPUT_TOKENS),
+            "max_completion_tokens": min(max_tokens, room),
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
@@ -55,7 +62,14 @@ class GroqLlm(LlmJobs):
                 "json_schema": {"name": job, "strict": True, "schema": schema},
             },
         }
-        message, finish = self._send(job, body, timeout)
+        try:
+            message, finish = self._send(job, body, timeout)
+        except LlmUnavailable as limit:
+            wait = 0.0 if isinstance(limit, _UnreadableCall) else limit.retry_after
+            if job not in HELPER_JOBS or wait is None or wait > WAIT_AT_MOST:
+                raise
+            time.sleep(wait)
+            message, finish = self._send(job, body, timeout)
         text = message.get("content")
         if finish != "stop" or not isinstance(text, str) or not text:
             raise LlmUnavailable(job)
@@ -105,7 +119,8 @@ class GroqLlm(LlmJobs):
 
     def _send(self, job: str, body: dict[str, Any], timeout: float) -> tuple[dict[str, Any], str]:
         """The answer message and why it ended, or LlmUnavailable."""
-        body = {"model": self._model, "reasoning_effort": "low", **body}
+        model = self._helper_model if job in HELPER_JOBS else self._model
+        body = {"model": model, "reasoning_effort": "low", **body}
         request = urllib.request.Request(
             URL,
             data=json.dumps(body).encode(),
@@ -130,7 +145,9 @@ class GroqLlm(LlmJobs):
                 error.code,
                 code,
             )
-            raise (_UnreadableCall if code == "tool_use_failed" else LlmUnavailable)(job) from None
+            if code in ("tool_use_failed", "json_validate_failed"):
+                raise _UnreadableCall(job) from None
+            raise LlmUnavailable(job, _retry_after(error)) from None
         except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
             logger.warning(
                 "ai call failed (provider=groq, job=%s, error=%s)", job, type(error).__name__
@@ -140,7 +157,7 @@ class GroqLlm(LlmJobs):
         logger.info(
             "ai call (provider=groq, job=%s, model=%s, ms=%d, stop=%s, in=%s, out=%s)",
             job,
-            self._model,
+            model,
             int((time.monotonic() - started) * 1000),
             finish,
             usage.get("prompt_tokens"),
@@ -156,6 +173,16 @@ def _error_code(error: urllib.error.HTTPError) -> str:
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return "unknown"
     return code if re.fullmatch(r"[a-z_]{1,40}", code) else "unknown"
+
+
+def _retry_after(error: urllib.error.HTTPError) -> float | None:
+    """How long a reached limit lasts: seconds for the minute limit, much more for the day's."""
+    if error.code != 429:
+        return None
+    try:
+        return float(error.headers["Retry-After"])
+    except (TypeError, ValueError):
+        return None
 
 
 def _call_out(call: ToolCall) -> dict[str, Any]:

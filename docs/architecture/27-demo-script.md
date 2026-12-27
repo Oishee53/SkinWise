@@ -45,7 +45,8 @@ fetch("/api/test-tools/age-data", {method: "POST", headers: {"Content-Type": "ap
 
 | You see | Do |
 |---|---|
-| "I cannot answer right now" | The free AI is busy or used up. Press **Go to the product search**: it works without AI and says so. A good thing to show |
+| "The main AI cannot answer now, so our ingredient knowledge base..." | The daily limit of the main AI is reached. Simple questions ("a serum for dark spots under 2000 taka", "build me a routine") still work, often with the helper agents |
+| "I cannot answer right now" or "The free AI is used up for now" | The first one is over in about a minute, the second one can take until the next day. Press **Go to the product search**: it works without AI and says so. A good thing to show |
 | "Product information is unavailable" | The products are too old: reload them (above) |
 | The page does not open | Start Docker Desktop, then `.\scripts\skinwise.ps1 up` |
 

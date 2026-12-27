@@ -18,6 +18,8 @@ class Settings(BaseModel):
     # Only read when llm_provider is "groq". Never logged.
     groq_api_key: str = ""
     groq_model: str = Field(default="openai/gpt-oss-120b", min_length=1)
+    # For the specialist agents. On the free plan every model has its own daily limit.
+    groq_helper_model: str = Field(default="openai/gpt-oss-20b", min_length=1)
     ai_daily_call_limit: int = Field(default=200, ge=0)
     product_source: Literal["fake", "skinnora"] = "fake"
     scrape_user_agent: str = Field(default="SkinWisePrototype/0.1", min_length=1)

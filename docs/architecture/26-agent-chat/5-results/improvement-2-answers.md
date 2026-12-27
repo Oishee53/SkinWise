@@ -1,6 +1,6 @@
 # Improvement step 2: better answers
 
-Date: 2026-12-27. Plan: [02-improvement-plan.md](../4-build/02-improvement-plan.md). Not committed.
+Date: 2026-12-27. Plan: [02-improvement-plan.md](../4-build/02-improvement-plan.md).
 
 ## What changed
 
@@ -11,7 +11,7 @@ Date: 2026-12-27. Plan: [02-improvement-plan.md](../4-build/02-improvement-plan.
 | AI writes instructions itself ("twice a week") | Not checked | Refused by code |
 | Cards | Only the numbers the AI gave | Also every product the answer names, and every product the user asked about, up to 3 |
 | "No buyer reviews" | Said twice | Said once, with the names |
-| Waiting | Not explained | After a whole routine, and when the AI is busy: wait about a minute. Not said when our own daily limit is used up, because waiting would not help |
+| Waiting | Not explained | After a whole routine, and when the AI is busy: wait about a minute. Not said when our own daily limit is used up, because waiting would not help. **Corrected later on 2026-12-27:** the owner got "wait about a minute" while Groq's 100 calls of the day were used up. The app now reads how long Groq says to wait; over 2 minutes it says "The free AI is used up for now. Please try again later" |
 
 ## What "how to use" can say
 

@@ -1,6 +1,7 @@
 import type { Recommendation } from "../api/client";
 import { CategoryIcon } from "./product-parts";
 import { Reviews } from "./reviews";
+import { WhyItFits } from "./why-it-fits";
 
 type Props = {
   rec: Recommendation;
@@ -47,6 +48,7 @@ export function ProductCard({ rec, children }: Props) {
         {rec.reason}
         {rec.reason_is_ai && <span className="small"> (explained by AI)</span>}
       </p>
+      <WhyItFits rec={rec} />
       {rec.ai_caution && <p className="small">AI note: {rec.ai_caution}</p>}
       <ul className="small cautions">
         {rec.cautions.map((caution) => (

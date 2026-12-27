@@ -14,6 +14,7 @@ from uuid import UUID
 
 from app.domain.agent_checks import Route, answer_problem, plain_text, route
 from app.domain.how_to_use import HOW_TO_START
+from app.domain.request_words import SimpleRequest, read_request
 from app.domain.safety_outcome import StoredAssessment
 from app.services.agent_tools import (
     ANSWER_TOOL,
@@ -62,6 +63,9 @@ SYSTEM = (
     "no information about that.\n"
     "- How, when, how often or in what order to use products: call how_to_use. Never write "
     "instructions yourself.\n"
+    "- If the user names a skin concern, pass it as concern. Say which ingredient helps with it, "
+    "from helps, and how good the evidence is when it is early. Never claim another effect.\n"
+    "- If a product you show has next_to_your_products, mention it.\n"
     "- For a cheaper product, set max_price_bdt below the lowest price already shown.\n"
     "- Look at the routine first when the request depends on the user's skin or products.\n"
     "- If a search finds nothing, try again another way (other price, ingredient or type), and "
@@ -92,16 +96,29 @@ HEALTH_TEXT = (
     "Health details are not used in this chat. Please update your safety check: it decides which "
     "products we can show you."
 )
-PLAN_TEXT = (
-    "Here is a whole routine. Every product passed your checks and they fit together. "
-    "Please wait about a minute before your next question: the free AI needs a short break."
+ALLERGY_TEXT = (
+    "Please add what you are allergic to in your profile, under things to avoid. Fixed code then "
+    "leaves out every product with it. Allergies are not used in this chat."
 )
+PLAN_TEXT = "Here is a whole routine. Every product passed your checks and they fit together."
+WITHOUT_AI_TEXT = (
+    "The main AI cannot answer now, so our ingredient knowledge base and fixed rules took over. "
+)
+FOUND_TEXT = "These products passed your checks. The best fit for your concerns comes first."
+CHEAPEST_TEXT = (
+    "Nothing that passed your checks costs that little. These are the cheapest that pass."
+)
+NO_PLAN_TEXT = "I could not build a routine now. The normal product search still works."
 PARTIAL_TEXT = "I could not finish my answer, but these products passed every check."
-UNAVAILABLE_TEXT = "I cannot answer right now. The normal product search still works."
+UNAVAILABLE_TEXT = (
+    "The free AI is used up for now. Please try again later. The normal product search still works."
+)
 BUSY_TEXT = (
     "I cannot answer right now. Please wait about a minute and ask again. The normal product "
     "search still works."
 )
+NOTHING_TEXT = "Nothing passed your checks and your budget. You can look in the normal search."
+SHORT_WAIT = 120.0  # seconds: up to this, "about a minute" is true
 QUESTION_TEXT = "Please answer the safety question first."
 
 
@@ -112,6 +129,7 @@ class AgentKind(StrEnum):
     SAFETY_QUESTION = "safety_question"
     REACTION = "reaction"
     HEALTH = "health"
+    ALLERGY = "allergy"  # belongs in the profile's avoid list
 
 
 @dataclass(frozen=True)
@@ -152,6 +170,8 @@ class AgentService:
             )
         if where is Route.REACTION:
             return AgentResult(AgentKind.REACTION, REACTION_TEXT)
+        if where is Route.ALLERGY:
+            return AgentResult(AgentKind.ALLERGY, ALLERGY_TEXT)
         if where is Route.HEALTH:
             return AgentResult(AgentKind.HEALTH, HEALTH_TEXT)
         llm = self._ai.llm
@@ -241,15 +261,20 @@ class AgentService:
                     numbers = tools.with_named(numbers, words)
                     views = _offer(searches, user_id, assessment, tools, numbers)
                     words = tools.with_review_note(words, numbers) + tools.not_suggested_note()
+                    words += tools.together_note(numbers)
                     return AgentResult(AgentKind.ANSWER, words, tuple(tools.steps), views)
             bad_answers += 1
             if bad_answers > 1:
                 break
             steps.append(AgentStep(call, json.dumps({"error": problem})))
+        simple = read_request(conversation[-1].text) if not steps else None
+        if simple is not None:  # the AI was never reached: code can do a simple request
+            return _without_ai(simple, tools, searches, user_id, assessment)
         found = tools.last_found[:SHOWN_WHEN_UNFINISHED]
         if not found:
-            # Waiting a minute helps when the AI is busy, not when our own limit is used up.
-            text = BUSY_TEXT if self._ai.allowed(user_id, 1) else UNAVAILABLE_TEXT
+            # Waiting a minute helps when the AI is busy, not when a limit is used up.
+            soon = (self._ai.retry_after or 0) <= SHORT_WAIT and self._ai.allowed(user_id, 1)
+            text = BUSY_TEXT if soon else UNAVAILABLE_TEXT
             return AgentResult(AgentKind.UNAVAILABLE, text, tuple(tools.steps))
         views = _offer(searches, user_id, assessment, tools, found)
         return AgentResult(AgentKind.PARTIAL, PARTIAL_TEXT, tuple(tools.steps), views)
@@ -271,8 +296,34 @@ def _as_answer(turn: AgentTurn) -> ToolCall:
     return turn.call
 
 
+def _without_ai(
+    simple: SimpleRequest,
+    tools: AgentTools,
+    searches: SearchService,
+    user_id: UUID,
+    assessment: StoredAssessment,
+) -> AgentResult:
+    concern = {"concern": simple.concern.value} if simple.concern else {}
+    if simple.category is None:
+        tools.run(ToolCall("code", "build_routine", json.dumps(concern)))
+        if tools.plan is None:  # refused, for example too many searches
+            return AgentResult(AgentKind.UNAVAILABLE, UNAVAILABLE_TEXT)
+        planned = _planned(tools, tools.plan)
+        return replace(planned, text=WITHOUT_AI_TEXT + planned.text)
+    limit = simple.max_price_bdt
+    wanted = {"category": simple.category.value, "max_price_bdt": limit, **concern}
+    tools.run(ToolCall("code", "find_products", json.dumps(wanted)))
+    found = tools.last_found[:SHOWN_WHEN_UNFINISHED]
+    if not found:
+        return AgentResult(AgentKind.UNAVAILABLE, NOTHING_TEXT, tuple(tools.steps))
+    views = _offer(searches, user_id, assessment, tools, found)
+    dearer = limit and all((tools.offered[n].product.price_bdt or 0) > limit for n in found)
+    text = WITHOUT_AI_TEXT + (CHEAPEST_TEXT if dearer else FOUND_TEXT)
+    return AgentResult(AgentKind.PARTIAL, text, tuple(tools.steps), views)
+
+
 def _planned(tools: AgentTools, plan: SearchView) -> AgentResult:
-    text = PLAN_TEXT if plan.recommendations else (plan.run.failure_reason or UNAVAILABLE_TEXT)
+    text = PLAN_TEXT if plan.recommendations else (plan.run.failure_reason or NO_PLAN_TEXT)
     return AgentResult(AgentKind.ANSWER, text, tuple(tools.steps), (plan,))
 
 
@@ -288,7 +339,12 @@ def _offer(
     replaced = dict.fromkeys(offer.replaces_item_id for offer in offers)
     return tuple(
         searches.save_offer(
-            user_id, assessment, [o.product for o in offers if o.replaces_item_id == item], item
+            user_id,
+            assessment,
+            [o.product for o in offers if o.replaces_item_id == item],
+            item,
+            tools.goal,
+            tools.notes,
         )
         for item in replaced
     )

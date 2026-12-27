@@ -15,6 +15,8 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.domain.agent_checks import MAX_SHOWN, invented_claim
+from app.domain.compatibility import pair_problems
+from app.domain.concern_fit import NEED_WORDS, fit_of, needs_of
 from app.domain.how_to_use import InUse, how_to_text
 from app.domain.ingredient_explainer import explain
 from app.domain.ingredient_parser import normalise_name
@@ -25,6 +27,7 @@ from app.domain.records import RoutineItem
 from app.domain.routine_item_rules import RoutineStatus
 from app.domain.routine_rules import SEARCHABLE_CATEGORIES, Category
 from app.domain.safety_outcome import StoredAssessment
+from app.domain.skin_profile import Concern
 from app.reference.product_reviews import notes_for
 from app.services.ports import Repos, ToolCall, ToolSpec
 from app.services.refusal import Refused
@@ -51,11 +54,28 @@ class NoArgs(_Args):
     pass
 
 
+_Concern = Literal[
+    "",
+    "breakouts",
+    "dark_marks",
+    "dryness",
+    "oiliness",
+    "uneven_dull",
+    "fine_lines",
+    "sun_protection",
+]
+
+
 class FindArgs(_Args):
     category: Literal["CLEANSER", "MOISTURISER", "SUNSCREEN", "TARGETED"]
     max_price_bdt: int = Field(default=0, ge=0)  # 0: only the user's own budget
     ingredient: str = Field(default="", max_length=60)
+    concern: _Concern = ""  # empty: the goals in the profile
     replaces: int = Field(default=0, ge=0)  # 0: replaces nothing
+
+
+class BuildArgs(_Args):
+    concern: _Concern = ""
 
 
 class CheckArgs(_Args):
@@ -96,10 +116,11 @@ TOOLS = (
     ),
     _spec(
         "find_products",
-        "Up to 5 products, with what buyers liked and disliked, that already fit the user, the "
-        "budget and the routine. TARGETED means "
-        "serums and treatments. ingredient: only products with it. replaces: the number of a "
-        "routine product to replace.",
+        "Up to 5 products, best first, that already fit the user, the budget and the routine. Two "
+        "other agents rank them by concern and compare them with the user's products. Gives which "
+        "ingredient helps with which concern, and what buyers liked and disliked. TARGETED means "
+        "serums and treatments. concern: only if the user names one now. ingredient: only "
+        "products with it. replaces: the number of a routine product to replace.",
         FindArgs,
     ),
     _spec(
@@ -117,8 +138,9 @@ TOOLS = (
     ),
     _spec(
         "build_routine",
-        "Build a complete new routine. Only if the user asks for a whole routine.",
-        NoArgs,
+        "Build a complete new routine with a team of agents. Only if the user asks for a whole "
+        "routine. concern: only if the user names one now.",
+        BuildArgs,
     ),
     ANSWER_TOOL,
 )
@@ -149,6 +171,8 @@ class AgentTools:
         self._asked_about: list[int] = []  # looked up by name, and it may be suggested
         self.steps: list[str] = []  # what the user sees under "What I did"
         self.plan: SearchView | None = None
+        self.goal: Concern | None = None  # the concern named in this question
+        self.notes: dict[UUID, str] = {}  # what the compatibility agent found
         self.how_to: tuple[str, list[int]] | None = None  # the fixed text and its cards
 
     def run(self, call: ToolCall) -> str:
@@ -166,7 +190,7 @@ class AgentTools:
             "find_products": (FindArgs, self._find),
             "check_product": (CheckArgs, self._check),
             "how_to_use": (HowToArgs, self._how_to),
-            "build_routine": (NoArgs, self._build),
+            "build_routine": (BuildArgs, self._build),
         }
         if call.name not in runs:
             raise ToolProblem("There is no such tool.")
@@ -212,18 +236,30 @@ class AgentTools:
         if replaced and replaced.category is not category:
             raise ToolProblem("The product to replace is in another category.")
         replaces_id = replaced.id if replaced else None
-        passed = self._searches.find(self._user_id, self._assessment, category, replaces_id)
+        self.goal = Concern(args.concern) if args.concern else self.goal
+        passed = self._searches.find(
+            self._user_id, self._assessment, category, replaces_id, self.goal
+        )
         if wanted := normalise_name(args.ingredient):
             passed = [p for p in passed if _has_ingredient(p, wanted)]
         cheapest = price_order(passed)[:MAX_SHOWN]
         if args.max_price_bdt:
             passed = [p for p in passed if (p.price_bdt or 0) <= args.max_price_bdt]
-        shown = pool_for_ai(passed, FOUND) or cheapest
+        team_steps: tuple[str, ...] = ()
+        shown = cheapest  # nothing at that price: then the price matters most
+        if passed:
+            advice = self._searches.advice(
+                self._user_id, self._assessment, category, passed, replaces_id, self.goal
+            )
+            self.notes |= advice.notes
+            team_steps = advice.steps
+            shown = pool_for_ai(advice.ordered, FOUND)
         self.last_found = [self._number(p, replaces_id) for p in shown]
         limit = f" under {args.max_price_bdt} taka" if args.max_price_bdt else ""
         kind = f"{args.category.lower()} products"
         word = f" with {clean_text(args.ingredient, 60)}" if wanted else ""
         self.steps.append(f"Searched {kind}{word}{limit}: {len(passed)} passed every check")
+        self.steps += team_steps
         note = {"note": "None at that price. These are the cheapest that pass."}
         return {
             "passed": len(passed),
@@ -252,8 +288,28 @@ class AgentTools:
             "name": clean_text(product.display_name, 100),
             "price_bdt": product.price_bdt,
             "main_ingredients": [clean_text(name, 60) for name in names],
+            **self._why(product),
             **_reviews(product),
         }
+
+    def _why(self, product: Product) -> dict[str, Any]:
+        """What helps with what, from the knowledge base, and the compatibility note."""
+        stored = self._repos.profiles.get(self._user_id)
+        if stored is None:
+            return {}
+        fit = fit_of(product, needs_of(stored.profile, self.goal))
+        helps = [
+            f"{NEED_WORDS[m.need]}: {m.ingredient} ({m.evidence} evidence)" for m in fit.matches
+        ]
+        note = self.notes.get(product.id)
+        return {"helps": helps or "nothing for these concerns"} | (
+            {"next_to_your_products": note} if note else {}
+        )
+
+    def together_note(self, numbers: list[int]) -> str:
+        """Never left to the AI: two shown products of different kinds that clash."""
+        problems = pair_problems([self.offered[number].product for number in numbers])
+        return f" {' '.join(problems)}" if problems else ""
 
     def _check(self, args: CheckArgs) -> dict[str, Any]:
         if args.product_number:
@@ -289,6 +345,7 @@ class AgentTools:
             "price_bdt": product.price_bdt,
             "can_suggest": True,
             "note": "It passed every check for this user and fits the budget and the routine.",
+            **self._why(product),
             **_reviews(product),
             "ingredients": {clean_text(e.label_name, 60): e.does for e in known},
         }
@@ -388,9 +445,10 @@ class AgentTools:
         self.steps.append("Looked up our rules for using products")
         return {"done": True}
 
-    def _build(self, _: NoArgs) -> dict[str, Any]:
-        self.plan = self._searches.scratch_search(self._user_id, self._assessment)
-        self.steps.append("Built a whole routine and checked that the products fit together")
+    def _build(self, args: BuildArgs) -> dict[str, Any]:
+        self.goal = Concern(args.concern) if args.concern else None
+        self.plan = self._searches.scratch_search(self._user_id, self._assessment, self.goal)
+        self.steps += self.plan.run.agent_steps
         return {"done": True}
 
 

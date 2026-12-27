@@ -145,14 +145,14 @@ def test_the_ai_calls_of_a_deleted_account_still_count_but_belong_to_nobody(app:
     now = datetime.now(UTC)
     with app.state.engine.begin() as connection:
         calls = SqlAiCallRepository(connection)
-        before = calls.count_all_since(now - timedelta(days=1))
+        before = sum(calls.counts_since(now - timedelta(days=1)).values())
         calls.add(user_id(app, "leaving@example.com"), "agent", "ok", now)
 
     assert client.delete("/api/me", headers={"Content-Type": "application/json"}).status_code == 204
 
     with app.state.engine.begin() as connection:
         calls = SqlAiCallRepository(connection)
-        assert calls.count_all_since(now - timedelta(days=1)) == before + 1
+        assert sum(calls.counts_since(now - timedelta(days=1)).values()) == before + 1
         owners = connection.execute(
             text("SELECT user_id FROM ai_calls WHERE created_at = :now"), {"now": now}
         ).scalars()

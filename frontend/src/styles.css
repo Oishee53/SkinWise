@@ -322,6 +322,22 @@ nav button[type="button"][aria-current="page"] {
   padding-left: 1.25rem;
 }
 
+.why {
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.75rem;
+  background: var(--brand-tint);
+  border-radius: var(--radius);
+}
+
+.why ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.why p {
+  margin: 0.25rem 0 0;
+}
+
 .status {
   display: inline-block;
   padding: 0.125rem 0.75rem;

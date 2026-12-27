@@ -642,7 +642,7 @@ export interface components {
          * AgentKind
          * @enum {string}
          */
-        AgentKind: "answer" | "partial" | "unavailable" | "safety_question" | "reaction" | "health";
+        AgentKind: "answer" | "partial" | "unavailable" | "safety_question" | "reaction" | "health" | "allergy";
         /** AiModeRequest */
         AiModeRequest: {
             /** Down */
@@ -1014,6 +1014,25 @@ export interface components {
             url: string;
         };
         /**
+         * MatchOut
+         * @description One ingredient and the concern it helps with, from the knowledge base.
+         */
+        MatchOut: {
+            /** Need */
+            need: string;
+            /** Ingredient */
+            ingredient: string;
+            /**
+             * Evidence
+             * @enum {string}
+             */
+            evidence: "good" | "some" | "early";
+            /** Low Amount */
+            low_amount: boolean;
+            /** Source */
+            source: string;
+        };
+        /**
          * NextStep
          * @enum {string}
          */
@@ -1196,6 +1215,10 @@ export interface components {
             /** Ai Caution */
             ai_caution: string | null;
             time_of_day: components["schemas"]["TimeOfDay"] | null;
+            /** Matches */
+            matches: components["schemas"]["MatchOut"][];
+            /** Compatibility */
+            compatibility: string | null;
         };
         /** RegisterRequest */
         RegisterRequest: {
@@ -1322,6 +1345,8 @@ export interface components {
             empty_slots: {
                 [key: string]: string;
             };
+            /** Agent Steps */
+            agent_steps: string[];
             /** Expired */
             expired: boolean;
             /**

@@ -19,6 +19,7 @@ class Route(StrEnum):
     WARNING_SIGN = "warning_sign"  # the safety question
     REACTION = "reaction"  # the "Having a reaction?" page
     HEALTH = "health"  # the safety check: health details are never sent to the AI (D-05)
+    ALLERGY = "allergy"  # the avoid list in the profile: not sent to the AI either
     AGENT = "agent"
 
 
@@ -63,6 +64,12 @@ _HEALTH = re.compile(
 )
 
 
+# Someone's own allergy. "Allergens" or "hypoallergenic" in a question about a product is not.
+_ALLERGY = re.compile(
+    unicodedata.normalize("NFC", r"\ballerg(y|ies|ic)\b|\belarji\b|\ba?larji\b|অ্যালার্জি|এলার্জি")
+)
+
+
 # A question about a product, or "does not sting", is not a reaction.
 _NOT_A_REACTION = re.compile(
     r"(?<!why )\b(?:does|do|will|would|can|could) (?:(?!my |i |me )[^ .]+ ){1,5}"
@@ -81,6 +88,8 @@ def route(message: str) -> Route:
         return Route.REACTION
     if _HEALTH.search(text):
         return Route.HEALTH
+    if _ALLERGY.search(text):
+        return Route.ALLERGY
     return Route.AGENT
 
 

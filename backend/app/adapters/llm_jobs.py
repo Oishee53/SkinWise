@@ -1,4 +1,5 @@
-"""The three AI jobs (doc 02): prompts, answer schemas and checks shared by every provider.
+"""The AI jobs, one for each agent of the team (doc 02): prompts, answer schemas and checks,
+shared by every provider.
 
 A provider only has to send one call and return the answer text. Any time-out, error, refusal,
 cut-off or invalid object raises LlmUnavailable, and the service falls back to code.
@@ -10,8 +11,11 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from app.domain.compatibility import MAY_IRRITATE, REPEATS, RawNote
 from app.domain.reaction_rules import REACTION_SIGN_RULE, Onset, Symptom
 from app.services.ports import (
+    CompatibilityAnswer,
+    CompatibilityRequest,
     ComposeAnswer,
     ComposeRequest,
     LlmUnavailable,
@@ -31,7 +35,10 @@ _RULES = (
 )
 
 SHORTLIST_SYSTEM = (
-    f"{_RULES} Rank the candidate products for the user's skin details and goals. Use only "
+    f"{_RULES} You are the specialist for one product category. Rank the candidate products for "
+    "the user's top goal first, then the other concerns and skin details. 'helps' comes from our "
+    "knowledge base and says which ingredient helps with what and how good the evidence is: base "
+    "every reason on it and never claim another effect, texture or smell. Use only "
     "candidate ids you were given and return every one of them exactly once, best first. For the "
     "first three give one reason each suits the skin details and, only if useful, one caution "
     "about how to use it; for the rest use null."
@@ -42,6 +49,18 @@ COMPOSE_SYSTEM = (
     "together, and say in one sentence why the products work together. Pick only from the first "
     "three ids of each category, one per category, for every category given. If a problem with "
     "an earlier answer is given, fix it."
+)
+
+COMPARE_SYSTEM = (
+    f"{_RULES} You are the compatibility specialist. Compare the products with each other. "
+    "Products with in_use true are already in the user's routine. If there are any, the others are "
+    "alternatives: report only pairs with one product in use, never two alternatives. "
+    "Report a pair only if it matters. kind repeats: both have the same strong or targeted "
+    "ingredient, so it is used twice. kind may_irritate: both have an ingredient that often "
+    "irritates (acid, retinoid, benzoyl peroxide, vitamin C, fragrance) and together they may be "
+    "too much for this skin. ingredient: copied from the list of product id. Water, glycerin, "
+    "hyaluronic acid and other moisturisers in both are normal: never report them. At most 4 "
+    "notes, and an empty list when nothing matters."
 )
 
 READ_SYSTEM = (
@@ -76,6 +95,19 @@ class _Compose(BaseModel):
     model_config = ConfigDict(extra="forbid")
     picks: list[_Pick]
     why_together: str | None
+
+
+class _Note(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    with_id: str
+    kind: str
+    ingredient: str
+
+
+class _Compare(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    notes: list[_Note]
 
 
 class _Read(BaseModel):
@@ -133,6 +165,29 @@ COMPOSE_SCHEMA: dict[str, Any] = {
 }
 
 
+COMPARE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "notes": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string"},
+                    "with_id": {"type": "string"},
+                    "kind": {"type": "string", "enum": [REPEATS, MAY_IRRITATE]},
+                    "ingredient": {"type": "string"},
+                },
+                "required": ["id", "with_id", "kind", "ingredient"],
+                "additionalProperties": False,
+            },
+        }
+    },
+    "required": ["notes"],
+    "additionalProperties": False,
+}
+
+
 def read_schema(symptoms: list[str], signs: list[str], onsets: list[str]) -> dict[str, Any]:
     return {
         "type": "object",
@@ -180,6 +235,7 @@ def _candidate(candidate: ShortlistCandidate, ids: _ShortIds) -> dict[str, Any]:
         "name": candidate.name,
         "price_bdt": candidate.price_bdt,
         "ingredients": candidate.ingredients,
+        "helps": candidate.helps,
     }
 
 
@@ -200,7 +256,6 @@ class LlmJobs(ABC):
         payload = {
             "category": request.category,
             "skin": dict(request.skin),
-            "ingredients_already_in_routine": list(request.kept_ingredients),
             "candidates": [_candidate(c, ids) for c in request.candidates],
         }
         text = self._call("shortlist", SHORTLIST_SYSTEM, payload, SHORTLIST_SCHEMA, 6000, 30.0)
@@ -226,6 +281,29 @@ class LlmJobs(ABC):
         return ComposeAnswer(
             picks={pick.category: ids.real(pick.id) for pick in answer.picks},
             why_together=answer.why_together,
+        )
+
+    def compare(self, request: CompatibilityRequest) -> CompatibilityAnswer:
+        ids = _ShortIds(p.id for p in request.products)
+        payload = {
+            "skin": dict(request.skin),
+            "products": [
+                {
+                    "id": ids.short(p.id),
+                    "name": p.label,
+                    "in_use": p.in_use,
+                    "ingredients": list(p.names),
+                }
+                for p in request.products
+            ],
+        }
+        text = self._call("compare", COMPARE_SYSTEM, payload, COMPARE_SCHEMA, 3000, 20.0)
+        answer = _parse(_Compare, text)
+        return CompatibilityAnswer(
+            tuple(
+                RawNote(ids.real(n.id), ids.real(n.with_id), n.kind, n.ingredient)
+                for n in answer.notes
+            )
         )
 
     def read_reaction(self, request: ReactionReadRequest) -> ReactionReadAnswer:

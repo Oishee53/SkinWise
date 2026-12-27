@@ -48,3 +48,21 @@ export function formatDate(value: string | null | undefined): string {
     year: "numeric",
   });
 }
+
+/** The needs of the ingredient knowledge base. */
+export const NEED_LABEL: Record<string, string> = {
+  breakouts: "Breakouts",
+  dark_marks: "Dark marks",
+  dryness: "Dryness",
+  oiliness: "Oiliness",
+  uneven_dull: "Uneven or dull skin",
+  fine_lines: "Fine lines",
+  sun_protection: "Sun protection",
+  calming: "Calming sensitive skin",
+};
+
+export const EVIDENCE_LABEL: Record<"good" | "some" | "early", string> = {
+  good: "good evidence",
+  some: "some evidence",
+  early: "early evidence only",
+};

@@ -2,7 +2,9 @@
 
 Every route that searches, chooses or starts depends on the safety gate."""
 
+from dataclasses import asdict
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter
@@ -29,6 +31,16 @@ class SearchIn(BaseModel):
     replaces_item_id: UUID | None = None
 
 
+class MatchOut(BaseModel):
+    """One ingredient and the concern it helps with, from the knowledge base."""
+
+    need: str
+    ingredient: str
+    evidence: Literal["good", "some", "early"]
+    low_amount: bool
+    source: str
+
+
 class RecommendationOut(BaseModel):
     id: UUID
     rank: int
@@ -39,6 +51,8 @@ class RecommendationOut(BaseModel):
     cautions: list[str]
     ai_caution: str | None
     time_of_day: TimeOfDay | None
+    matches: list[MatchOut]
+    compatibility: str | None
 
 
 class SearchOut(BaseModel):
@@ -52,6 +66,7 @@ class SearchOut(BaseModel):
     banners: list[str]
     compose_reason: str | None
     empty_slots: dict[str, str]
+    agent_steps: list[str]
     expired: bool
     created_at: datetime
     recommendations: list[RecommendationOut]
@@ -71,6 +86,7 @@ def search_out(view: SearchView) -> SearchOut:
         banners=list(run.banners),
         compose_reason=run.compose_reason,
         empty_slots=dict(run.empty_slots),
+        agent_steps=list(run.agent_steps),
         expired=view.expired,
         created_at=run.created_at,
         recommendations=[
@@ -84,6 +100,8 @@ def search_out(view: SearchView) -> SearchOut:
                 cautions=list(rec.cautions),
                 ai_caution=rec.ai_caution,
                 time_of_day=rec.time_of_day,
+                matches=[MatchOut.model_validate(asdict(match)) for match in rec.matches],
+                compatibility=rec.compatibility,
             )
             for rec in view.recommendations
             if rec.product_id in view.products

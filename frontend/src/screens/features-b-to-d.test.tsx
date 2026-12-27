@@ -19,6 +19,8 @@ const ITEM = {
   source: "APP",
   category: "CLEANSER",
   time_of_day: "BOTH",
+  matches: [],
+  compatibility: null,
   status: "PATCH_TESTING",
   product_id: "p-1",
   ingredients_readable: true,
@@ -196,7 +198,8 @@ test("results show the AI-down banner, sample label and fixed cautions", async (
     status: "DONE",
     failure_reason: null,
     ai_used: false,
-    banners: ["AI explanation is unavailable. Products are ordered by price."],
+    banners: ["Products are ordered by our ingredient knowledge base."],
+    agent_steps: ["Concern agent: compared the best 8"],
     compose_reason: null,
     empty_slots: {},
     expired: false,
@@ -226,6 +229,16 @@ test("results show the AI-down banner, sample label and fixed cautions", async (
         cautions: ["Patch test first (R-PATCH-01)."],
         ai_caution: null,
         time_of_day: null,
+        matches: [
+          {
+            need: "dark_marks",
+            ingredient: "Niacinamide",
+            evidence: "good",
+            low_amount: true,
+            source: "https://example.org/study",
+          },
+        ],
+        compatibility: "No clash found with My cream.",
       },
     ],
   }));
@@ -239,8 +252,16 @@ test("results show the AI-down banner, sample label and fixed cautions", async (
     />,
   );
 
-  expect(await screen.findByText(/ordered by price/)).toBeDefined();
+  expect(await screen.findByText(/ordered by our ingredient/)).toBeDefined();
   expect(screen.getByText("Patch test first (R-PATCH-01).")).toBeDefined();
+  const why = screen.getByRole("list", { name: "Why it fits you" });
+  expect(why.textContent).toContain("Dark marks: Niacinamide");
+  expect(why.textContent).toContain("low in the list");
+  expect(within(why).getByRole("link", { name: "good evidence" }).getAttribute("href")).toBe(
+    "https://example.org/study",
+  );
+  expect(screen.getByText("No clash found with My cream.")).toBeDefined();
+  expect(screen.getByText("Concern agent: compared the best 8")).toBeDefined();
   expect(screen.getByText(/৳1,150/)).toBeDefined();
   expect(screen.queryByRole("link", { name: /See it at/ })).toBeNull();
 });
@@ -324,6 +345,8 @@ const REAL_REC = {
   cautions: [],
   ai_caution: null,
   time_of_day: null,
+  matches: [],
+  compatibility: null,
 };
 
 test("a real product shows both shop links and what buyers liked and disliked", () => {

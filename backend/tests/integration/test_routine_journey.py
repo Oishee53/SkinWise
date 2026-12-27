@@ -233,14 +233,28 @@ def test_pregnancy_answers_remove_retinoids_from_results(app: FastAPI) -> None:
     assert not any("Retin" in name for name in names), names
 
 
-def test_when_the_ai_is_down_results_come_in_price_order_with_a_banner(app: FastAPI) -> None:
+def test_when_the_ai_is_down_results_follow_the_knowledge_base_with_a_banner(
+    app: FastAPI,
+) -> None:
     client = ready(app)
     FakeLlm.set_down(True)
     search = replace_search(client, "SUNSCREEN")
     assert search["ai_used"] is False
-    assert any("ordered by price" in banner for banner in search["banners"])
-    prices = [rec["product"]["price_bdt"] for rec in search["recommendations"]]
-    assert prices == sorted(prices)
+    assert any("ingredient knowledge base" in banner for banner in search["banners"])
+    first = search["recommendations"][0]
+    assert first["matches"][0]["need"] == "breakouts"  # the top goal, not the lowest price
+    assert "breakouts" in first["reason"] and first["reason_is_ai"] is False
+
+
+def test_a_whole_routine_may_have_a_strong_serum_because_it_has_a_sunscreen(app: FastAPI) -> None:
+    client = ready(app)
+    client.put("/api/profile", json={**PROFILE, "top_goal": "fine_lines", "acne_prone": "no"})
+    FakeLlm.set_down(True)
+    plan = client.post("/api/searches", json={"mode": "SCRATCH"}).json()
+    treatment = next(r for r in plan["recommendations"] if r["category"] == "TARGETED")
+    assert "Retinal" in treatment["product"]["name"] or "AHA" in treatment["product"]["name"]
+    assert any("no clash" in step for step in plan["agent_steps"])
+    assert client.post("/api/routine-items/plan", json={"search_id": plan["id"]}).status_code == 201
 
 
 def test_a_whole_routine_from_scratch_is_planned_and_started_one_at_a_time(app: FastAPI) -> None:

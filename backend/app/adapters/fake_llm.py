@@ -5,11 +5,14 @@ import json
 import re
 from typing import ClassVar
 
+from app.domain.compatibility import REPEATS, RawNote
 from app.domain.reaction_rules import Onset, Symptom
 from app.domain.warning_words import keyword_signs
 from app.services.ports import (
     AgentRequest,
     AgentTurn,
+    CompatibilityAnswer,
+    CompatibilityRequest,
     ComposeAnswer,
     ComposeRequest,
     LlmUnavailable,
@@ -69,6 +72,21 @@ class FakeLlm:
         self._check()
         picks = {cat: cands[0].id for cat, cands in request.top_by_category.items() if cands}
         return ComposeAnswer(picks=picks, why_together="These products are gentle together.")
+
+    def compare(self, request: CompatibilityRequest) -> CompatibilityAnswer:
+        """Reports the first ingredient a suggested product shares with a product in use."""
+        self._check()
+        suggested = [p for p in request.products if not p.in_use]
+        return CompatibilityAnswer(
+            tuple(
+                RawNote(item.id, other.id, REPEATS, name)
+                for item in suggested
+                for other in request.products
+                if other.in_use
+                for name in item.names
+                if name in other.names
+            )
+        )
 
     def read_reaction(self, request: ReactionReadRequest) -> ReactionReadAnswer:
         self._check()

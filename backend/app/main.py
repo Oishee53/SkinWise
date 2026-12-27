@@ -58,7 +58,7 @@ def create_llm(settings: Settings) -> LlmClient:
             raise ConfigError("Missing or unknown value for: GROQ_API_KEY. See .env.example.")
         from app.adapters.groq_llm import GroqLlm
 
-        return GroqLlm(settings.groq_api_key, settings.groq_model)
+        return GroqLlm(settings.groq_api_key, settings.groq_model, settings.groq_helper_model)
     if not settings.anthropic_api_key:
         raise ConfigError("Missing or unknown value for: ANTHROPIC_API_KEY. See .env.example.")
     from app.adapters.llm import ClaudeLlm  # the SDK is only loaded when it is used

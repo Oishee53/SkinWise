@@ -114,6 +114,17 @@ export function SearchResults({ search, onStarted, ...exits }: Props) {
         </p>
       ))}
 
+      {search.agent_steps.length > 0 && (
+        <details className="did small">
+          <summary>How the agents chose</summary>
+          <ol>
+            {search.agent_steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+        </details>
+      )}
+
       {search.mode === "SCRATCH" && recs.length > 0 && (
         <>
           <p>

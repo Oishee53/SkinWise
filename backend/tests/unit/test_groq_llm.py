@@ -29,7 +29,7 @@ from app.services.ports import (
 KEY = "test-key-not-real"
 CREAM = ShortlistCandidate("3f0c-long-id-a", "Cream A", 900, ("Water", "Glycerin"))
 GEL = ShortlistCandidate("77aa-long-id-b", "Gel B", 1200, ("Water", "Betaine"))
-SHORTLIST = ShortlistRequest("MOISTURISER", {"skin_type": "oily"}, (), (CREAM, GEL))
+SHORTLIST = ShortlistRequest("MOISTURISER", {"skin_type": "oily"}, (CREAM, GEL))
 
 
 class Network:
@@ -142,6 +142,24 @@ def test_the_key_and_the_message_are_never_logged(
     assert KEY not in caplog.text and "private" not in caplog.text
 
 
+@pytest.mark.parametrize(
+    ("status", "header", "expected"),
+    [(429, "864", 864.0), (429, "7.5", 7.5), (429, "soon", None), (429, None, None),
+     (500, "864", None)],
+)  # fmt: skip
+def test_the_waiting_time_of_a_limit_is_passed_on(
+    monkeypatch: pytest.MonkeyPatch, status: int, header: str | None, expected: float | None
+) -> None:
+    error = http_error(status)
+    if header is not None:
+        error.headers["Retry-After"] = header
+    Network(monkeypatch, error)
+    monkeypatch.setattr("app.adapters.groq_llm.time.sleep", lambda _: None)
+    with pytest.raises(LlmUnavailable) as raised:
+        GroqLlm(KEY, "m").shortlist(SHORTLIST)
+    assert raised.value.retry_after == expected
+
+
 def test_groq_without_a_key_stops_startup_and_names_the_setting() -> None:
     settings = load_settings({"DATABASE_URL": "x", "LLM_PROVIDER": "groq"})
     with pytest.raises(ConfigError, match="GROQ_API_KEY"):
@@ -233,3 +251,68 @@ def test_a_tool_call_groq_cannot_read_is_handed_over_so_the_agent_can_be_told(
     turn = GroqLlm(KEY, "m").next_step(AGENT)
     assert (turn.call, turn.text) == (None, None)
     assert "tool_use_failed" in caplog.text and "private" not in caplog.text
+
+
+# The minute limit: four helpers at the same time can be a little too much for the free plan
+
+
+def limited(monkeypatch: pytest.MonkeyPatch, wait: str) -> tuple[Network, list[float]]:
+    """The first call meets the limit, the second one is answered."""
+    network = Network(monkeypatch, {"ranked": []})
+    error, waits = http_error(429), list[float]()
+    error.headers["Retry-After"] = wait
+    answered = network.open
+
+    def open_(request: urllib.request.Request, timeout: float) -> io.BytesIO:
+        if network.requests:
+            return answered(request, timeout)
+        network.requests.append(request)
+        raise error
+
+    monkeypatch.setattr(urllib.request, "urlopen", open_)
+    monkeypatch.setattr("app.adapters.groq_llm.time.sleep", waits.append)
+    return network, waits
+
+
+def test_a_helper_waits_once_when_the_minute_limit_is_nearly_over(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    network, waits = limited(monkeypatch, "4")
+    assert GroqLlm(KEY, "m").shortlist(SHORTLIST).ranked_ids == ()
+    assert waits == [4.0] and len(network.requests) == 2
+
+
+def test_no_helper_waits_long_for_a_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    network, waits = limited(monkeypatch, "864")
+    with pytest.raises(LlmUnavailable):
+        GroqLlm(KEY, "m").shortlist(SHORTLIST)
+    assert waits == [] and len(network.requests) == 1
+
+
+def test_a_helper_reserves_few_answer_tokens(monkeypatch: pytest.MonkeyPatch) -> None:
+    network = Network(monkeypatch, {"ranked": []})
+    GroqLlm(KEY, "m").shortlist(SHORTLIST)
+    assert network.body()["max_completion_tokens"] <= 900  # four of them share 8,000 a minute
+
+
+@pytest.mark.parametrize("broken_answers", [1, 2])
+def test_a_helper_tries_once_more_when_the_model_wrote_broken_json(
+    monkeypatch: pytest.MonkeyPatch, broken_answers: int
+) -> None:
+    network = Network(monkeypatch, {"ranked": []})
+    answered = network.open
+
+    def open_(request: urllib.request.Request, timeout: float) -> io.BytesIO:
+        if len(network.requests) >= broken_answers:
+            return answered(request, timeout)
+        network.requests.append(request)
+        body = io.BytesIO(b'{"error": {"code": "json_validate_failed"}}')
+        raise urllib.error.HTTPError("https://x", 400, "no", Message(), body)
+
+    monkeypatch.setattr(urllib.request, "urlopen", open_)
+    if broken_answers == 1:
+        assert GroqLlm(KEY, "m").shortlist(SHORTLIST).ranked_ids == ()
+    else:
+        with pytest.raises(LlmUnavailable):
+            GroqLlm(KEY, "m").shortlist(SHORTLIST)
+    assert len(network.requests) == 2

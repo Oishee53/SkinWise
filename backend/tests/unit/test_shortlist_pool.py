@@ -5,13 +5,16 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from app.adapters.fake_llm import FakeLlm
+from app.domain.concern_fit import Needs, Wanted
 from app.domain.product import Product
 from app.domain.routine_rules import Category
+from app.reference.concern_knowledge import Need
 from app.services.ai_service import AiService
 from app.services.ports import ShortlistAnswer, ShortlistRequest
 from app.services.shortlist_steps import MAX_CANDIDATES, pool_for_ai, shortlist_many
 
 NOW = datetime(2026, 12, 24, tzinfo=UTC)
+NEEDS = Needs((Wanted(Need.DRYNESS, 8),), frozenset())
 
 
 def product(brand: str, price: int) -> Product:
@@ -44,18 +47,15 @@ class Recorder(FakeLlm):
 
 class NoCalls:
     def add(self, user_id: UUID | None, job: str, outcome: str, now: datetime) -> None: ...
-    def count_user_since(self, user_id: UUID, since: datetime) -> int:
-        return 0
-
-    def count_all_since(self, since: datetime) -> int:
-        return 0
+    def counts_since(self, since: datetime, user_id: UUID | None = None) -> dict[str, int]:
+        return {}
 
 
 def test_a_whole_routine_sends_less_so_it_fits_the_free_limit() -> None:
     pools = {c: [product(f"{c} {n}", 100 + n) for n in range(10)] for c in ("A", "B")}
     llm = Recorder()
     ai = AiService(NoCalls(), llm, 90, NOW)
-    results = shortlist_many(ai, uuid4(), {}, (), pools)
+    results = shortlist_many(ai, uuid4(), {}, NEEDS, pools)
     assert [len(request.candidates) for request in llm.sent] == [4, 4]
     assert all(len(results[c].ordered) == 10 for c in pools)  # nothing is lost from the list
 

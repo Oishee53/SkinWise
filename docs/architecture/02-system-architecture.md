@@ -98,9 +98,11 @@ The same engine serves both buttons. "Replace" works on one category and keeps t
 | 4 Check ingredients | code | Drop products without a readable list | Same as above |
 | 5 History | code | Drop excluded products and products the user reported a reaction to (R-HIST-01) | |
 | 6 Fit filter | code | "Replace" only: drop candidates that add a rule break with the products being kept | Same as above |
-| 7 Shortlist | **AI**, one call per category, in parallel | Order at most 15 candidates; top 3 with reason and caution | That category uses lowest price first, labelled |
+| 6b Score | code | Order by the ingredient knowledge base: what helps the top goal, how good the evidence is, how much is in it (D-35) | |
+| 7 Shortlist | **AI**, one specialist per category, in parallel; with one product, next to the compatibility agent (D-36) | Order the best 8 (whole routine: 4 each); top 3 with reason and caution | That category keeps the order of step 6b, labelled |
 | 8 Compose | **AI**, "from scratch" only | Pick one per category so the routine is balanced; say why they fit together | Code picks, see step 9 |
-| 9 Routine check | code | Clash, balance and sunscreen rules on the final routine | "From scratch": retry step 8 once, naming the problem; then code picks the cheapest compatible product per category, labelled. A category with nothing compatible is left empty and the screen says why |
+| 9 Routine check | code | Clash, balance and sunscreen rules on the final routine | "From scratch": retry step 8 once, naming the problem; then code picks the best-scoring set that is compatible, labelled. A category with nothing compatible is left empty and the screen says why |
+| 10 Compatibility | **AI**, then code | Compares the set (or the candidates with the products in use). Code keeps only notes that are true. "May irritate" sends the routine back once (D-37) | Skipped; step 9 has already checked the rules |
 
 The search runs inside the request; there is no background task, queue or worker in version 1 (D-03, D-28). The screen shows a loading state. Step 9 replaces the flowchart's "swap, max 3 tries" (D-15).
 
@@ -110,17 +112,18 @@ All calls go through one adapter, chosen by `LLM_PROVIDER`: `groq_llm.py` (used 
 
 | Job | Input sent | Output (validated) |
 |---|---|---|
-| `shortlist` | Skin details, goals, climate, ingredient names of kept products (for the user's own, only names on the safety lists), candidates (id, name, price, ingredient names) | All ids in order; reason and caution for the top 3 |
+| `shortlist` | Skin details, goals, climate, candidates (id, name, price, ingredient names, what the knowledge base says they help with) | All ids in order; reason and caution for the top 3 |
+| `compare` | Skin details, products (name, known ingredients). A product the user typed goes without its name | Pairs with a fixed kind and one ingredient; no free text |
 | `compose_routine` | Skin details, goals, climate, the top 3 of each category | One id per category and a short "why these work together" |
 | `read_reaction` | The typed message; id and name of each product in the user's routine | A routine item id or "unclear"; symptoms, onset, strength, eased after washing, all from fixed sets. No free text |
 
 **Safety answers (pregnancy, medicines, conditions, procedures) are never sent to the AI.** Code has already applied them in step 3. The one exception to "no typed text" is the reaction message (D-22), with the routine product names needed to match it, including names the user typed. A message may mention health matters, so the screen says it is read by an AI before the user sends it. The search jobs get no typed text. The agent (D-34) is the second exception: it gets the typed question and the names of routine products. Messages with health words are stopped by code first.
 
-The jobs above are one call each, with a fixed input and a checked output. The one agent (D-34) picks its own steps, but only from fixed tools: see [26-agent-chat](26-agent-chat/4-build/01-plan.md).
+The jobs above are one call each, with a fixed input and a checked output. The main agent (D-34) picks its own steps, but only from fixed tools: see [26-agent-chat](26-agent-chat/4-build/01-plan.md) and [the team](28-knowledge-and-agent-team/2-design/01-design.md).
 
 ### Call settings (Claude)
 
-These are for `LLM_PROVIDER=claude`. With Groq: `GROQ_MODEL`, low effort, at most 1,500 output tokens (700 for an agent step), no retry inside the adapter.
+These are for `LLM_PROVIDER=claude`. With Groq: `GROQ_MODEL` for the main and routine agents, `GROQ_HELPER_MODEL` for `shortlist` and `compare`; low effort; at most 1,500 output tokens (700 for an agent step, 900 for a helper). No retry inside the adapter, except one more try for a helper: when the model wrote broken JSON, or when the minute limit ends within 12 seconds.
 
 | Setting | Value |
 |---|---|

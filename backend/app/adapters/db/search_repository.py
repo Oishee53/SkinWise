@@ -1,3 +1,4 @@
+from dataclasses import asdict
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -6,6 +7,7 @@ from sqlalchemy import Connection, Row, func, insert, select
 
 from app.adapters.db.tables import recommendations as rec_table
 from app.adapters.db.tables import search_runs as table
+from app.domain.concern_fit import Match
 from app.domain.records import Recommendation, SearchMode, SearchRun, SearchStatus
 from app.domain.routine_rules import Category, TimeOfDay
 
@@ -26,6 +28,7 @@ def _to_run(row: Row[Any]) -> SearchRun:
         created_at=row.created_at,
         compose_reason=row.compose_reason,
         empty_slots=dict(row.empty_slots),
+        agent_steps=tuple(row.agent_steps),
     )
 
 
@@ -42,6 +45,8 @@ def _to_rec(row: Row[Any]) -> Recommendation:
         ai_caution=row.ai_caution,
         time_of_day=TimeOfDay(row.time_of_day) if row.time_of_day else None,
         in_plan=row.in_plan,
+        matches=tuple(Match(**match) for match in row.matches),
+        compatibility=row.compatibility,
     )
 
 
@@ -65,6 +70,7 @@ class SqlSearchRepository:
                 banners=list(run.banners),
                 compose_reason=run.compose_reason,
                 empty_slots=run.empty_slots,
+                agent_steps=list(run.agent_steps),
                 created_at=run.created_at,
             )
         )
@@ -83,6 +89,8 @@ class SqlSearchRepository:
                     cautions=list(rec.cautions),
                     time_of_day=rec.time_of_day.value if rec.time_of_day else None,
                     in_plan=rec.in_plan,
+                    matches=[asdict(match) for match in rec.matches],
+                    compatibility=rec.compatibility,
                 )
             )
 

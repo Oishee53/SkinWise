@@ -1,6 +1,8 @@
 """AI call limits (doc 05): 30 an hour for a user, and a daily limit for the whole app."""
 
+from collections import Counter
 from datetime import UTC, datetime, timedelta
+from threading import Barrier
 from uuid import UUID, uuid4
 
 from app.adapters.fake_llm import FakeLlm
@@ -12,16 +14,14 @@ ANA, BEN = uuid4(), uuid4()
 
 class Calls:
     def __init__(self) -> None:
-        self.rows: list[tuple[UUID | None, datetime]] = []
+        self.rows: list[tuple[UUID | None, str, datetime]] = []
 
     def add(self, user_id: UUID | None, job: str, outcome: str, now: datetime) -> None:
-        self.rows.append((user_id, now))
+        self.rows.append((user_id, job, now))
 
-    def count_user_since(self, user_id: UUID, since: datetime) -> int:
-        return sum(1 for user, at in self.rows if user == user_id and at >= since)
-
-    def count_all_since(self, since: datetime) -> int:
-        return sum(1 for _, at in self.rows if at >= since)
+    def counts_since(self, since: datetime, user_id: UUID | None = None) -> dict[str, int]:
+        wanted = [j for u, j, at in self.rows if at >= since and user_id in (None, u)]
+        return dict(Counter(wanted))
 
 
 def service(calls: Calls, daily: int = 1000, now: datetime = NOW) -> AiService:
@@ -49,6 +49,24 @@ def test_the_daily_limit_counts_every_user_together() -> None:
 
 def test_parallel_calls_past_the_limit_are_not_made() -> None:
     calls = Calls()
-    results = service(calls, daily=3).run_many(ANA, "test", [lambda: "ok"] * 4)
+    results = service(calls, daily=3).run_many(ANA, [("test", lambda: "ok")] * 4)
     assert results == ["ok", "ok", "ok", None]
     assert len(calls.rows) == 3
+
+
+def test_helpers_with_their_own_model_have_their_own_limit() -> None:
+    calls = Calls()
+    ai = AiService(calls, FakeLlm(), 2, NOW, own_helper_model=True)
+    assert ai.run_many(ANA, [("shortlist", lambda: "ok")] * 3) == ["ok", "ok", None]
+    assert ai.run_one(ANA, "compare", lambda: "ok") is None
+    assert ai.run_one(ANA, "agent", lambda: "ok") == "ok"
+    shared = service(calls, daily=3)
+    assert shared.run_one(ANA, "agent", lambda: "ok") is None
+
+
+def test_agents_with_different_jobs_work_at_the_same_time() -> None:
+    both_running = Barrier(2, timeout=5)  # breaks when the calls come one after the other
+    results = service(Calls()).run_many(
+        ANA, [("shortlist", both_running.wait), ("compare", both_running.wait)]
+    )
+    assert sorted(result for result in results if result is not None) == [0, 1]

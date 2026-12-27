@@ -101,7 +101,10 @@ def get_settings(request: Request) -> Settings:
 def get_ai_service(request: Request, repos: ReposDep) -> AiService:
     llm: LlmClient = request.app.state.llm
     settings = get_settings(request)
-    return AiService(repos.ai_calls, llm, settings.ai_daily_call_limit, utc_now())
+    own = settings.llm_provider == "groq" and settings.groq_helper_model != settings.groq_model
+    return AiService(
+        repos.ai_calls, llm, settings.ai_daily_call_limit, utc_now(), own_helper_model=own
+    )
 
 
 AiServiceDep = Annotated[AiService, Depends(get_ai_service)]
