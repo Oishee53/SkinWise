@@ -4,11 +4,14 @@ Later slices add tables with a `user_id` column. This test finds them in the dat
 so each new table is covered without editing this file.
 """
 
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import text
+
+from app.adapters.db.checkin_repository import SqlAiCallRepository
 
 PASSWORD = "a-long-test-password"  # a test value, not a real password
 
@@ -135,3 +138,22 @@ def test_deleting_an_account_without_logging_in_is_refused(app: FastAPI) -> None
 
     assert response.status_code == 401
     assert rows_of(app, "sessions", user_id(app, "staying@example.com")) == 1
+
+
+def test_the_ai_calls_of_a_deleted_account_still_count_but_belong_to_nobody(app: FastAPI) -> None:
+    client = sign_up(app, "leaving@example.com")
+    now = datetime.now(UTC)
+    with app.state.engine.begin() as connection:
+        calls = SqlAiCallRepository(connection)
+        before = calls.count_all_since(now - timedelta(days=1))
+        calls.add(user_id(app, "leaving@example.com"), "agent", "ok", now)
+
+    assert client.delete("/api/me", headers={"Content-Type": "application/json"}).status_code == 204
+
+    with app.state.engine.begin() as connection:
+        calls = SqlAiCallRepository(connection)
+        assert calls.count_all_since(now - timedelta(days=1)) == before + 1
+        owners = connection.execute(
+            text("SELECT user_id FROM ai_calls WHERE created_at = :now"), {"now": now}
+        ).scalars()
+        assert list(owners) == [None]

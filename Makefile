@@ -8,7 +8,7 @@ E2E := LLM_PROVIDER=claude PRODUCT_SOURCE=skinnora ANTHROPIC_API_KEY=not-a-real-
 OPENAPI := python -c 'import json; from app.main import create_app; print(json.dumps(create_app().openapi()))'
 RUN_TOOL := $(TEST) run --rm --no-deps -T
 
-.PHONY: up down logs shell reset test types e2e seed
+.PHONY: up down logs shell reset test types e2e seed exam
 
 up:
 	$(COMPOSE) up --build --detach --wait
@@ -36,6 +36,11 @@ test:
 # Reloads the catalogue: the labelled sample data, or Skinnora with PRODUCT_SOURCE=skinnora.
 seed:
 	$(COMPOSE) exec api python -m app.seed
+
+# 25 fixed questions to the real AI, with a score. About 60 of Groq's 100 free calls a day.
+# Some of them: make exam ONLY=1,5-7
+exam:
+	$(COMPOSE) exec -T api python -u -m app.exam "$(ONLY)"
 
 # Rewrites frontend/src/api/schema.d.ts from the API.
 types:

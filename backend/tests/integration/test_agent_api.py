@@ -95,7 +95,13 @@ def test_a_warning_word_opens_the_safety_question_without_the_ai(app: FastAPI) -
 
 
 @pytest.mark.parametrize(
-    ("message", "kind"), [("I got a rash", "reaction"), ("I am pregnant", "health")]
+    ("message", "kind"),
+    [
+        ("I got a rash", "reaction"),
+        ("I am pregnant", "health"),
+        ("I have diabetes", "health"),
+        ("আমি গর্ভবতী", "health"),
+    ],
 )
 def test_reactions_and_health_details_never_reach_the_ai(
     app: FastAPI, message: str, kind: str
@@ -111,6 +117,22 @@ def test_a_reaction_only_the_ai_noticed_shows_fixed_text(app: FastAPI, topic: st
     body = ask(client, "my face got angry").json()
     assert body["kind"] == topic
     assert "ice" not in body["text"]
+
+
+def test_an_emergency_only_the_ai_noticed_opens_the_safety_question(app: FastAPI) -> None:
+    client, script = play(app, answer("Drink some water", topic="emergency"))
+    body = ask(client, "something is very wrong with me").json()
+    assert body["kind"] == "safety_question"
+    assert "water" not in body["text"]
+    assert len(script.seen) == 1  # the question itself needs no second AI call
+    waiting = client.get("/api/reactions").json()
+    assert waiting[0]["id"] == body["report_id"] and waiting[0]["question_waiting"] is True
+    signs = [sign["id"] for sign in waiting[0]["waiting_signs"]]
+    assert signs == ["face_swelling", "breathing", "eye_injury", "faint_with_swelling"]
+    assert code(ask(client)) == "reaction_question_waiting"  # the gate is closed now
+    stop = client.post(f"/api/reactions/{body['report_id']}/answer", json={"has_sign": True})
+    assert stop.json()["kind"] == "stop"
+    assert stop.json()["stop"]["rule_id"].startswith("R-EMG")
 
 
 def test_the_ai_is_never_told_the_safety_answers_or_the_avoid_list(app: FastAPI) -> None:
@@ -185,6 +207,7 @@ def test_when_the_ai_is_down_it_points_to_the_normal_search(app: FastAPI) -> Non
     client, script = play(app, LlmUnavailable("down"), LlmUnavailable("down"), answer("late"))
     body = ask(client).json()
     assert (body["kind"], body["searches"]) == ("unavailable", [])
+    assert "wait about a minute" in body["text"]
     assert len(script.seen) == 2
 
 
@@ -207,7 +230,9 @@ def test_when_nothing_is_that_cheap_the_agent_gets_the_cheapest_that_pass(app: F
 def test_when_the_daily_limit_is_reached_no_call_is_made(app: FastAPI) -> None:
     client, script = play(app)
     app.state.settings = app.state.settings.model_copy(update={"ai_daily_call_limit": 0})
-    assert ask(client).json()["kind"] == "unavailable"
+    body = ask(client).json()
+    assert body["kind"] == "unavailable"
+    assert "minute" not in body["text"]  # waiting a minute would not help
     assert script.seen == []
 
 
@@ -312,6 +337,49 @@ def test_a_product_named_without_its_number_still_gets_its_card(app: FastAPI) ->
     assert len(body["searches"][0]["recommendations"]) == 1
 
 
+def test_every_product_named_gets_a_card_also_when_the_ai_gives_fewer_numbers(
+    app: FastAPI,
+) -> None:
+    def name_two(request: AgentRequest) -> AgentTurn:
+        names = [p["name"].removesuffix(" 50ml") for p in last_result(request)["products"][:2]]
+        return answer(f"Try {names[0]} or {names[1]}.", 2)
+
+    client, _ = play(app, find(), name_two)
+    assert len(ask(client).json()["searches"][0]["recommendations"]) == 2
+
+
+def test_a_product_the_user_asked_about_gets_its_card(app: FastAPI) -> None:
+    client, _ = play(app, call("check_product", {"name": "Barrier Cream"}), answer("It fits you."))
+    search = ask(client, "Is the Barrier Cream good for me?").json()["searches"][0]
+    assert "Barrier Cream" in search["recommendations"][0]["product"]["name"]
+
+
+def test_comparing_two_products_shows_both_cards(app: FastAPI) -> None:
+    moves = (
+        call("check_product", {"name": "Barrier Cream"}),
+        call("check_product", {"name": "Light Gel Cream"}),
+        answer("The first one is cheaper.", 1),
+    )
+    client, script = play(app, *moves)
+    search = ask(client, "Barrier Cream or Light Gel Cream?").json()["searches"][0]
+    assert len(search["recommendations"]) == 2
+    assert "passed every check" in last_result(script.seen[1])["note"]
+
+
+def test_missing_reviews_are_said_once(app: FastAPI) -> None:
+    words = "Here is a sunscreen. There are no buyer reviews available for this item."
+    client, _ = play(app, find(), answer(words, 1))
+    body = ask(client).json()
+    name = body["searches"][0]["recommendations"][0]["product"]["name"]
+    assert body["text"] == f"Here is a sunscreen. We have no buyer reviews for: {name}."
+
+
+def test_a_sentence_that_also_says_something_else_about_reviews_stays(app: FastAPI) -> None:
+    words = "It has no buyer reviews, but it is in your budget."
+    client, _ = play(app, find(), answer(words, 1))
+    assert ask(client).json()["text"].startswith(words)
+
+
 def test_praise_for_no_complaints_is_corrected_when_there_are_no_reviews(app: FastAPI) -> None:
     client, _ = play(app, find(), answer("This has the fewest complaints.", 1))
     body = ask(client).json()
@@ -385,6 +453,57 @@ def test_a_product_without_reviews_says_so(app: FastAPI) -> None:
     assert last_result(script.seen[1])["products"][0]["reviews"] == "none"
 
 
+def add_own(client: TestClient, name: str, ingredients: str, category: str = "TARGETED") -> None:
+    body = {
+        "category": category,
+        "time_of_day": "EVENING",
+        "name": name,
+        "ingredient_text": ingredients,
+    }
+    assert client.post("/api/routine/own-products", json=body).status_code == 201
+
+
+RETINOL = "Water, Retinol, Glycerin, Butylene Glycol, Panthenol, Squalane"
+
+
+def test_how_to_use_is_fixed_text_and_the_ai_writes_nothing(app: FastAPI) -> None:
+    client, script = play(app, call("how_to_use"))
+    add_own(client, "My retinol serum", RETINOL)
+    body = ask(client, "How often should I use my retinol serum?").json()
+    assert (body["kind"], body["searches"], len(script.seen)) == ("answer", [], 1)
+    assert "My retinol serum: in the evening." in body["text"]
+    assert "how often" in body["text"]
+
+
+def test_how_to_use_never_instructs_against_the_safety_answers(app: FastAPI) -> None:
+    client, script = play(app, call("how_to_use"), answer("Ok."), pregnant="yes")
+    add_own(client, "My retinol serum", RETINOL)
+    said = ask(client, "How do I use my serum?").json()["text"]
+    assert "ask your doctor or pharmacist" in said and "evening" not in said
+    # The next question sends the chat back: this answer came from a safety answer (D-05).
+    ask(client, earlier=[{"role": "assistant", "text": said}])
+    assert [line.text for line in script.seen[1].conversation] == ["Find a sunscreen"]
+
+
+def test_how_to_use_a_product_just_found_shows_its_card(app: FastAPI) -> None:
+    client, _ = play(app, find(), call("how_to_use", {"product_number": 1}))
+    body = ask(client, "Find a sunscreen and tell me how to use it").json()
+    assert "in the morning" in body["text"] and "Patch test" in body["text"]
+    assert len(body["searches"][0]["recommendations"]) == 1
+
+
+def test_how_to_use_an_unknown_number_is_an_error(app: FastAPI) -> None:
+    client, script = play(app, call("how_to_use", {"product_number": 7}), answer("Which one?"))
+    ask(client)
+    assert "error" in last_result(script.seen[1])
+
+
+def test_a_product_is_found_by_other_words_in_another_order(app: FastAPI) -> None:
+    client, script = play(app, call("check_product", {"name": "night retinol"}), answer("Yes."))
+    ask(client, "Do you have the night cream with retinol?")
+    assert "Retinol Night" in last_result(script.seen[1])["name"]
+
+
 def test_it_looks_at_the_routine_and_the_choice_stays_with_the_user(app: FastAPI) -> None:
     client, script = play(
         app,
@@ -430,6 +549,7 @@ def test_a_whole_routine_ends_the_work(app: FastAPI) -> None:
     client, script = play(app, call("build_routine"))
     body = ask(client, "Build me a routine").json()
     assert body["kind"] == "answer" and len(script.seen) == 1
+    assert "about a minute" in body["text"]  # the free AI limit is used up for a moment
     search = body["searches"][0]
     assert search["mode"] == "SCRATCH"
     started = client.post("/api/routine-items/plan", json={"search_id": search["id"]})

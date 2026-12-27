@@ -12,14 +12,15 @@ from uuid import UUID, uuid4
 
 from app.domain.ai_checks import InvalidAiAnswer, ReadReaction, check_reaction_read
 from app.domain.reaction_rules import (
+    EMERGENCY_SIGNS,
     REACTION_SIGN_RULE,
     Onset,
     Symptom,
-    keyword_signs,
     strongest_rule,
 )
 from app.domain.records import ExclusionReason, ReactionReport, RoutineItem
 from app.domain.routine_item_rules import RoutineStatus
+from app.domain.warning_words import keyword_signs
 from app.services.ai_service import AiService
 from app.services.assessment_service import AssessmentService
 from app.services.ports import ReactionReadAnswer, ReactionReadRequest, Repos
@@ -97,6 +98,16 @@ class ReactionService:
             self._repos.history.save_report(waiting)
             return ReactionResult(ResultKind.QUESTION, waiting, signs=hits)
         return self._read(user_id, report)
+
+    def ask_emergency(self, user_id: UUID, message: str) -> ReactionReport:
+        """The AI thinks this may be an emergency, but not which one: ask about all of them."""
+        report = replace(
+            self._new_report(user_id, message, "AI"),
+            question_waiting=True,
+            waiting_signs=EMERGENCY_SIGNS,
+        )
+        self._repos.history.save_report(report)
+        return report
 
     def answer_question(
         self, user_id: UUID, session_hash: str, report_id: UUID, has_sign: bool

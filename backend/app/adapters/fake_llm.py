@@ -5,7 +5,8 @@ import json
 import re
 from typing import ClassVar
 
-from app.domain.reaction_rules import KEYWORDS, Onset, Symptom
+from app.domain.reaction_rules import Onset, Symptom
+from app.domain.warning_words import keyword_signs
 from app.services.ports import (
     AgentRequest,
     AgentTurn,
@@ -73,7 +74,7 @@ class FakeLlm:
         self._check()
         text = request.message.casefold()
         symptoms = tuple(s.value for s, words in _SYMPTOM_WORDS.items() if _has(text, words))
-        signs = tuple(sign for sign, words in KEYWORDS.items() if _has(text, words))
+        signs = keyword_signs(text)
         onset = next((o.value for o, words in _ONSET_WORDS.items() if _has(text, words)), None)
         matches = [
             item_id

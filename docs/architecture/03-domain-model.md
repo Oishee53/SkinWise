@@ -55,7 +55,7 @@ erDiagram
 3. A recommendation points only to a product with parsed ingredients that are within the age limits.
 4. A user has at most one routine item in `PATCH_TESTING`, and gets one new product at a time (R-ONE-01).
 5. A product with a saved reaction is never suggested (R-HIST-01). No product with hydroquinone is ever suggested (R-HQ-01).
-6. Deleting a user deletes every row that belongs to them.
+6. Deleting a user deletes every row that belongs to them. Their AI calls stay in the count for the daily limit (job, result and time), without saying whose they were.
 
 ## Routine item changes
 

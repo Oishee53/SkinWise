@@ -15,26 +15,32 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.domain.agent_checks import MAX_SHOWN, invented_claim
+from app.domain.how_to_use import InUse, how_to_text
 from app.domain.ingredient_explainer import explain
 from app.domain.ingredient_parser import normalise_name
-from app.domain.product import Product, clean_text, normalise_product_name
+from app.domain.product import Product, clean_text
 from app.domain.product_filters import price_order
+from app.domain.product_search import names_in
 from app.domain.records import RoutineItem
+from app.domain.routine_item_rules import RoutineStatus
 from app.domain.routine_rules import SEARCHABLE_CATEGORIES, Category
 from app.domain.safety_outcome import StoredAssessment
 from app.reference.product_reviews import notes_for
 from app.services.ports import Repos, ToolCall, ToolSpec
 from app.services.refusal import Refused
-from app.services.routine_context import COUNTED
+from app.services.routine_context import COUNTED, entry_of_item
 from app.services.routine_service import RoutineService
 from app.services.search_service import SearchService, SearchView
 from app.services.shortlist_steps import pool_for_ai, skin_payload
 
 FOUND = 5
 INGREDIENTS_SENT = 6
-_SIZE = re.compile(r"( \d+)* ?(ml|g)$")
 _SENTENCE = re.compile(r"(?<=[.!?;])\s+")
 _ABOUT_REVIEWS = re.compile(r"complain|review|buyers?", re.IGNORECASE)
+_NO_REVIEWS = re.compile(
+    r"\bno (buyer |customer )?reviews?\b|\bnot? have (any )?(buyer )?reviews?\b"
+)
+_SAYS_MORE = re.compile(r"\b(but|though|although|while|however)\b|;", re.IGNORECASE)
 
 
 class _Args(BaseModel):
@@ -57,10 +63,14 @@ class CheckArgs(_Args):
     name: str = Field(default="", max_length=100)
 
 
+class HowToArgs(_Args):
+    product_number: int = Field(default=0, ge=0)  # 0: the products the user already has
+
+
 class AnswerArgs(_Args):
     text: str
     product_numbers: list[int] = Field(default_factory=list)
-    topic: Literal["products", "reaction", "health"] = "products"
+    topic: Literal["products", "emergency", "reaction", "health"] = "products"
 
 
 def _spec(name: str, description: str, args: type[_Args]) -> ToolSpec:
@@ -99,6 +109,13 @@ TOOLS = (
         CheckArgs,
     ),
     _spec(
+        "how_to_use",
+        "Shows the user our fixed rules on how, when, how often and in what order to use products, "
+        "and ends your work. product_number: a product from find_products or check_product. Leave "
+        "it out for the products the user already has.",
+        HowToArgs,
+    ),
+    _spec(
         "build_routine",
         "Build a complete new routine. Only if the user asks for a whole routine.",
         NoArgs,
@@ -129,8 +146,10 @@ class AgentTools:
         self.offered: dict[int, Offered] = {}
         self._not_offered: list[Product] = []  # looked up by name, but it may not be suggested
         self.last_found: list[int] = []
+        self._asked_about: list[int] = []  # looked up by name, and it may be suggested
         self.steps: list[str] = []  # what the user sees under "What I did"
         self.plan: SearchView | None = None
+        self.how_to: tuple[str, list[int]] | None = None  # the fixed text and its cards
 
     def run(self, call: ToolCall) -> str:
         try:
@@ -146,6 +165,7 @@ class AgentTools:
             "look_at_my_routine": (NoArgs, self._routine),
             "find_products": (FindArgs, self._find),
             "check_product": (CheckArgs, self._check),
+            "how_to_use": (HowToArgs, self._how_to),
             "build_routine": (NoArgs, self._build),
         }
         if call.name not in runs:
@@ -258,6 +278,7 @@ class AgentTools:
                 result = {"found": True, "name": name, "can_suggest": False, "note": note}
                 return result | _reviews(product)
             number = self._number(product, None)
+            self._asked_about.append(number)
         else:
             raise ToolProblem("Give a product_number or a name.")
         known = [e for e in explain(product.ingredients or (), ()) if e.known][:INGREDIENTS_SENT]
@@ -267,20 +288,27 @@ class AgentTools:
             "name": clean_text(product.display_name, 100),
             "price_bdt": product.price_bdt,
             "can_suggest": True,
-            "fits_routine": True,
+            "note": "It passed every check for this user and fits the budget and the routine.",
             **_reviews(product),
             "ingredients": {clean_text(e.label_name, 60): e.does for e in known},
         }
 
     def named_in(self, text: str) -> list[int]:
         """The products an answer names without giving their numbers."""
-        said = normalise_product_name(text)
-        named: dict[UUID, int] = {}
+        numbers: dict[UUID, int] = {}
         for number, offer in self.offered.items():
-            name = _SIZE.sub("", normalise_product_name(offer.product.display_name))
-            if name and name in said:
-                named.setdefault(offer.product.id, number)
-        return list(named.values())[:MAX_SHOWN]
+            numbers.setdefault(offer.product.id, number)
+        products = {offer.product.id: offer.product for offer in self.offered.values()}
+        named = {product.id for product in names_in(text, list(products.values()))}
+        return [number for id_, number in numbers.items() if id_ in named][:MAX_SHOWN]
+
+    def with_named(self, numbers: list[int], text: str) -> list[int]:
+        """The cards the AI asked for, then the other products its answer names, then those the
+        user asked about: the AI often shortens their names."""
+        cards: dict[UUID, int] = {}
+        for number in [*numbers, *self.named_in(text), *self._asked_about]:
+            cards.setdefault(self.offered[number].product.id, number)
+        return list(cards.values())[:MAX_SHOWN]
 
     def invented(self, text: str, numbers: list[int]) -> str | None:
         """What the answer says about products that their shop data and reviews do not say."""
@@ -302,18 +330,63 @@ class AgentTools:
             f" We do not suggest {names} to you now: it did not pass your checks." if names else ""
         )
 
-    def review_note(self, text: str, numbers: list[int]) -> str:
-        """An answer about complaints must not make "no reviews" sound like praise."""
+    def with_review_note(self, text: str, numbers: list[int]) -> str:
+        """An answer about complaints must not make "no reviews" sound like praise. The note names
+        the products, so a sentence of the AI that only says the same is left out."""
         if not _ABOUT_REVIEWS.search(text):
-            return ""
+            return text
         products = [self.offered[number].product for number in numbers]
         silent = [p.display_name for p in products if not notes_for(p.source_url)]
-        return f" We have no buyer reviews for: {', '.join(silent)}." if silent else ""
+        if not silent:
+            return text
+        kept = [
+            sentence
+            for sentence in _SENTENCE.split(text)
+            if not _NO_REVIEWS.search(sentence.lower()) or _SAYS_MORE.search(sentence)
+        ]
+        return " ".join([*kept, f"We have no buyer reviews for: {', '.join(silent)}."])
 
     def _offer(self, number: int) -> Offered:
         if number not in self.offered:
             raise ToolProblem("No product has this number. Use find_products first.")
         return self.offered[number]
+
+    def _how_to(self, args: HowToArgs) -> dict[str, Any]:
+        """Code writes the whole answer. It may hold "ask your doctor" (R-CUR-01), which follows
+        from a safety answer, so the AI never sees the text (D-05)."""
+        if args.product_number:
+            product = self._offer(args.product_number).product
+            name = clean_text(product.display_name, 100)
+            text = how_to_text([InUse(name, product.category, product.tags, new=True)], ())
+            self.how_to = (text, [args.product_number])
+        else:
+            view = RoutineService(self._repos).view(self._user_id)
+            warned = {warning.item_id for warning in view.warnings}
+            entries = [
+                (item, entry_of_item(item, view.products))
+                for item in view.items
+                if item.status in COUNTED
+            ]
+            used = [
+                InUse(
+                    clean_text(entry.label, 100),
+                    entry.category,
+                    entry.tags,
+                    known=entry.known,
+                    ask_doctor=entry.id in warned,
+                    patch_testing=item.status is RoutineStatus.PATCH_TESTING,
+                )
+                for item, entry in entries
+            ]
+            problems = [
+                reason
+                for found in view.check.findings
+                if not warned.intersection(found.item_ids)
+                for reason in found.reasons
+            ]
+            self.how_to = (how_to_text(used, problems), [])
+        self.steps.append("Looked up our rules for using products")
+        return {"done": True}
 
     def _build(self, _: NoArgs) -> dict[str, Any]:
         self.plan = self._searches.scratch_search(self._user_id, self._assessment)

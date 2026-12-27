@@ -123,7 +123,7 @@ Exclusion rules never depend on the C5 explanation table. Their names and synony
 | Risk | Guardrail |
 |---|---|
 | AI recommends an unsafe product | It only sees products that passed the code filters; unknown ids are rejected |
-| Instructions hidden in a product page or user text | Passed as data in a separate field; no tools are given to the model; output must fit a schema |
+| Instructions hidden in a product page or user text | Passed as data in a separate field; the jobs get no tools and must fit a schema. The agent (D-34) has only fixed tools that read, and it cannot choose or start a product; code checks every answer |
 | Typed text mentions a warning sign | A code keyword list runs on the reaction message first. A hit asks the explicit yes/no safety question at once, before any AI call; the AI also looks after a "no", or when there was no hit. Neither can clear a flag. Until the question is answered the safety gate fails. The keyword check works when the AI is down |
 | AI misreads a reaction message | Output is limited to fixed sets and to ids of the user's own routine items; the app shows what it recorded, with Change and Delete; unclear means the user picks |
 | User types instructions into the reaction chat | The only possible output is a reaction record. The AI cannot change the profile, allergies, safety answers or results, and writes nothing the user sees |
@@ -143,7 +143,7 @@ Exclusion rules never depend on the C5 explanation table. Their names and synony
 | Input | Pydantic validation; free text capped at 500 characters |
 | Rendering | React escaping; no raw HTML from scraped or AI text |
 | Outbound fetches | `https` to exactly `skinnora.com` or `www.skinnora.com`, no credentials or other port; every redirect hop is checked; 2 MB and 10 seconds at most; no user-supplied URLs. The same check applies before a link is stored or shown |
-| AI spend | Per user 30 AI calls an hour; `AI_DAILY_CALL_LIMIT` for the whole app (default 200); `max_tokens` per job; a spend limit set by the owner in the Claude Console |
+| AI spend | Per user 30 AI calls an hour; `AI_DAILY_CALL_LIMIT` for the whole app (default 200); `max_tokens` per job; with Claude, a spend limit set by the owner in the Console |
 | Network | The web port is bound to `127.0.0.1`; the API port is not published |
 | Error logs | SQL parameters hidden; database and validation errors log type and place only; rejected input is not echoed; AI SDK debug logging off |
 | Secrets | `.env` only, never committed; no keys in images or logs |
@@ -154,8 +154,9 @@ Exclusion rules never depend on the C5 explanation table. Their names and synony
 - Test data only. No real users until the legal questions (19, 20) are answered.
 - Safety answers stay in our database and are not sent to the AI.
 - Skin details, goals, climate and ingredient names **are** sent to the AI.
-- The typed reaction message and the names of the user's routine products **are also** sent to the AI (D-22). The message is health data and may contain anything the user writes; the screen says so before sending. No other typed text is sent.
-- No health data in logs. Users can delete their account and all data.
+- The typed reaction message and the names of the user's routine products **are also** sent to the AI (D-22). The message is health data and may contain anything the user writes; the screen says so before sending.
+- Questions to "Ask SkinWise" **are also** sent to the AI (D-34). Messages with health words or warning signs are stopped by code first, but a word list cannot catch everything: allergies typed there still reach the AI.
+- No health data in logs. Users can delete their account and all data; only the number of AI calls stays, without an owner.
 - Reporting a reaction saves it: there is no separate "save" button (D-14). The screen says so **before** the user sends it, and every report can be deleted. Deleting a report lets the product be suggested again, except after a red flag (R-HIST-01). Check-in details are saved the same way.
 - The user's current routine is stored and can be deleted.
 - Ingredient risk notes are information with a source, not a safety score. EWG-style scores never decide what is excluded.

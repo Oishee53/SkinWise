@@ -424,6 +424,10 @@ nav button[type="button"][aria-current="page"] {
 
 /* Ask SkinWise */
 
+.lines {
+  white-space: pre-line;
+}
+
 .turns {
   margin: 0;
   padding: 0;

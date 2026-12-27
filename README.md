@@ -33,4 +33,10 @@ Load the products now, and again **every week** (prices older than 7 days are no
 docker compose exec api python -m app.seed
 ```
 
+Test the agent with 25 fixed questions to the real AI. It prints a score:
+
+```powershell
+docker compose exec -T api python -u -m app.exam
+```
+
 Docs: [`docs/architecture/README.md`](docs/architecture/README.md)

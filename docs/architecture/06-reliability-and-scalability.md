@@ -12,6 +12,7 @@
 | AI time-out, error, refusal or invalid output on a `shortlist`, or the AI call limit is reached | That category is ordered by price, lowest first; the other categories carry on | Banner: "AI explanation is unavailable" |
 | Same on `compose_routine`, or its routine fails the check twice | Code picks the cheapest compatible product per category | Banner: "Routine chosen without AI" |
 | AI time-out, error, refusal, invalid output or call limit on a reaction message | The message is already saved; the user picks product and symptoms from lists | "We could not read your message. Please pick below" |
+| The agent gets no usable AI answer, or a limit is reached | It stops after 6 calls, 60 seconds or 2 failures | What it found so far, or "I cannot answer right now" and the normal search |
 | No compatible product for one category | The routine is returned with that place empty | Which category, and why |
 | Nothing passes the filters | Status `NO_MATCH` | "No safe match within your limits"; suggest changing budget or category only, never an allergy or safety limit |
 | Double click or two tabs | The database allows one `PATCH_TESTING` item per user; a check-in is answered once; buttons disable while sending | "Already in progress" |
@@ -34,6 +35,7 @@ Version 1 is a prototype on one machine, tested by the owner on a few test accou
 | Outbound request rate to Skinnora | 1 per second |
 | AI calls in one search | 1 for replace; up to 6 from scratch |
 | AI calls for one reaction message | 1 |
-| AI calls | 30 per user per hour; 200 per day for the app |
+| AI calls | 30 per user per hour; `AI_DAILY_CALL_LIMIT` per day for the app (90 with Groq, whose free plan allows about 100). Calls of deleted accounts still count |
+| AI calls for one question to the agent | 6 |
 
 If it grows later: add a scheduled catalogue refresh, move searches to a worker with a queue, run several API instances. None of that is built now.

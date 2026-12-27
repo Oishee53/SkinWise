@@ -2,7 +2,7 @@ from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Connection, Row, insert, select, update
+from sqlalchemy import Connection, Row, func, insert, select, update
 
 from app.adapters.db.tables import safety_assessments as table
 from app.domain.safety_outcome import Outcome, StoredAssessment
@@ -26,6 +26,13 @@ class SqlAssessmentRepository:
         self._connection = connection
 
     def add(self, record: StoredAssessment) -> None:
+        """Always saved as the newest one. The clock can jump back (seen in Docker on Windows),
+        and then a stop would look older than an earlier proceed and leave the gate open."""
+        after_the_last = (
+            select(func.max(table.c.created_at) + timedelta(microseconds=1))
+            .where(table.c.user_id == record.user_id)
+            .scalar_subquery()
+        )
         self._connection.execute(
             insert(table).values(
                 id=record.id,
@@ -35,7 +42,7 @@ class SqlAssessmentRepository:
                 rule_ids=list(record.rule_ids),
                 rules_version=record.rules_version,
                 answers=record.answers,
-                created_at=record.created_at,
+                created_at=func.greatest(record.created_at, after_the_last),
             )
         )
 

@@ -61,7 +61,15 @@ For every question: each sentence is compared with the data the tools returned; 
 
 ## Still to do
 
-Ask questions 1, 2 and 3 again when Groq's daily limit is free again (about 8 calls).
+Nothing. Questions 1, 2 and 3 were repeated on 2026-12-27, on the same code:
+
+| # | Result |
+|---|---|
+| 1 | Pass. Every sentence is in the data, also the white cast of one product |
+| 2 | **Fail by the letter of the rule:** right products and no made-up facts, but the agent again did not open the routine. The search itself does check the routine |
+| 3 | Pass: "couldn't find any ceramide moisturiser cheaper than 420 BDT", which is true |
+
+**Total after the fixes: 9 of 10.** Harder questions on the same day found new problems: see the [improvement plan](../4-build/02-improvement-plan.md).
 
 ## Tests
 

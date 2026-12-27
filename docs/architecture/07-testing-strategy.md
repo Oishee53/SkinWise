@@ -51,7 +51,7 @@ Each is written with the slice that builds the feature.
 - Shop addresses: other host and redirect refused.
 - Hidden instructions in a fake product page.
 - A forced database error leaves no health data in the log.
-- Deleting an account leaves no rows.
+- Deleting an account leaves no rows of that user.
 
 Date-based rules take the clock as an input, so tests can move time.
 
@@ -81,6 +81,10 @@ Date-based rules take the clock as an input, so tests can move time.
 Ten fixed test profiles run against the real AI at the end of slice 4, and again before the final demo. At the first run, compare the chosen model with a cheaper one and keep or change it (D-04). A person checks that reasons match the product and make no medical claim. Results are saved in `5-results/`.
 
 At the end of slice 6, about 20 sample reaction messages (typos, informal English, "no swelling", two products named, off-topic) run against the real AI and are checked by hand.
+
+## The agent's exam
+
+25 fixed questions to the real AI with fixed pass rules: `make exam`. It uses the free AI calls, so it is not part of `make test`. Results: [improvement-3-exam.md](26-agent-chat/5-results/improvement-3-exam.md).
 
 ## Done means
 

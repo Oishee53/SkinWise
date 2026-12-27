@@ -54,7 +54,7 @@ Build in the order A, B, C, D: each needs the one before. The shared design (flo
 
 ## Next
 
-- A real agent, "Ask SkinWise": [plan](26-agent-chat/4-build/01-plan.md). Built: [step 1, the agent](26-agent-chat/5-results/step-1.md) and [step 2, the page](26-agent-chat/5-results/step-2.md). [Step 3](26-agent-chat/5-results/step-3.md) asked 10 fixed questions: 4 passed, 7 after fixes; 3 still have to be repeated.
+- A real agent, "Ask SkinWise": [plan](26-agent-chat/4-build/01-plan.md). Built: [step 1, the agent](26-agent-chat/5-results/step-1.md) and [step 2, the page](26-agent-chat/5-results/step-2.md). [Step 3](26-agent-chat/5-results/step-3.md) asked 10 fixed questions: 4 passed at first, 9 after fixes. [Improvement plan](26-agent-chat/4-build/02-improvement-plan.md): [step 1, safety messages](26-agent-chat/5-results/improvement-1-safety.md) and [step 2, better answers](26-agent-chat/5-results/improvement-2-answers.md) are built; [step 3, the exam](26-agent-chat/5-results/improvement-3-exam.md) is built but not fully run; [step 4, ready to show](26-agent-chat/5-results/improvement-4-ready-to-show.md) is done except the product reload on 30 December.
 - Owner: reload the shop products every week, and click through the SkincareBD links once.
 - No medical, supervisor or code review will be done (D-32). The safety rules stay on and stay marked as drafts.
 - Owner: walk the full loop by hand (D-13).
@@ -72,5 +72,6 @@ Build in the order A, B, C, D: each needs the one before. The shared design (flo
 | [`08-implementation-roadmap.md`](08-implementation-roadmap.md) | Slices, order, dependencies, time | Draft |
 | [`09-safety-sources.md`](09-safety-sources.md) | Web sources behind each safety rule, and where they disagree | Draft, not clinically reviewed |
 | `13-coding-standards.md` | How code is written | Done |
+| [`27-demo-script.md`](27-demo-script.md) | How to show the app in 10 minutes | Done |
 
 Each feature gets its own folder `NN-feature-name/` with `1-discovery/`, `2-design/`, `3-decisions/`, `4-build/` and `5-results/`.

@@ -1,6 +1,6 @@
 # A real agent: the SkinWise chat
 
-Date: 2026-12-24. Status: **approved by the owner 2026-12-24. All three steps are done:** results of [step 1](../5-results/step-1.md), [step 2](../5-results/step-2.md) and [step 3](../5-results/step-3.md). Questions 1, 2 and 3 of step 3 still have to be repeated.
+Date: 2026-12-24. Status: **approved by the owner 2026-12-24. All three steps are done:** results of [step 1](../5-results/step-1.md), [step 2](../5-results/step-2.md) and [step 3](../5-results/step-3.md). What to improve next: [02-improvement-plan.md](02-improvement-plan.md).
 
 ## Why
 

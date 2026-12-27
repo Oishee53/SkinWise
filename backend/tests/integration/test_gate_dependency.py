@@ -149,3 +149,56 @@ def test_another_users_proceed_does_not_open_the_gate(guarded_app: FastAPI) -> N
 
     assert refused(bo)
     assert not refused(ana)
+
+
+# The clock of Docker on Windows can jump back (185 seconds seen on 2026-12-27).
+
+
+def clock_jumped_back(app: FastAPI) -> None:
+    """As if everything saved so far was saved by a clock that ran three minutes ahead."""
+    with app.state.engine.begin() as connection:
+        connection.execute(
+            text("UPDATE safety_assessments SET created_at = created_at + interval '185 seconds'")
+        )
+
+
+def test_a_reaction_stop_closes_the_gate_also_after_the_clock_jumped_back(
+    guarded_app: FastAPI,
+) -> None:
+    client = log_in(guarded_app, register=True)
+    client.post("/api/safety/assessments", json=answers())
+    clock_jumped_back(guarded_app)
+
+    stop = client.post("/api/reactions", json={"warning_sign": "breathing"})
+
+    assert stop.json()["stop"]["outcome"] == "EMERGENCY"
+    assert refused(client)
+
+
+def test_the_last_safety_check_counts_also_after_the_clock_jumped_back(
+    guarded_app: FastAPI,
+) -> None:
+    client = log_in(guarded_app, register=True)
+    client.post("/api/safety/assessments", json=answers())
+    clock_jumped_back(guarded_app)
+
+    client.post("/api/safety/assessments", json=answers(WarningSign.CHANGED_MOLE))
+    assert refused(client)
+    client.post("/api/safety/assessments", json=answers(WarningSign.FACE_SWELLING))
+    assert refused(client)
+    client.post("/api/safety/assessments", json=answers())
+    assert not refused(client)
+
+
+def test_another_users_later_time_does_not_move_this_users_result(guarded_app: FastAPI) -> None:
+    bo = log_in(guarded_app, "bo@example.com", register=True)
+    bo.post("/api/safety/assessments", json=answers())
+    clock_jumped_back(guarded_app)
+    ana = log_in(guarded_app, register=True)
+    ana.post("/api/safety/assessments", json=answers())
+
+    with guarded_app.state.engine.begin() as connection:
+        in_the_future = connection.execute(
+            text("SELECT count(*) FROM safety_assessments WHERE created_at > now()")
+        ).scalar_one()
+    assert in_the_future == 1  # only bo's

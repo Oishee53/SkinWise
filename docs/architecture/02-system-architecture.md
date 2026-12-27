@@ -11,7 +11,7 @@ flowchart LR
   A -->|read and write| DB[(PostgreSQL)]
   M["make seed, run by you"] -->|"fetch product pages"| S[Skinnora]
   M -->|"save products"| DB
-  A -->|"narrow AI jobs"| L[Claude API]
+  A -->|"narrow AI jobs and the agent"| L["Groq (now) or Claude"]
 ```
 
 ## Backend layers
@@ -22,7 +22,7 @@ Dependencies point inward: `api -> services -> domain`. `adapters` are plugged i
 |---|---|---|
 | `domain/` | Safety rules, product filters, routine compatibility rules, ingredient matching. Pure functions. | Standard library only |
 | `services/` | The pipeline and use cases (assess, search, patch test, reaction, check-in) | `domain`, adapter interfaces |
-| `adapters/` | `llm.py` (Claude), `skinnora.py` (fetch and parse), database repositories | Outside libraries |
+| `adapters/` | `groq_llm.py` (Groq), `llm.py` (Claude), `skinnora.py` (fetch and parse), database repositories | Outside libraries |
 | `api/` | Routes, request and response models, auth | `services` |
 
 ## Repo layout
@@ -47,7 +47,7 @@ docs/
 | Backend | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic |
 | Database | PostgreSQL 16 |
 | Frontend | React, TypeScript, Vite, React Router |
-| AI | Anthropic Python SDK |
+| AI | Groq with `openai/gpt-oss-120b` over plain HTTPS (D-33); the Anthropic Python SDK when `LLM_PROVIDER=claude` |
 | Page parsing | BeautifulSoup |
 | Passwords | argon2 |
 | Tests | pytest, Vitest + React Testing Library, Playwright |
@@ -58,7 +58,7 @@ docs/
 | Method and path | Screen | Purpose |
 |---|---|---|
 | `POST /api/auth/register`, `/login`, `/logout` | | Account. Register takes the age band first; under 18 stores nothing. |
-| `GET /api/me`, `DELETE /api/me` | | Current user; delete account and all data |
+| `GET /api/me`, `DELETE /api/me` | | Current user; delete account and all data. Only the number of AI calls stays, without an owner |
 | `GET`, `PUT /api/profile` | A1 | Skin details, goals, climate, allergies, budget |
 | `GET /api/safety/answers/latest` | A1*, A2 | Pre-fill |
 | `POST /api/safety/assessments` | A2, A3 | Answers in, outcome and reasons out |
@@ -71,6 +71,7 @@ docs/
 | `POST /api/exclusions` | C1, D | Never show this product to this user again |
 | `POST /api/reactions` | D1, any time | Save the typed message, check it, read it with the AI, stop the product, return fixed advice or a fixed question |
 | `PATCH /api/reactions/{id}` | D1 | Pick or correct the product and symptoms; answer the safety question |
+| `POST /api/agent/ask` | Ask SkinWise | One question to the agent; the answer, its steps and product cards (D-34) |
 | `GET /api/reactions`, `DELETE /api/reactions/{id}` | History | See and delete past reports |
 | `GET /api/checkins/due`, `POST /api/checkins` | E | Follow-up |
 | `DELETE /api/checkins/{id}/details` | History | Delete the details of one check-in |
@@ -105,7 +106,7 @@ The search runs inside the request; there is no background task, queue or worker
 
 ## AI jobs
 
-All calls go through `adapters/llm.py`. Nothing else imports the SDK.
+All calls go through one adapter, chosen by `LLM_PROVIDER`: `groq_llm.py` (used now, D-33), `llm.py` (Claude, the only file that imports the SDK) or `fake_llm.py` (tests).
 
 | Job | Input sent | Output (validated) |
 |---|---|---|
@@ -117,7 +118,9 @@ All calls go through `adapters/llm.py`. Nothing else imports the SDK.
 
 The jobs above are one call each, with a fixed input and a checked output. The one agent (D-34) picks its own steps, but only from fixed tools: see [26-agent-chat](26-agent-chat/4-build/01-plan.md).
 
-### Call settings
+### Call settings (Claude)
+
+These are for `LLM_PROVIDER=claude`. With Groq: `GROQ_MODEL`, low effort, at most 1,500 output tokens (700 for an agent step), no retry inside the adapter.
 
 | Setting | Value |
 |---|---|

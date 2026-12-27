@@ -195,7 +195,8 @@ ai_calls = Table(
     "ai_calls",
     metadata,
     Column("id", Uuid, primary_key=True),
-    Column("user_id", Uuid, ForeignKey("users.id", ondelete="CASCADE")),
+    # SET NULL: a deleted account's calls still count for the daily limit, without an owner.
+    Column("user_id", Uuid, ForeignKey("users.id", ondelete="SET NULL")),
     Column("job", Text, nullable=False),
     Column("outcome", Text, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),

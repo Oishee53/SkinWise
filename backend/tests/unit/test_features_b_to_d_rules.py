@@ -17,7 +17,7 @@ from app.domain.ingredient_matcher import avoid_hits, tags_for
 from app.domain.ingredient_parser import ListTooLong, parse_list
 from app.domain.product import Product
 from app.domain.product_filters import Constraints, Rejection, price_order, rejection
-from app.domain.reaction_rules import keyword_signs, strongest_rule
+from app.domain.reaction_rules import strongest_rule
 from app.domain.routine_item_rules import (
     CheckinAnswer,
     NextStep,
@@ -41,6 +41,7 @@ from app.domain.routine_rules import (
 from app.domain.safety_outcome import Exclusions, IngredientTag
 from app.domain.skin_profile import Concern
 from app.domain.url_guard import is_allowed_url
+from app.domain.warning_words import keyword_signs
 from app.services.ports import LlmUnavailable, ReactionReadRequest
 
 NOW = datetime(2026, 12, 20, 9, 0, tzinfo=UTC)

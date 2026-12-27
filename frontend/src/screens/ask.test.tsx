@@ -225,6 +225,23 @@ test("if the question cannot be loaded, the warning-sign page opens instead", as
   expect(await screen.findByRole("heading", { name: "Having a reaction?" })).toBeDefined();
 });
 
+test.each(["answer", "unavailable", "reaction", "health", "partial"])(
+  "a %s reply without products says where to go in an emergency",
+  async (kind) => {
+    showApp({ "POST /api/agent/ask": reply(kind, "Some text.") });
+    await ask("something");
+    expect(await screen.findByText("Some text.")).toBeDefined();
+    expect(screen.getByText(/go to the nearest hospital emergency department now/)).toBeDefined();
+  },
+);
+
+test("a reply with products does not repeat the emergency line", async () => {
+  showApp({ "POST /api/agent/ask": ANSWER });
+  await ask("something");
+  expect(await screen.findByText("This cleanser fits your budget.")).toBeDefined();
+  expect(screen.queryByText(/nearest hospital emergency department/)).toBeNull();
+});
+
 test.each([
   ["reaction", "Report a reaction", "Having a reaction?"],
   ["health", "Open the safety check", "Safety check"],

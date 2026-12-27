@@ -3,12 +3,13 @@ it, and whether the agent's answer may be shown. DRAFT word lists, like the reac
 """
 
 import re
+import unicodedata
 from collections.abc import Collection, Sequence
 from enum import StrEnum
 
 from app.domain.ai_checks import has_link
 from app.domain.korean_brands import brand_in_name
-from app.domain.reaction_rules import keyword_signs
+from app.domain.warning_words import keyword_signs, plain_words
 
 MAX_ANSWER = 600
 MAX_SHOWN = 3
@@ -24,20 +25,59 @@ class Route(StrEnum):
 _REACTION = re.compile(
     r"\b(rash(es)?|hives|itch\w*|sting(s|ing)?|stung|burn(s|ed|ing|t)?|irritated|reaction)\b"
 )
+_GAP = r"(?:[^ .]+ ){0,3}"
 _HEALTH = re.compile(
-    r"pregnan|breast ?feed|\b(have|having|expecting|trying for) (a|our|my|another)( first)? baby\b"
-    r"(?! (sun|cream|lotion|cleanser|soap|oil|skin|product|shampoo))"
-    r"|\bdue date\b|trimester|\bnursing\b|isotretinoin|accutane|tretinoin"
-    r"|eczema|rosacea|psoriasis|dermatitis|melasma|prescri|steroid|\blaser\b|chemical peel"
-    r"|\bmy (doctor|dermatologist)\b"
+    unicodedata.normalize(
+        "NFC",
+        r"pregn|breast ?feed"
+        r"|\b(have|having|expecting|trying for) (a|our|my|another)( first)? baby\b"
+        r"(?! (sun|cream|lotion|cleanser|soap|oil|skin|product|shampoo))"
+        r"|\bdue date\b|trimester|\bnursing\b|\blactating\b|\bconceiv|\bivf\b"
+        r"|\bcarrying (?:a|our|my) baby\b|\bbaby on the way\b"
+        r"|\bgave birth\b|\bbirth control\b|\bcontracepti"
+        r"|\bperiod is late\b|\bmissed (?:my|a) period\b|\bmiscarr"
+        r"|\bexpecting (?:in|soon|twins)\b|\b(?:weeks?|months?) along\b"
+        r"|isotretinoin|accutane|tretinoin|adapalene"
+        r"|eczema|rosacea|psoriasis|dermatitis|melasma|prescri|steroid|\blaser\b|chemical peel"
+        rf"|\bmicroneedl|\b(?:had|got|did) {_GAP}peel\b(?! off)"
+        r"|\bmy (?:skin )?(?:doctor|dermatologist)\b|\bsurgery\b|\blupus\b"
+        r"|\bdiabet|\bblood (?:thinner|pressure|sugar)|\bhigh sugar\b|\bbp\b|thyroid"
+        r"|\basthma|\bcancer\b|\bchemo|\bhepatitis|\barthritis|\bvitiligo|\bbotox\b|\bstitches\b"
+        r"|\bepilep|\b(?:heart|kidneys?|liver) (?:are bad|is bad|disease|condition|problem|patient)"
+        r"|\bpcos\b"
+        r"|\bantibiotic|\binsulin\b|\bwarfarin\b"
+        rf"|\b(?:take|taking|on) {_GAP}(?:medicines?|medications?|pills|tablets)\b"
+        # Bangla in English letters
+        r"|\bg[ao]rb?[vb]h?o|\bbacc?h?c?ha (?:hobe|hoibe|nite|nib|neo)|\bbuker dudh"
+        r"|\bpete? (?:e )?bacc?h?c?ha"
+        r"|\bda[ck]+tar\b|\b(?:sugar|pressure) (?:ache|high|besi|beshi)\b|\bhigh pressure\b"
+        r"|\bd[ai]+a?b[ei]t|\brokto patla|\bhapani"
+        rf"|\bo?u?(?:sh?|s)udh {_GAP}(?:kha[iy]?|khac\w*|nei|nicc?h\w*|chol\w*)\b"
+        # Bangla
+        r"|গর্ভ|প্রেগন|অন্তঃসত্ত|(?:বাচ্চা|সন্তান) (?:হবে|নিতে|নেও|নিব|নিচ্ছি)|বুকের দুধ|মা হতে"
+        r"|(?:কিডনি|হার্ট|লিভার)[^ .]* (?:রোগ|সমস্যা)"
+        r"|ডায়াবে|থাইরয়েড|ইনসুলিন|রক্ত পাতলা|রক্তচাপ|প্রেশার|হাঁপানি|একজিমা|সোরিয়াসিস"
+        rf"|(?:আমার|আমাকে) ডাক্তার|ডাক্তার[^ .]* {_GAP}(?:দিয়ে|দিছ|দেয়|বলে)"
+        rf"|(?:ওষুধ|ঔষধ) {_GAP}(?:খাই|খাচ্ছি|নিই|নিচ্ছি|চলছে)",
+    )
+)
+
+
+# A question about a product, or "does not sting", is not a reaction.
+_NOT_A_REACTION = re.compile(
+    r"(?<!why )\b(?:does|do|will|would|can|could) (?:(?!my |i |me )[^ .]+ ){1,5}"
+    r"(?:sting|burn|itch|irritate)\b"
+    r"|\b(?:does not|doesn't|don't|do not|won't|will not|never|without|non) "
+    r"(?:sting|burn|itch)(?:s|ing)?\b"
+    r"|\banti itch\b|\bburnt (?:orange|red|brown)\b"
 )
 
 
 def route(message: str) -> Route:
-    text = message.casefold()
+    text = plain_words(message)
     if keyword_signs(message):
         return Route.WARNING_SIGN
-    if _REACTION.search(text):
+    if _REACTION.search(_NOT_A_REACTION.sub(" . ", text)):
         return Route.REACTION
     if _HEALTH.search(text):
         return Route.HEALTH
@@ -49,6 +89,17 @@ _MEDICAL = re.compile(
     r"|breast ?feed|medically|clinically"
     r"|\b(doctor|dermatologist)s?[ -](approved|recommended|tested)"
     r"|(completely|totally|perfectly|100%) safe|\bsafe (for|to|with|during)\b",
+    re.IGNORECASE,
+)
+
+
+# Instructions come from how_to_use, which code writes from our own rules.
+_USAGE = re.compile(
+    r"\b(once|twice|thrice|(one|two|three|\d+)([- ](to )?\d+)? times) (a |per |every )?"
+    r"(day|daily|week|weekly|night|month)\b"
+    r"|\bevery (other |second |third |single )?(day|night|morning|evening)\b"
+    r"|\b(use|apply|put|wear)\b.*\b(daily|nightly|before|after|first|last|at night"
+    r"|(in the|each) (morning|evening))\b",
     re.IGNORECASE,
 )
 
@@ -128,6 +179,8 @@ def answer_problem(
         return "Do not write a link."
     if _MEDICAL.search(text):
         return "Do not make a medical or safety claim. Describe the product only."
+    if any(map(_USAGE.search, re.split(r"[.!?;\n]", text))):
+        return "Do not write how, when or how often to use a product. Call how_to_use instead."
     if _PRODUCT_NUMBER.search(text):
         return "Do not write product numbers in the text. The user cannot see them: use names."
     if (

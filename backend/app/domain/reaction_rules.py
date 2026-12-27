@@ -1,7 +1,6 @@
-"""Reaction reports (D-14, D-22): fixed sets, the warning signs, fixed advice and the keyword
-check on a typed message. DRAFT wording and keywords: the reviewer signs both."""
+"""Reaction reports (D-14, D-22): fixed sets, the warning signs and fixed advice. DRAFT wording.
+The keyword check on a typed message is in warning_words.py."""
 
-import re
 from enum import StrEnum
 
 from app.domain.safety_rules import RULES_BY_ID, WARNING_SIGN_RULE, WarningSign
@@ -46,6 +45,14 @@ REACTION_SIGN_LABEL: dict[str, str] = {
     PRODUCT_REACTION: "Blisters where applied, widespread redness, intense itching or severe pain",
 }
 
+# Asked when a message sounds like an emergency but does not say which.
+EMERGENCY_SIGNS: tuple[str, ...] = (
+    WarningSign.FACE_SWELLING.value,
+    WarningSign.BREATHING.value,
+    WarningSign.EYE_INJURY.value,
+    WarningSign.FAINT_WITH_SWELLING.value,
+)
+
 ADVICE: tuple[str, ...] = (
     "Wash the product off and stop using it.",
     "A cool compress or petroleum jelly may soothe the skin.",
@@ -54,93 +61,6 @@ ADVICE: tuple[str, ...] = (
 )
 
 NOT_A_DIAGNOSIS = "This is not a diagnosis."
-
-# DRAFT keyword list (slice 6c). A hit asks the explicit yes/no question; it can never clear a
-# flag, so "no swelling" still asks.
-KEYWORDS: dict[str, tuple[str, ...]] = {
-    WarningSign.FACE_SWELLING.value: (
-        "swell",
-        "swollen",
-        "puffy lip",
-        "tight throat",
-        "throat tight",
-        "throat is closing",
-        "trouble swallowing",
-        "hard to swallow",
-        "tongue",
-    ),
-    WarningSign.BREATHING.value: (
-        "breath",
-        "breathing",
-        "wheez",
-        "blue lips",
-        "lips are blue",
-        "grey lips",
-        "pale lips",
-        "choking",
-    ),
-    WarningSign.EYE_INJURY.value: ("in my eye", "in the eye", "eye hurts", "eye pain", "eyes burn"),
-    WarningSign.FAINT_WITH_SWELLING.value: (
-        "faint",
-        "dizzy",
-        "confused",
-        "passed out",
-        "pass out",
-        "collapsed",
-    ),
-    WarningSign.BLISTERING_RASH.value: (
-        "blister",
-        "peeling",
-        "skin is coming off",
-        "mouth sore",
-        "sores in my mouth",
-        "eye sore",
-        "sores in my eye",
-    ),
-    WarningSign.NON_FADING_RASH.value: (
-        "does not fade",
-        "doesn't fade",
-        "glass test",
-        "purple spots",
-    ),
-    WarningSign.HOT_SWOLLEN_WITH_FEVER.value: (
-        "high temperature",
-        "shivering",
-        "shiver",
-        "chills",
-    ),
-    WarningSign.PAINFUL_SWELLING_OR_FEVER.value: (
-        "pus",
-        "fever",
-        "golden crust",
-        "yellow crust",
-        "hot and painful",
-        "infected",
-        "infection",
-    ),
-    WarningSign.FAST_SPREADING_RASH.value: ("spreading", "spread", "all over"),
-    WarningSign.CHANGED_MOLE.value: ("mole", "bleeding spot"),
-    WarningSign.DEEP_PAINFUL_SPOTS.value: ("cyst", "nodule", "deep painful", "painful lump"),
-    WarningSign.ACNE_NOT_BETTER.value: ("acne not better", "still have acne", "acne is not better"),
-    PRODUCT_REACTION: (
-        "widespread redness",
-        "red all over",
-        "intense itch",
-        "itching badly",
-        "unbearable itch",
-        "severe pain",
-        "very painful",
-        "excruciating",
-    ),
-}
-
-_WORD = re.compile(r"[a-z']+")
-
-
-def keyword_signs(message: str) -> tuple[str, ...]:
-    """The warning signs a message may mention, in the order of REACTION_SIGN_RULE."""
-    text = " ".join(_WORD.findall(message.casefold().replace("’", "'")))
-    return tuple(sign for sign, words in KEYWORDS.items() if any(word in text for word in words))
 
 
 def strongest_rule(signs: list[str]) -> str:

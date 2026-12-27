@@ -8,12 +8,13 @@ Young adults in Bangladesh want a skincare routine but do not see a dermatologis
 
 SkinWise checks safety first with fixed rules, then works on the **whole routine**: the products must suit the person's skin, goal and climate, and must work together. It uses Korean skincare products (Japanese later), explains every ingredient it can with sources, and follows up. It is not a diagnosis tool.
 
-## Two ways in
+## Ways in
 
 | Button | For | What SkinWise does |
 |---|---|---|
 | "I have a routine" | Someone with products they use | Checks them together, then replaces (or adds) one product that fits the rest |
 | "Start from scratch" | No routine, or one with serious problems | Shows a whole routine: cleanser, moisturiser, sunscreen, one targeted product. Products are started one at a time |
+| "Ask SkinWise" (added 2026-12-24, D-34) | Someone with a question in their own words | An AI agent searches, compares and explains, but only with products that passed the same fixed filters |
 
 ## Who version 1 is for
 
@@ -31,7 +32,7 @@ Adults 18 and over, in Bangladesh, with mild everyday skin concerns, who read En
 
 ## Not in version 1
 
-Japanese products (until a shop is found), typing a search request in free text, general skincare chat (the chat records reactions only, D-22), an AI guess at what caused a reaction, teen mode, label photo reading, Bangla, push or email reminders, selling products, deployment.
+Japanese products (until a shop is found), skincare advice in the chat beyond products and our own rules (D-34), an AI guess at what caused a reaction, teen mode, label photo reading, screens in Bangla (the agent understands some Bangla questions but answers in English), push or email reminders, selling products, deployment.
 
 ## Build order (D-18, amended by D-25)
 

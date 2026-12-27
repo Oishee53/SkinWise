@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import insert
 from app.adapters.db.tables import products as table
 from app.adapters.db.tables import reaction_reports, routine_items
 from app.domain.product import Product
+from app.domain.product_search import match_words
 from app.domain.routine_rules import Category
 
 MAX_SEARCH_RESULTS = 10
@@ -58,6 +59,7 @@ class SqlProductRepository:
         return [_to_product(row) for row in rows]
 
     def search_by_name(self, query: str) -> list[Product]:
+        """The exact words first; if nothing has them, the same words in any order."""
         pattern = f"%{_escape_like(query)}%"
         statement = (
             select(table)
@@ -68,7 +70,11 @@ class SqlProductRepository:
             .order_by(table.c.name)
             .limit(MAX_SEARCH_RESULTS)
         )
-        return [_to_product(row) for row in self._connection.execute(statement)]
+        if exact := [_to_product(row) for row in self._connection.execute(statement)]:
+            return exact
+        # A few hundred products: comparing them here is simpler than a search index.
+        everything = [_to_product(row) for row in self._connection.execute(select(table))]
+        return match_words(query, everything)[:MAX_SEARCH_RESULTS]
 
     def has_samples(self) -> bool:
         """Sample products a search could still offer."""

@@ -52,6 +52,16 @@ function earlierLines(turns: Turn[]): EarlierLine[] {
     .slice(-MAX_EARLIER);
 }
 
+/** Fixed text, so that nobody in danger is left with only "I cannot answer". */
+function EmergencyLine() {
+  return (
+    <p className="small">
+      If you have swelling of the face or lips, trouble breathing or an eye injury, go to the
+      nearest hospital emergency department now.
+    </p>
+  );
+}
+
 /** "Ask SkinWise" (feature 26): the agent chooses its steps, the user chooses the product.
  * The chat lives only here: leaving the page forgets it, so no old product stays on offer. */
 export function Ask({ onReaction, onSearch, onStarted, ...exits }: Props) {
@@ -114,16 +124,13 @@ export function Ask({ onReaction, onSearch, onStarted, ...exits }: Props) {
             {error && (
               <>
                 <Problem error={error} {...exits} />
-                <p className="small">
-                  If you have swelling of the face or lips, trouble breathing or an eye injury, go
-                  to the nearest hospital emergency department now.
-                </p>
+                <EmergencyLine />
               </>
             )}
             {reply && (
               <>
                 <div className="card">
-                  <p>{reply.text}</p>
+                  <p className="lines">{reply.text}</p>
                   {reply.kind === "safety_question" && (
                     <button type="button" onClick={exits.onQuestion}>
                       Answer the safety question
@@ -155,6 +162,10 @@ export function Ask({ onReaction, onSearch, onStarted, ...exits }: Props) {
                     </div>
                   )}
                 </div>
+                {reply.kind !== "safety_question" &&
+                  reply.searches.every((search) => search.recommendations.length === 0) && (
+                    <EmergencyLine />
+                  )}
                 {reply.searches.map((search) => (
                   <SearchResults
                     key={search.id}

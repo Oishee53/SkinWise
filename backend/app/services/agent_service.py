@@ -13,6 +13,7 @@ from functools import partial
 from uuid import UUID
 
 from app.domain.agent_checks import Route, answer_problem, plain_text, route
+from app.domain.how_to_use import HOW_TO_START
 from app.domain.safety_outcome import StoredAssessment
 from app.services.agent_tools import (
     ANSWER_TOOL,
@@ -49,12 +50,18 @@ SYSTEM = (
     "You are the SkinWise shopping agent for Korean skincare in Bangladesh. Use the tools to work "
     "on the user's request, one tool at a time, then call give_answer. Rules:\n"
     "- If the user names a product, call check_product with that name first.\n"
-    "- First decide the topic. If the user says their own skin reacted to a product, or mentions "
-    "pregnancy, an illness or medicine, call give_answer at once with topic reaction or health. "
+    "- First decide the topic, in any language. If the user may be in danger now (swelling of the "
+    "face, lips or throat, trouble breathing, feeling faint, something in the eye, or only that "
+    "something is very wrong with them), call "
+    "give_answer at once with topic emergency, also when unsure. If the user says their own "
+    "skin reacted to a product, or mentions pregnancy, an illness or medicine, call "
+    "give_answer at once with topic reaction or health. "
     "What other buyers complain about is topic products.\n"
     "- Say only what the tool results say. Never add texture, finish, smell, free-from or "
     "popularity claims. If the user asks about something the results do not say, write: we have "
     "no information about that.\n"
+    "- How, when, how often or in what order to use products: call how_to_use. Never write "
+    "instructions yourself.\n"
     "- For a cheaper product, set max_price_bdt below the lowest price already shown.\n"
     "- Look at the routine first when the request depends on the user's skin or products.\n"
     "- If a search finds nothing, try again another way (other price, ingredient or type), and "
@@ -85,9 +92,16 @@ HEALTH_TEXT = (
     "Health details are not used in this chat. Please update your safety check: it decides which "
     "products we can show you."
 )
-PLAN_TEXT = "Here is a whole routine. Every product passed your checks and they fit together."
+PLAN_TEXT = (
+    "Here is a whole routine. Every product passed your checks and they fit together. "
+    "Please wait about a minute before your next question: the free AI needs a short break."
+)
 PARTIAL_TEXT = "I could not finish my answer, but these products passed every check."
 UNAVAILABLE_TEXT = "I cannot answer right now. The normal product search still works."
+BUSY_TEXT = (
+    "I cannot answer right now. Please wait about a minute and ask again. The normal product "
+    "search still works."
+)
 QUESTION_TEXT = "Please answer the safety question first."
 
 
@@ -129,9 +143,9 @@ class AgentService:
         text = " ".join(message.split())
         if not text or len(text) > MAX_MESSAGE:
             raise Refused(422, "message_length", "Write 1 to 500 characters.", "Shorten it.")
+        reactions = ReactionService(self._repos, self._assessments, self._ai, self._now)
         where = route(text)
         if where is Route.WARNING_SIGN:
-            reactions = ReactionService(self._repos, self._assessments, self._ai, self._now)
             report = reactions.report_message(user_id, session_hash, text).report
             return AgentResult(
                 AgentKind.SAFETY_QUESTION, QUESTION_TEXT, report_id=report.id if report else None
@@ -149,11 +163,18 @@ class AgentService:
             raise Refused(
                 409, "profile_required", "Please fill in your profile first.", "Open your profile."
             )
-        remembered = tuple(line for line in earlier if route(line.text) is Route.AGENT)
+        remembered = tuple(
+            line
+            for line in earlier
+            if route(line.text) is Route.AGENT and not line.text.startswith(HOW_TO_START)
+        )
         conversation = (*remembered[-MAX_EARLIER:], ChatLine("user", text))
         searches = SearchService(self._repos, self._ai, self._now)
         tools = AgentTools(self._repos, searches, user_id, assessment)
-        return self._work(llm, user_id, assessment, conversation, tools, searches)
+        result = self._work(llm, user_id, assessment, conversation, tools, searches)
+        if result.kind is AgentKind.SAFETY_QUESTION:
+            return replace(result, report_id=reactions.ask_emergency(user_id, text).id)
+        return result
 
     def _work(
         self,
@@ -190,6 +211,11 @@ class AgentService:
                 result = tools.run(call)
                 if tools.plan is not None:
                     return _planned(tools, tools.plan)
+                if tools.how_to is not None:
+                    words, numbers = tools.how_to
+                    views = _offer(searches, user_id, assessment, tools, numbers)
+                    words += tools.not_suggested_note()
+                    return AgentResult(AgentKind.ANSWER, words, tuple(tools.steps), views)
                 steps.append(AgentStep(call, result))
                 continue
             problem: str | None
@@ -198,6 +224,8 @@ class AgentService:
             except ToolProblem as error:
                 problem = UNREADABLE if turn == AgentTurn(None, None) else str(error)
             else:
+                if answer.topic == "emergency":
+                    return AgentResult(AgentKind.SAFETY_QUESTION, QUESTION_TEXT)
                 if answer.topic == "reaction":
                     return AgentResult(AgentKind.REACTION, REACTION_TEXT)
                 if answer.topic == "health":
@@ -210,8 +238,9 @@ class AgentService:
                 problem = answer_problem(words, numbers, tools.offered, known)
                 problem = problem or tools.invented(words, numbers)
                 if problem is None:
+                    numbers = tools.with_named(numbers, words)
                     views = _offer(searches, user_id, assessment, tools, numbers)
-                    words += tools.review_note(words, numbers) + tools.not_suggested_note()
+                    words = tools.with_review_note(words, numbers) + tools.not_suggested_note()
                     return AgentResult(AgentKind.ANSWER, words, tuple(tools.steps), views)
             bad_answers += 1
             if bad_answers > 1:
@@ -219,7 +248,9 @@ class AgentService:
             steps.append(AgentStep(call, json.dumps({"error": problem})))
         found = tools.last_found[:SHOWN_WHEN_UNFINISHED]
         if not found:
-            return AgentResult(AgentKind.UNAVAILABLE, UNAVAILABLE_TEXT, tuple(tools.steps))
+            # Waiting a minute helps when the AI is busy, not when our own limit is used up.
+            text = BUSY_TEXT if self._ai.allowed(user_id, 1) else UNAVAILABLE_TEXT
+            return AgentResult(AgentKind.UNAVAILABLE, text, tuple(tools.steps))
         views = _offer(searches, user_id, assessment, tools, found)
         return AgentResult(AgentKind.PARTIAL, PARTIAL_TEXT, tuple(tools.steps), views)
 
