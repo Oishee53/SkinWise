@@ -2,7 +2,14 @@
 
 import pytest
 
-from app.domain.agent_checks import Route, answer_problem, invented_claim, plain_text, route
+from app.domain.agent_checks import (
+    Route,
+    answer_problem,
+    general_problem,
+    invented_claim,
+    plain_text,
+    route,
+)
 
 
 @pytest.mark.parametrize(
@@ -171,6 +178,11 @@ def problem(text: str, wanted: tuple[int, ...] = (), brands: str = "Round Lab Su
         ("Start with every other night.", (1,), "how_to_use"),
         ("Apply it after your cleanser.", (1,), "how_to_use"),
         ("Put the toner on first, then the cream.", (1,), "how_to_use"),
+        ("You can add any of these after your retinol.", (1,), "how_to_use"),
+        ("A serum added after cleansing and before moisturizer.", (1,), "how_to_use"),
+        ("It is best used before your sunscreen.", (1,), "how_to_use"),
+        ("Layer it at night.", (1,), "how_to_use"),
+        ("Try it in the evening.", (1,), "how_to_use"),
     ],
 )
 def test_an_answer_that_breaks_a_rule_is_not_shown(
@@ -187,10 +199,41 @@ def test_an_answer_that_breaks_a_rule_is_not_shown(
         "First I looked at your routine, then I searched for a cream.",
         "The Daily Sun Cream fits your budget.",
         "You can use it with your serum.",
+        "One buyer who used it said the skin felt dry after cleansing.",
+        "Add a morning sunscreen first: your routine has none.",
+        "Your retinol serum is used in the evening.",
     ],
 )
 def test_an_answer_without_instructions_passes(text: str) -> None:
     assert problem(text, (1,)) == ""
+
+
+PRICES = 'Under 1,500 taka please. {"price_bdt": 420} {"price_bdt": 540}'
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["These are under 600 BDT.", "It costs 421 taka.", "Only ৳ 99.", "Together 1,000 taka."],
+)
+def test_a_price_that_nobody_gave_is_refused(text: str) -> None:
+    assert "price" in problem(text, brands=PRICES)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "They cost 420 and 540 taka.",
+        "Together they cost 960 taka, under your 1500 BDT.",
+        "The 50ml one costs Tk. 420.",
+    ],
+)
+def test_known_prices_and_their_sum_pass(text: str) -> None:
+    assert problem(text, brands=PRICES) == ""
+
+
+@pytest.mark.parametrize("said", ["under 1k", "1 hajar er niche", "১০০০ টাকার মধ্যে"])
+def test_a_price_the_user_wrote_in_another_way_is_known(said: str) -> None:
+    assert problem("These are under 1000 taka.", brands=said) == ""
 
 
 def test_a_good_answer_passes() -> None:
@@ -234,6 +277,82 @@ def test_facts_from_the_data_and_saying_we_do_not_know_are_fine(sentence: str) -
     assert invented_claim(sentence, DATA) is None
 
 
+def test_a_star_before_a_brand_with_a_number_is_taken_out() -> None:
+    assert plain_text("- *3W Clinic Foam*") == "- 3W Clinic Foam"
+
+
+def test_a_list_of_product_numbers_is_taken_out_of_the_text() -> None:
+    assert plain_text("Two fit you.\nproduct_numbers: [1, 2, 3]") == "Two fit you."
+
+
 def test_marks_and_card_numbers_are_taken_out_of_the_text() -> None:
     said = "Missha Cream (420 BDT, product #1) and *Illiyoon* (product 2). **Cards:** 1, 2, 4."
     assert plain_text(said) == "Missha Cream (420 BDT) and Illiyoon."
+
+
+# Feature 30: a message that only has the word "reaction" in it
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "I have no reaction but my face is burning",
+        "I don't have a rash but it itches",
+        "it is not only a rash",
+        "I had no reaction until today",
+        "no reaction at first, now a rash",
+        "I never had a reaction like this",
+        "I haven't had a reaction like this before",
+        "I don't have any reaction to the gel, the cream gave me a rash",
+        "could this serum cause the rash I have",
+        "did the cream cause my rash?",
+        "why do I get a rash",
+        "can it cause a rash like mine",
+        "I have a reaction",
+    ],
+)
+def test_a_denied_word_does_not_hide_a_reaction(message: str) -> None:
+    assert route(message) is Route.REACTION
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "is retinol suitable for me?",
+        "i dont have any reaction.. i just asked can i start retinol with what you suggested?",
+        "I don't have a reaction, can I use vitamin C?",
+        "there is no reaction, I only want to know about retinol",
+        "I am not having any reaction",
+        "it is not a reaction",
+        "I have no rash or itching, what does niacinamide do?",
+        "can retinol cause a rash?",
+        "does vitamin C give a reaction?",
+        "will an acid cause itching",
+    ],
+)
+def test_a_question_without_a_reaction_goes_to_the_agent(message: str) -> None:
+    assert route(message) is Route.AGENT
+
+
+def test_a_denied_reaction_never_hides_a_warning_sign() -> None:
+    assert route("I don't have a reaction but my lips are swollen") is Route.WARNING_SIGN
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Retinol is suitable for you.",
+        "This suits your skin.",
+        "You can use it, it is fine for you.",
+        "COSRX is a good brand for this.",
+        "It treats acne.",
+        "Use it every night.",
+        "It is safe for everyone.",
+    ],
+)
+def test_a_general_answer_may_not_judge_name_a_brand_or_instruct(text: str) -> None:
+    assert general_problem(text) is not None
+
+
+def test_a_general_answer_about_skin_passes() -> None:
+    assert general_problem("Lukewarm water is kinder to skin than hot water.") is None

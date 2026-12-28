@@ -185,6 +185,12 @@ def fit_of(product: Product, needs: Needs) -> Fit:
     return Fit(score, tuple(matches), notes)
 
 
+def amount_of(product: Product, entry: Known) -> int:
+    """0: the product does not have it."""
+    found = _amounts(product).get(entry.name)
+    return found[1] if found else 0
+
+
 def once_only(product: Product) -> frozenset[str]:
     """What one product of a routine is enough for, when there is more than a trace of it and it
     stays on the skin."""

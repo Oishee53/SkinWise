@@ -7,7 +7,7 @@ safety answer, the avoid list or the reason a product is missing (D-05).
 
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 from uuid import UUID
@@ -16,11 +16,27 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.domain.agent_checks import MAX_SHOWN, invented_claim
 from app.domain.compatibility import pair_problems
-from app.domain.concern_fit import NEED_WORDS, fit_of, needs_of
+from app.domain.concern_fit import NEED_WORDS, amount_of, fit_of, needs_of
 from app.domain.how_to_use import InUse, how_to_text
+from app.domain.ingredient_answer import (
+    INGREDIENT_START,
+    SUNSCREEN_FIRST,
+    WITH_SHOWN,
+    Beside,
+    beside_text,
+    fits_text,
+    goal_of,
+    in_use,
+    name_ingredient,
+    needs_sunscreen_first,
+    no_text,
+    options_for,
+    pair_text,
+    reasons_against,
+)
 from app.domain.ingredient_explainer import explain
 from app.domain.ingredient_parser import normalise_name
-from app.domain.product import Product, clean_text
+from app.domain.product import Product, clean_text, normalise_product_name, product_keys
 from app.domain.product_filters import price_order
 from app.domain.product_search import names_in
 from app.domain.records import RoutineItem
@@ -28,16 +44,26 @@ from app.domain.routine_item_rules import RoutineStatus
 from app.domain.routine_rules import SEARCHABLE_CATEGORIES, Category
 from app.domain.safety_outcome import StoredAssessment
 from app.domain.skin_profile import Concern
+from app.reference.concern_knowledge import Known
 from app.reference.product_reviews import notes_for
 from app.services.ports import Repos, ToolCall, ToolSpec
 from app.services.refusal import Refused
-from app.services.routine_context import COUNTED, entry_of_item
+from app.services.routine_context import (
+    COUNTED,
+    entry_of_item,
+    health_of,
+    item_names,
+    products_of,
+)
 from app.services.routine_service import RoutineService
 from app.services.search_service import SearchService, SearchView
 from app.services.shortlist_steps import pool_for_ai, skin_payload
 
 FOUND = 5
 INGREDIENTS_SENT = 6
+OPTIONS_TRIED = 3  # other ingredients looked for in the shop when one is ruled out
+# A leave-on product first: a cleanser is washed off again.
+WITH_IT_IN = (Category.TARGETED, Category.MOISTURISER, Category.SUNSCREEN, Category.CLEANSER)
 _SENTENCE = re.compile(r"(?<=[.!?;])\s+")
 _ABOUT_REVIEWS = re.compile(r"complain|review|buyers?", re.IGNORECASE)
 _NO_REVIEWS = re.compile(
@@ -72,6 +98,7 @@ class FindArgs(_Args):
     ingredient: str = Field(default="", max_length=60)
     concern: _Concern = ""  # empty: the goals in the profile
     replaces: int = Field(default=0, ge=0)  # 0: replaces nothing
+    cheaper: bool = False  # than what the chat showed before
 
 
 class BuildArgs(_Args):
@@ -87,10 +114,16 @@ class HowToArgs(_Args):
     product_number: int = Field(default=0, ge=0)  # 0: the products the user already has
 
 
+class IngredientArgs(_Args):
+    name: str = Field(min_length=1, max_length=60)
+    with_ingredient: str = Field(default="", max_length=60)
+    with_suggested: bool = False
+
+
 class AnswerArgs(_Args):
     text: str
     product_numbers: list[int] = Field(default_factory=list)
-    topic: Literal["products", "emergency", "reaction", "health"] = "products"
+    topic: Literal["products", "general", "emergency", "reaction", "health"] = "products"
 
 
 def _spec(name: str, description: str, args: type[_Args]) -> ToolSpec:
@@ -120,21 +153,34 @@ TOOLS = (
         "other agents rank them by concern and compare them with the user's products. Gives which "
         "ingredient helps with which concern, and what buyers liked and disliked. TARGETED means "
         "serums and treatments. concern: only if the user names one now. ingredient: only "
-        "products with it. replaces: the number of a routine product to replace.",
+        "products with it. replaces: the number of a routine product to replace. "
+        "cheaper: true if the user wants it cheaper than what you showed before.",
         FindArgs,
     ),
     _spec(
         "check_product",
         "Main ingredients, what they do and reviews. Use name when the user names a product, and "
-        "product_number for a product from find_products.",
+        "product_number for a product from find_products. If it gives several, call it again "
+        "with the full name of the one the user means, or add the kind (sunscreen) to the words.",
         CheckArgs,
     ),
     _spec(
         "how_to_use",
         "Shows the user our fixed rules on how, when, how often and in what order to use products, "
-        "and ends your work. product_number: a product from find_products or check_product. Leave "
-        "it out for the products the user already has.",
+        "and ends your work. Only if the user asks how or when to use something. "
+        "product_number: a product from find_products or check_product. Leave "
+        "it out for every product the user already has, also when they name it (my retinol serum).",
         HowToArgs,
+    ),
+    _spec(
+        "check_ingredient",
+        "For a question about an ingredient (retinol, vitamin C, niacinamide): what it does, "
+        "whether it suits the user, whether they can start it, and what it goes with. Not for how, "
+        "when or how often to use something they have: that is how_to_use. Fixed code shows the "
+        'whole answer and ends your work. with_ingredient: a second one, for "can I use these '
+        'together". with_suggested: true when the user asks about it next to the products you '
+        "suggested before.",
+        IngredientArgs,
     ),
     _spec(
         "build_routine",
@@ -158,22 +204,30 @@ class ToolProblem(Exception):
 
 class AgentTools:
     def __init__(
-        self, repos: Repos, searches: SearchService, user_id: UUID, assessment: StoredAssessment
+        self,
+        repos: Repos,
+        searches: SearchService,
+        user_id: UUID,
+        assessment: StoredAssessment,
+        earlier: Sequence[str] = (),
     ) -> None:
         self._repos = repos
         self._searches = searches
         self._user_id = user_id
         self._assessment = assessment
+        self._earlier = earlier  # the chat before this question
         self._done: set[tuple[str, str]] = set()
         self.offered: dict[int, Offered] = {}
         self._not_offered: list[Product] = []  # looked up by name, but it may not be suggested
         self.last_found: list[int] = []
+        self._found: dict[Category, list[int]] = {}  # the newest search of each kind
+        self._sure_how = False  # how_to_use was questioned once
         self._asked_about: list[int] = []  # looked up by name, and it may be suggested
         self.steps: list[str] = []  # what the user sees under "What I did"
         self.plan: SearchView | None = None
         self.goal: Concern | None = None  # the concern named in this question
         self.notes: dict[UUID, str] = {}  # what the compatibility agent found
-        self.how_to: tuple[str, list[int]] | None = None  # the fixed text and its cards
+        self.written: tuple[str, list[int]] | None = None  # a text by code, and its cards
 
     def run(self, call: ToolCall) -> str:
         try:
@@ -190,6 +244,7 @@ class AgentTools:
             "find_products": (FindArgs, self._find),
             "check_product": (CheckArgs, self._check),
             "how_to_use": (HowToArgs, self._how_to),
+            "check_ingredient": (IngredientArgs, self._ingredient),
             "build_routine": (BuildArgs, self._build),
         }
         if call.name not in runs:
@@ -243,8 +298,16 @@ class AgentTools:
         if wanted := normalise_name(args.ingredient):
             passed = [p for p in passed if _has_ingredient(p, wanted)]
         cheapest = price_order(passed)[:MAX_SHOWN]
+        note = "None at that price. These are the cheapest that pass."
+        limit = f" under {args.max_price_bdt} taka" if args.max_price_bdt else ""
         if args.max_price_bdt:
             passed = [p for p in passed if (p.price_bdt or 0) <= args.max_price_bdt]
+        if args.cheaper:
+            lowest = self._lowest_before(category)
+            passed = [p for p in passed if (p.price_bdt or 0) < lowest]
+            cheapest = []  # they were shown already, or cost more
+            note = f"Nothing cheaper than {lowest} taka passes with these words. Say so."
+            limit = f" cheaper than {lowest} taka"
         team_steps: tuple[str, ...] = ()
         shown = cheapest  # nothing at that price: then the price matters most
         if passed:
@@ -255,19 +318,33 @@ class AgentTools:
             team_steps = advice.steps
             shown = pool_for_ai(advice.ordered, FOUND)
         self.last_found = [self._number(p, replaces_id) for p in shown]
-        limit = f" under {args.max_price_bdt} taka" if args.max_price_bdt else ""
+        self._found[category] = self.last_found
         kind = f"{args.category.lower()} products"
         word = f" with {clean_text(args.ingredient, 60)}" if wanted else ""
         self.steps.append(f"Searched {kind}{word}{limit}: {len(passed)} passed every check")
         self.steps += team_steps
-        note = {"note": "None at that price. These are the cheapest that pass."}
         return {
             "passed": len(passed),
-            **(note if shown and not passed else {}),
+            **({"note": note} if not passed and (shown or args.cheaper) else {}),
             "products": [
                 self._short(n, p, wanted) for n, p in zip(self.last_found, shown, strict=True)
             ],
         }
+
+    def _lowest_before(self, category: Category) -> int:
+        """The cheapest product of this kind in the newest answer that named one."""
+        products = self._repos.products.in_category(category)
+        for text in reversed(self._earlier):
+            if prices := [p.price_bdt for p in names_in(text, products) if p.price_bdt]:
+                return min(prices)
+        raise ToolProblem("No product of this kind was shown before. Use max_price_bdt instead.")
+
+    def unfinished(self) -> list[int]:
+        """What to show when the AI gives no answer: the best of each kind it looked for."""
+        kinds = [numbers for numbers in self._found.values() if numbers]
+        if len(kinds) == 1:
+            return kinds[0][:MAX_SHOWN]
+        return [numbers[0] for numbers in kinds][:MAX_SHOWN]
 
     def _number(self, product: Product, replaces_item_id: UUID | None) -> int:
         offer = Offered(product, replaces_item_id)
@@ -320,7 +397,25 @@ class AgentTools:
             if not matches:
                 self.steps.append("Looked for a product by name: not in our catalogue")
                 return {"found": False}
-            product = matches[0]
+            said = normalise_product_name(args.name)
+            exact = [match for match in matches if said in product_keys(match)]
+            # The very words count more than a likely typo: "retinol" also finds "retinal".
+            matches = [
+                match
+                for match in matches
+                if set(said.split()) <= set(normalise_product_name(match.display_name).split())
+            ] or matches
+            if not exact and len({match.category for match in matches}) > 1:
+                return {
+                    "found": True,
+                    "note": "These words fit several kinds of products. Call check_product again "
+                    "with the full name, or add the kind to the words.",
+                    "several": [
+                        {"name": clean_text(m.display_name, 100), "category": m.category.value}
+                        for m in matches
+                    ],
+                }
+            product = (exact or matches)[0]
             passing = (
                 self._searches.find(self._user_id, self._assessment, product.category)
                 if product.category in SEARCHABLE_CATEGORIES
@@ -411,11 +506,19 @@ class AgentTools:
     def _how_to(self, args: HowToArgs) -> dict[str, Any]:
         """Code writes the whole answer. It may hold "ask your doctor" (R-CUR-01), which follows
         from a safety answer, so the AI never sees the text (D-05)."""
+        kinds = {offer.product.category for offer in self.offered.values()}
+        if len(kinds) > 1 and not self._sure_how:  # it would end the work with one product
+            self._sure_how = True
+            self._done.discard(("how_to_use", args.model_dump_json()))
+            raise ToolProblem(
+                "Did the user ask how to use a product? If not, call give_answer and show one "
+                "product of each kind. If yes, call how_to_use again."
+            )
         if args.product_number:
             product = self._offer(args.product_number).product
             name = clean_text(product.display_name, 100)
             text = how_to_text([InUse(name, product.category, product.tags, new=True)], ())
-            self.how_to = (text, [args.product_number])
+            self.written = (text, [args.product_number])
         else:
             view = RoutineService(self._repos).view(self._user_id)
             warned = {warning.item_id for warning in view.warnings}
@@ -441,9 +544,95 @@ class AgentTools:
                 if not warned.intersection(found.item_ids)
                 for reason in found.reasons
             ]
-            self.how_to = (how_to_text(used, problems), [])
+            self.written = (how_to_text(used, problems), [])
         self.steps.append("Looked up our rules for using products")
         return {"done": True}
+
+    def _ingredient(self, args: IngredientArgs) -> dict[str, Any]:
+        """Code writes the whole answer. A "no" follows from a safety answer, so the AI only hears
+        that it is done (D-05)."""
+        asked = [name_ingredient(args.name)]
+        if args.with_ingredient.strip():
+            asked.append(name_ingredient(args.with_ingredient))
+        items = [item for item in asked if item]
+        if len(items) < len(asked):
+            self.steps.append("Looked in our ingredient knowledge base: not in there")
+            return {
+                "found": False,
+                "note": "Not in our knowledge base. Use give_answer with topic general, and do "
+                "not say whether it suits the user.",
+            }
+        stored = self._repos.profiles.get(self._user_id)
+        if stored is None:
+            raise ToolProblem("There is no profile.")
+        item, second = items[0], items[1] if len(items) > 1 else None
+        needs = needs_of(stored.profile)
+        health = health_of(self._assessment)
+        avoid = tuple(entry.text for entry in stored.profile.avoid_list)
+        reasons = [reason for one in items for reason in reasons_against(one, health, avoid)]
+        title = f"{INGREDIENT_START}{' and '.join(one.name for one in items)}:"
+        numbers: list[int] = []
+        if reasons:
+            blocked = next(one for one in items if reasons_against(one, health, avoid))
+            options = options_for(blocked, needs, health, avoid)
+            option = options[0] if options else None
+            products: list[Product] = []
+            for one in options[:OPTIONS_TRIED]:  # rather one that the shop has
+                if products := self._with(one):
+                    option = one
+                    break
+            lines = [no_text(reasons, goal_of(blocked, needs), option)]
+        else:
+            routine, shown = self._in_routine(), self._shown_last() if args.with_suggested else []
+            used = in_use(item, routine)
+            beside = [
+                beside_text(item, routine),
+                beside_text(item, shown) or (WITH_SHOWN if shown else ""),
+            ]
+            text = "\n".join(filter(None, beside))
+            pair = pair_text(item, second) if second else ""
+            lines = [fits_text(item, needs, beside=text, used=used, pair=pair)]
+            products = self._with(item.entry) if item.entry and not used else []
+            if needs_sunscreen_first(item, routine):
+                lines.append(SUNSCREEN_FIRST)
+            elif not products and not used:
+                lines.append("No product with it passed your checks, budget and routine now.")
+        if products:
+            numbers = [self._number(product, None) for product in products]
+            has = option.name if reasons and option else item.name
+            lines.append(f"The products below have {has} and passed your checks.")
+        self.written = ("\n".join([title, *filter(None, lines)]), numbers)
+        self.steps.append("Compared it with your safety check, avoid list and routine")
+        return {"done": True}
+
+    def _with(self, entry: Known) -> list[Product]:
+        """Products that pass every filter and have most of it, for the skin first."""
+        found = [
+            (product, amount)
+            for category in WITH_IT_IN
+            for product in self._searches.find(self._user_id, self._assessment, category)
+            if (amount := amount_of(product, entry))
+        ]
+        most = max((amount for _, amount in found), default=0)
+        return [product for product, amount in found if amount == most][:MAX_SHOWN]
+
+    def _in_routine(self) -> list[Beside]:
+        items = self._items()
+        products = products_of(self._repos, items)
+        entries = [(entry_of_item(i, products), item_names(i, products)) for i in items]
+        return [
+            Beside(clean_text(e.label, 100), e.category, e.tags, names, e.known, e.time_of_day)
+            for e, names in entries
+        ]
+
+    def _shown_last(self) -> list[Beside]:
+        """The products of the newest search or answer."""
+        newest = self._repos.searches.newest(self._user_id)
+        recs = self._repos.searches.recommendations(newest.id) if newest else []
+        return [
+            Beside(clean_text(p.display_name, 100), p.category, p.tags, p.ingredients or ())
+            for p in self._repos.products.get_many([rec.product_id for rec in recs]).values()
+        ]
 
     def _build(self, args: BuildArgs) -> dict[str, Any]:
         self.goal = Concern(args.concern) if args.concern else None

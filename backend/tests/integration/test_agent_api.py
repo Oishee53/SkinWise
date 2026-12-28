@@ -124,12 +124,32 @@ def test_reactions_and_health_details_never_reach_the_ai(
     assert script.seen == []
 
 
-@pytest.mark.parametrize("topic", ["reaction", "health"])
-def test_a_reaction_only_the_ai_noticed_shows_fixed_text(app: FastAPI, topic: str) -> None:
-    client, _ = play(app, answer("Put some ice on it", topic=topic))
+@pytest.mark.parametrize(
+    ("topic", "words"), [("reaction", "Did a product cause"), ("health", "safety check")]
+)
+def test_a_reaction_only_the_ai_noticed_is_asked_twice_and_shows_fixed_text(
+    app: FastAPI, topic: str, words: str
+) -> None:
+    said = answer("Put some ice on it", topic=topic)
+    client, script = play(app, said, said)
     body = ask(client, "my face got angry").json()
-    assert body["kind"] == topic
-    assert "ice" not in body["text"]
+    assert body["kind"] == topic and words in body["text"]
+    assert "ice" not in body["text"] and "This sounds like" not in body["text"]
+    assert len(script.seen) == 2
+
+
+def test_a_wrong_reaction_topic_is_corrected(app: FastAPI) -> None:
+    client, script = play(app, answer("Stop it", topic="reaction"), find(), answer("These.", 1))
+    body = ask(client, "is it suitable for me?").json()
+    assert body["kind"] == "answer" and body["searches"]
+    assert "topic" in last_result(script.seen[1])["error"]
+
+
+def test_when_the_second_look_fails_the_question_is_still_shown(app: FastAPI) -> None:
+    down = LlmUnavailable("down")
+    client, _ = play(app, answer("Hm", topic="reaction"), down, down)
+    body = ask(client, "my face got angry").json()
+    assert body["kind"] == "reaction" and "Did a product cause" in body["text"]
 
 
 def test_an_emergency_only_the_ai_noticed_opens_the_safety_question(app: FastAPI) -> None:
@@ -478,16 +498,23 @@ def test_a_product_without_reviews_says_so(app: FastAPI) -> None:
     assert last_result(script.seen[1])["products"][0]["reviews"] == "none"
 
 
-def add_own(client: TestClient, name: str, ingredients: str, category: str = "TARGETED") -> None:
+def add_own(
+    client: TestClient,
+    name: str,
+    ingredients: str,
+    category: str = "TARGETED",
+    time_of_day: str = "EVENING",
+) -> None:
     body = {
         "category": category,
-        "time_of_day": "EVENING",
+        "time_of_day": time_of_day,
         "name": name,
         "ingredient_text": ingredients,
     }
     assert client.post("/api/routine/own-products", json=body).status_code == 201
 
 
+SUNSCREEN = "Water, Zinc Oxide, Glycerin, Panthenol, Squalane, Butylene Glycol"
 RETINOL = "Water, Retinol, Glycerin, Butylene Glycol, Panthenol, Squalane"
 
 
@@ -515,6 +542,87 @@ def test_how_to_use_a_product_just_found_shows_its_card(app: FastAPI) -> None:
     body = ask(client, "Find a sunscreen and tell me how to use it").json()
     assert "in the morning" in body["text"] and "Patch test" in body["text"]
     assert len(body["searches"][0]["recommendations"]) == 1
+
+
+def test_how_to_use_for_one_of_two_kinds_is_questioned_once(app: FastAPI) -> None:
+    """Exam question 21: nobody asked how to use it, and the second product was lost."""
+    how = call("how_to_use", {"product_number": 1})
+    client, script = play(app, find("CLEANSER"), find(), how, answer("Both fit you.", 1, 6))
+    script.moves[3] = lambda request: answer(
+        "Both fit you.", 1, json.loads(request.steps[1].result)["products"][0]["number"]
+    )
+    body = ask(client, "I need a cleanser and a sunscreen").json()
+    kinds = {r["category"] for s in body["searches"] for r in s["recommendations"]}
+    assert kinds == {"CLEANSER", "SUNSCREEN"}
+    assert "how to use" in last_result(script.seen[3])["error"]
+
+
+def test_how_to_use_for_one_of_two_kinds_works_when_the_ai_is_sure(app: FastAPI) -> None:
+    how = call("how_to_use", {"product_number": 1})
+    client, _ = play(app, find("CLEANSER"), find(), how, how)
+    assert "what our rules say" in ask(client).json()["text"]
+
+
+def test_an_unfinished_answer_shows_every_kind_that_was_found(app: FastAPI) -> None:
+    bad = answer("It cures acne", 1)
+    client, _ = play(app, find("CLEANSER"), find(), bad, bad)
+    body = ask(client, "I need a cleanser and a sunscreen").json()
+    kinds = {r["category"] for s in body["searches"] for r in s["recommendations"]}
+    assert (body["kind"], kinds) == ("partial", {"CLEANSER", "SUNSCREEN"})
+
+
+def shown_before(client: TestClient, category: str, place: int) -> tuple[int, dict[str, Any]]:
+    """An earlier answer of the page that showed one product, by its place from the cheapest."""
+    query = "SELECT brand, name, price_bdt FROM products WHERE category = :c AND in_stock"
+    with client.app.state.engine.connect() as db:  # type: ignore[attr-defined]
+        rows = db.execute(text(query + " ORDER BY price_bdt"), {"c": category}).all()
+    brand, name, price = rows[place]
+    line = f"This fits you. Shown: {brand} {name} ({price} taka)."
+    return price, {"earlier": [{"role": "assistant", "text": line}]}
+
+
+def test_cheaper_means_cheaper_than_what_was_shown(app: FastAPI) -> None:
+    """Exam question 9: the cheapest product came back as a cheaper one."""
+    client, script = play(app, find("MOISTURISER", cheaper=True, max_price_bdt=5000), answer("Ok"))
+    price, earlier = shown_before(client, "MOISTURISER", 3)
+    ask(client, "Is there a cheaper one?", **earlier)
+    found = last_result(script.seen[1])["products"]
+    assert found and all(p["price_bdt"] < price for p in found)
+
+
+def test_when_nothing_is_cheaper_no_product_is_given(app: FastAPI) -> None:
+    client, script = play(app, find("MOISTURISER", cheaper=True), answer("No cheaper one."))
+    _, earlier = shown_before(client, "MOISTURISER", 0)
+    body = ask(client, "Is there a cheaper one?", **earlier).json()
+    result = last_result(script.seen[1])
+    assert result["products"] == [] and "cheaper" in result["note"]
+    assert (body["text"], body["searches"]) == ("No cheaper one.", [])
+
+
+def test_cheaper_without_an_earlier_product_is_an_error(app: FastAPI) -> None:
+    client, script = play(app, find(cheaper=True), answer("Than which one?"))
+    ask(client, "Is there a cheaper one?")
+    assert "max_price_bdt" in last_result(script.seen[1])["error"]
+
+
+def test_a_price_the_ai_made_up_is_sent_back(app: FastAPI) -> None:
+    client, script = play(app, find(), answer("All under 612 taka.", 1), answer("Here.", 1))
+    assert ask(client).json()["text"] == "Here."
+    assert "price" in last_result(script.seen[2])["error"]
+
+
+def test_words_that_fit_several_kinds_are_listed_and_not_guessed(app: FastAPI) -> None:
+    """Exam question 14: "3W Clinic" found a cleansing foam, not the sunscreen."""
+
+    def full_name(request: AgentRequest) -> AgentTurn:
+        listed = last_result(request)["several"]
+        assert {p["category"] for p in listed} >= {"MOISTURISER", "SUNSCREEN"}
+        sun = next(p["name"] for p in listed if p["category"] == "SUNSCREEN")
+        return call("check_product", {"name": sun})
+
+    client, _ = play(app, call("check_product", {"name": "Cream"}), full_name, answer("It fits."))
+    body = ask(client, "Is the Cream one good?").json()
+    assert [r["category"] for r in body["searches"][0]["recommendations"]] == ["SUNSCREEN"]
 
 
 def test_how_to_use_an_unknown_number_is_an_error(app: FastAPI) -> None:
@@ -823,3 +931,144 @@ def test_when_the_stand_in_fails_too_the_user_is_told(app: FastAPI) -> None:
     body = ask(client, UNCLEAR).json()
     assert body["kind"] == "unavailable" and "used up for now" in body["text"]
     assert len(script.seen) == 3
+
+
+# Questions about an ingredient, and general questions (feature 30)
+
+NOT_REACTION = (
+    "i dont have any reaction.. i just asked can i start retinol with what you suggested?"
+)
+
+
+def check(name: str = "retinol", **more: Any) -> AgentTurn:
+    return call("check_ingredient", {"name": name, **more})
+
+
+def test_is_retinol_suitable_for_me_gets_an_answer_and_products(app: FastAPI) -> None:
+    client, script = play(app, check())
+    add_own(client, "My sunscreen", SUNSCREEN, "SUNSCREEN", "MORNING")
+    body = ask(client, "is retinol suitable for me?").json()
+    assert body["kind"] == "answer" and "Retinol" in body["text"]
+    assert "It can fit you" in body["text"] and "in the evening" in body["text"]
+    cards = body["searches"][0]["recommendations"]
+    assert cards and all("retinol" in c["product"]["name"].lower() for c in cards)
+    assert len(script.seen) == 1  # code wrote it
+
+
+def test_without_a_sunscreen_it_says_to_choose_one_first(app: FastAPI) -> None:
+    client, _ = play(app, check())
+    body = ask(client, "is retinol suitable for me?").json()
+    assert "no morning sunscreen yet" in body["text"] and body["searches"] == []
+
+
+def test_the_message_that_says_no_reaction_is_answered(app: FastAPI) -> None:
+    client, _ = play(
+        app, call("build_routine"), check("glycolic acid"), check("retinol", with_suggested=True)
+    )
+    ask(client, "a whole routine")
+    body = ask(client, NOT_REACTION).json()
+    assert body["kind"] == "answer" and "Glycolic" in body["text"]
+    body = ask(client, NOT_REACTION).json()
+    assert body["kind"] == "answer" and "Retinol" in body["text"]
+
+
+def test_with_suggested_names_the_shown_product_that_clashes(app: FastAPI) -> None:
+    acids = find("TARGETED", ingredient="glycolic acid")
+    client, _ = play(app, acids, answer("This one.", 1), check(with_suggested=True))
+    add_own(client, "My sunscreen", SUNSCREEN, "SUNSCREEN", "MORNING")
+    add_own(client, "My cream", "Water, Glycerin, Squalane, Panthenol, Allantoin", "MOISTURISER")
+    shown = ask(client).json()["searches"][0]["recommendations"][0]["product"]["name"]
+    text = ask(client, NOT_REACTION).json()["text"]
+    assert shown in text and "irritate" in text
+
+
+def test_with_suggested_says_when_nothing_speaks_against_it(app: FastAPI) -> None:
+    client, _ = play(app, find(), answer("This one.", 1), check(with_suggested=True))
+    ask(client)
+    assert "products shown last" in ask(client, NOT_REACTION).json()["text"]
+
+
+def test_who_already_uses_it_gets_no_second_product(app: FastAPI) -> None:
+    client, _ = play(app, check())
+    add_own(client, "My retinol serum", RETINOL)
+    add_own(client, "My sunscreen", SUNSCREEN, "SUNSCREEN", "MORNING")
+    body = ask(client, "is retinol suitable for me?").json()
+    assert "My retinol serum already has it" in body["text"] and body["searches"] == []
+
+
+def test_an_ingredient_against_the_safety_answers_is_a_no_with_the_reason(app: FastAPI) -> None:
+    client, script = play(app, check(), answer("Ok."), pregnant="yes")
+    body = ask(client, "is retinol suitable for me?").json()
+    said = body["text"]
+    assert "Not for you now" in said and "pregnant" in said and "Another option" in said
+    assert "evening" not in said and "It can fit you" not in said
+    names = [r["product"]["name"] for s in body["searches"] for r in s["recommendations"]]
+    assert not any("retinol" in name.lower() for name in names)
+    # The next question sends the chat back: this answer came from a safety answer (D-05).
+    ask(client, earlier=[{"role": "assistant", "text": said}])
+    assert [line.text for line in script.seen[1].conversation] == ["Find a sunscreen"]
+
+
+def test_the_answer_is_not_sent_back_whatever_the_reason_was(app: FastAPI) -> None:
+    client, script = play(app, check(), answer("Ok."), procedure="yes")
+    said = ask(client, "is retinol suitable for me?").json()["text"]
+    assert "procedure" in said
+    ask(client, earlier=[{"role": "assistant", "text": said}])
+    assert len(script.seen[1].conversation) == 1
+
+
+def test_two_ingredients_that_do_not_go_together(app: FastAPI) -> None:
+    client, _ = play(app, check(with_ingredient="salicylic acid"))
+    text = ask(client, "can I use retinol with salicylic acid?").json()["text"]
+    assert "can irritate" in text
+
+
+def test_two_ingredients_without_a_rule_against_them(app: FastAPI) -> None:
+    client, _ = play(app, check(with_ingredient="niacinamide"))
+    text = ask(client, "retinol and niacinamide together?").json()["text"]
+    assert "no rule against" in text and "Both can fit you" in text
+
+
+def test_the_second_ingredient_can_be_the_one_that_is_ruled_out(app: FastAPI) -> None:
+    client, _ = play(app, check("niacinamide", with_ingredient="retinol"), pregnant="yes")
+    text = ask(client, "niacinamide with it?").json()["text"]
+    assert "Retinol is usually avoided then" in text and "no rule against" not in text
+
+
+def test_a_routine_product_that_clashes_is_named(app: FastAPI) -> None:
+    client, _ = play(app, check())
+    add_own(client, "My acid toner", "Water, Glycolic Acid, Glycerin, Panthenol, Squalane")
+    body = ask(client, "can I start retinol?").json()
+    assert "My acid toner" in body["text"] and body["searches"] == []
+
+
+@pytest.mark.parametrize("more", [{}, {"with_ingredient": "moon dust"}])
+def test_an_unknown_ingredient_can_be_answered_in_general(
+    app: FastAPI, more: dict[str, str]
+) -> None:
+    first = check(**more) if more else check("moon dust")
+    general = answer("It is a mineral powder.", topic="general")
+    client, script = play(app, first, general)
+    body = ask(client, "what is moon dust?").json()
+    assert last_result(script.seen[1])["found"] is False
+    assert body["kind"] == "answer" and body["searches"] == []
+    assert "General information, not from our checked sources" in body["text"]
+
+
+@pytest.mark.parametrize(
+    "bad", ["It is suitable for you.", "COSRX is best.", "It treats acne.", "Use it every night."]
+)
+def test_a_bad_general_answer_is_told_why(app: FastAPI, bad: str) -> None:
+    client, script = play(
+        app, answer(bad, topic="general"), answer("Hot water dries skin out.", topic="general")
+    )
+    text = ask(client, "hot or cold water for my face?").json()["text"]
+    assert "error" in last_result(script.seen[1]) and "Hot water" in text
+
+
+def test_a_general_answer_cannot_be_used_to_talk_about_found_products(app: FastAPI) -> None:
+    client, script = play(
+        app, find(), answer("They have a matte finish.", topic="general"), answer("These fit.", 1)
+    )
+    assert ask(client).json()["searches"]
+    assert "error" in last_result(script.seen[2])

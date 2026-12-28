@@ -53,7 +53,7 @@ fetch("/api/test-tools/age-data", {method: "POST", headers: {"Content-Type": "ap
 ## If they ask
 
 - **Is it a real agent?** Yes: the AI chooses its next step from fixed tools, at most 6 steps. Code filters the products before and checks the answer after.
-- **How good is it?** See the [exam](26-agent-chat/5-results/improvement-3-exam.md): 25 fixed questions, one command. Give the score that is on that page.
+- **How good is it?** See the [exam](26-agent-chat/5-results/improvement-3-exam.md): 30 fixed questions, one command. Give the [newest score](30-ingredient-questions/5-results/results.md).
 - **What can it not do?** It gives no diagnosis, nobody medical has checked the rules, and the word list does not recognise every way to describe an emergency.
 
 ## Afterwards

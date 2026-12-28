@@ -48,19 +48,32 @@ class CurrentWarning:
     reasons: tuple[str, ...]
 
 
-def _rule_hits(health: HealthAnswers, tags: frozenset[IngredientTag]) -> list[tuple[str, str]]:
+def _fired(health: HealthAnswers, tags: frozenset[IngredientTag]) -> list[tuple[str, bool]]:
+    """The rules that rule out one of these tags, and whether the question was skipped."""
     rule_ids, _ = caution_exclusions(health)
     skipped = caution_skipped(health)
-    hits: list[tuple[str, str]] = []
+    fired: list[tuple[str, bool]] = []
     for rule_id in rule_ids:
         effect = RULES_BY_ID[rule_id].effect
         excluded = effect.excluded_tags | (
             TARGETED_ACTIVES if effect.no_targeted_actives else set()
         )
-        if rule_id not in _REASON or not tags & excluded:
-            continue
+        if rule_id in _REASON and tags & excluded:
+            fired.append((rule_id, rule_id in skipped))
+    return fired
+
+
+def why_avoided(health: HealthAnswers, tags: frozenset[IngredientTag]) -> tuple[str, ...]:
+    """The answers that speak against these tags, each as a sentence."""
+    said = (SKIPPED if skip else f"{_REASON[rule_id]}." for rule_id, skip in _fired(health, tags))
+    return tuple(dict.fromkeys(said))
+
+
+def _rule_hits(health: HealthAnswers, tags: frozenset[IngredientTag]) -> list[tuple[str, str]]:
+    hits: list[tuple[str, str]] = []
+    for rule_id, skip in _fired(health, tags):
         reason = f"{_REASON[rule_id]}, and it contains an ingredient that is usually avoided then."
-        if rule_id in skipped:
+        if skip:
             reason = f"{SKIPPED} It contains an ingredient that is usually avoided then."
         hits.append((rule_id, reason))
     return hits

@@ -51,6 +51,7 @@ SkinWise is an AI skincare agent for Korean skincare products. It checks safety 
 | Real products, links, reviews, free AI | 25 | [`25-real-products`](25-real-products/5-results/results.md) |
 | Ingredient knowledge base and agent team | 28 | [`28-knowledge-and-agent-team`](28-knowledge-and-agent-team/5-results/results.md) |
 | LangGraph and LangChain | 29 | [`29-langgraph`](29-langgraph/5-results/results.md) |
+| Ingredient and general questions | 30 | [`30-ingredient-questions`](30-ingredient-questions/5-results/results.md) |
 
 Build in the order A, B, C, D: each needs the one before. The shared design (flows, containers, inputs, decisions) stays in `20-skinwise-mvp`; the feature folders hold only what is specific to them, and slice docs go in each `4-build/`.
 

@@ -78,13 +78,26 @@ _NOT_A_REACTION = re.compile(
     r"(?:sting|burn|itch)(?:s|ing)?\b"
     r"|\banti itch\b|\bburnt (?:orange|red|brown)\b"
 )
+# "I don't have any reaction" and "can retinol cause a rash?" (feature 30). Only these words are
+# taken out: any other sign in the message still counts, and so does "no reaction until today".
+_SIGN = r"(?:rash(?:es)?|hives|itch(?:y|ing)|stinging|burning|reaction)"
+_DENIED = re.compile(
+    r"\b(?:no|not|without|do not|don't|dont|didn't|didnt|haven't|havent|isn't|isnt) "
+    r"(?:(?:have|having|had|got|get|getting|see|seeing|any|a|an|my|skin|allergic|kind|sort|of) )"
+    rf"{{0,4}}{_SIGN}(?: (?:or|and|nor) (?:any |a )?{_SIGN})*\b"
+    r"(?! (?:until|till|before|at first|yesterday|like|this|that|so|as|now|any ?more)\b)"
+    r"|(?<!why )\b(?:does|do|will|would|can|could|may|might) "
+    r"(?:(?!my |i |me |this |these )[^ .]+ ){1,4}(?:cause|give|trigger) "
+    rf"(?:(?:a|an|any|you|people|skin|allergic) ){{0,3}}{_SIGN}\b"
+    r"(?! (?:on|over|all|like|this|that|i|in|after)\b)"
+)
 
 
 def route(message: str) -> Route:
     text = plain_words(message)
     if keyword_signs(message):
         return Route.WARNING_SIGN
-    if _REACTION.search(_NOT_A_REACTION.sub(" . ", text)):
+    if _REACTION.search(_DENIED.sub(" . ", _NOT_A_REACTION.sub(" . ", text))):
         return Route.REACTION
     if _HEALTH.search(text):
         return Route.HEALTH
@@ -109,6 +122,18 @@ _USAGE = re.compile(
     r"|\bevery (other |second |third |single )?(day|night|morning|evening)\b"
     r"|\b(use|apply|put|wear)\b.*\b(daily|nightly|before|after|first|last|at night"
     r"|(in the|each) (morning|evening))\b",
+    re.IGNORECASE,
+)
+
+
+# The same said with "add", "layer" or "try". "Add a sunscreen first" is not one: it is what to buy.
+_STEP = (
+    r"(cleans\w+|moisturi[sz]\w+|serum|toner|sunscreen|retin\w+|treatment|cream|washing|shower|bed)"
+)
+_TIP = re.compile(
+    r"\b(add(ed|ing)?|layer(ed|ing)?|appl(y|ied|ying)|put|goes|try|start|(be|is|are|best) used)\b"
+    rf"(\W+\w+){{0,6}}?\W+(after|before)\W+((your|the|a|any|each)\W+)?{_STEP}\b"
+    r"|\b(add|layer|try|start)\b.*\b(daily|nightly|at night|(in the|each) (morning|evening))\b",
     re.IGNORECASE,
 )
 
@@ -155,8 +180,10 @@ def invented_claim(sentence: str, facts: str) -> str | None:
     return None
 
 
-_MARKS = re.compile(r"[*`#]+(?!\d)")
-_CARD_LIST = re.compile(r"\s*\bcards?: *\d[\d, and]*\.?", re.IGNORECASE)
+_MARKS = re.compile(r"[*`]+|#+(?!\d)")
+_CARD_LIST = re.compile(
+    r"\s*\b(?:cards?|product[_ ]numbers?): *(?:\[[\d, ]*\]|\d[\d, and]*)\.?", re.IGNORECASE
+)
 _CARD_NUMBER = re.compile(r"(, | ?\()product #?\d+(?=\))", re.IGNORECASE)
 _PRODUCT_NUMBER = re.compile(r"\bproduct (#|no\.? ?|number )?\d+\b(?! ?(ml|g)\b)", re.IGNORECASE)
 
@@ -174,6 +201,25 @@ def _brands(text: str) -> set[str]:
     return {brand for brand in found if brand}
 
 
+_PRICE = re.compile(
+    r"(?:\b(?:bdt|tk|taka)\b\.?|৳)\s*(\d[\d,]*)|(\d[\d,]*)\s*(?:(?:bdt|tk|taka)\b|৳)", re.IGNORECASE
+)
+_THOUSANDS = re.compile(r"(\d+(?:\.\d+)?) ?(?:k\b|thousand|ha[jz]ar|হাজার)", re.IGNORECASE)
+
+
+def prices_in(text: str) -> set[int]:
+    return {int((a or b).replace(",", "")) for a, b in _PRICE.findall(text)}
+
+
+def _known_prices(known_text: str) -> set[int]:
+    """Every number the agent was given, and what two of the prices cost together."""
+    given = {int(n.replace(",", "")) for n in re.findall(r"\d[\d,]*", known_text)}
+    given |= {round(float(n) * 1000) for n in _THOUSANDS.findall(known_text)}
+    prices = {int(n) for n in re.findall(r'"price_bdt": (\d+)', known_text)}
+    prices |= prices_in(known_text)
+    return given | {a + b for a in prices for b in prices}
+
+
 def answer_problem(
     text: str, wanted: Sequence[int], offered: Collection[int], known_text: str
 ) -> str | None:
@@ -188,7 +234,7 @@ def answer_problem(
         return "Do not write a link."
     if _MEDICAL.search(text):
         return "Do not make a medical or safety claim. Describe the product only."
-    if any(map(_USAGE.search, re.split(r"[.!?;\n]", text))):
+    if any(_USAGE.search(part) or _TIP.search(part) for part in re.split(r"[.!?;\n]", text)):
         return "Do not write how, when or how often to use a product. Call how_to_use instead."
     if _PRODUCT_NUMBER.search(text):
         return "Do not write product numbers in the text. The user cannot see them: use names."
@@ -200,4 +246,22 @@ def answer_problem(
         return f"Use at most {MAX_SHOWN} different product numbers that the tools gave you."
     if _brands(text) - _brands(known_text):
         return "You named a brand that no tool gave you."
+    if made_up := prices_in(text) - _known_prices(known_text):
+        return (
+            f"No tool and not the user gave the price {min(made_up)}. Leave it out. Never name the "
+            "limit you searched with."
+        )
     return None
+
+
+_SUITS = re.compile(
+    r"\b(suits?|suitable|good|fine|right|okay|ok|perfect|best)( for| to use for)? (you|your)\b",
+    re.IGNORECASE,
+)
+
+
+def general_problem(text: str) -> str | None:
+    """A general answer has no tool behind it, so it may say less: also no brand at all."""
+    if _SUITS.search(text):
+        return "Do not say whether something suits the user. Call check_ingredient for that."
+    return answer_problem(text, (), (), "")

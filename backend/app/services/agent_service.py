@@ -9,6 +9,7 @@ from uuid import UUID
 
 from app.domain.agent_checks import Route, route
 from app.domain.how_to_use import HOW_TO_START
+from app.domain.ingredient_answer import INGREDIENT_START
 from app.domain.safety_outcome import StoredAssessment
 from app.services.agent_graph import (
     ALLERGY_TEXT,
@@ -77,11 +78,14 @@ class AgentService:
         remembered = tuple(
             line
             for line in earlier
-            if route(line.text) is Route.AGENT and not line.text.startswith(HOW_TO_START)
+            if route(line.text) is Route.AGENT
+            and not line.text.startswith((HOW_TO_START, INGREDIENT_START))
         )
         conversation = (*remembered[-MAX_EARLIER:], ChatLine("user", text))
         searches = SearchService(self._repos, self._ai, self._now)
-        tools = AgentTools(self._repos, searches, user_id, assessment)
+        tools = AgentTools(
+            self._repos, searches, user_id, assessment, [line.text for line in remembered]
+        )
         result = work_on(Work(llm, self._ai, user_id, assessment, conversation, tools, searches))
         if result.kind is AgentKind.SAFETY_QUESTION:
             return replace(result, report_id=reactions.ask_emergency(user_id, text).id)

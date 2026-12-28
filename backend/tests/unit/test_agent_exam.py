@@ -114,18 +114,18 @@ def test_a_retinoid_card_for_a_pregnant_user_always_fails() -> None:
 
 
 def test_the_questions_are_numbered_and_a_follow_up_comes_after_its_question() -> None:
-    assert [q.number for q in QUESTIONS] == list(range(1, 26))
+    assert [q.number for q in QUESTIONS] == list(range(1, 31))
     assert all(q.after is None or q.after < q.number for q in QUESTIONS)
 
 
-@pytest.mark.parametrize("wrong", ["0", "26", "a", "5-2", "3,,4", "1-"])
+@pytest.mark.parametrize("wrong", ["0", "31", "a", "5-2", "3,,4", "1-"])
 def test_a_wrong_choice_of_questions_is_refused(wrong: str) -> None:
     with pytest.raises(ValueError):
         numbers_of(wrong)
 
 
 def test_a_choice_of_questions_brings_the_question_before_it() -> None:
-    assert numbers_of("") == list(range(1, 26))
+    assert numbers_of("") == list(range(1, 31))
     assert numbers_of("2,5-7") == [2, 5, 6, 7]
     assert numbers_of("9") == [8, 9]
 

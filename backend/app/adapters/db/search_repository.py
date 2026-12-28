@@ -99,6 +99,11 @@ class SqlSearchRepository:
         row = self._connection.execute(query).first()
         return _to_run(row) if row else None
 
+    def newest(self, user_id: UUID) -> SearchRun | None:
+        query = select(table).where(table.c.user_id == user_id)
+        row = self._connection.execute(query.order_by(table.c.created_at.desc()).limit(1)).first()
+        return _to_run(row) if row else None
+
     def recommendations(self, run_id: UUID) -> list[Recommendation]:
         query = (
             select(rec_table)
