@@ -6,8 +6,7 @@ made: the caller uses its code fallback. No prompt, answer or health data is sto
 """
 
 import logging
-from collections.abc import Callable, Mapping, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
 from uuid import UUID
 
@@ -16,8 +15,9 @@ from app.services.ports import AiCallRepository, LlmClient, LlmUnavailable
 logger = logging.getLogger("skinwise")
 
 USER_HOURLY_LIMIT = 30
+AGENT, STAND_IN = "agent", "agent_stand_in"
 SHORTLIST, COMPARE = "shortlist", "compare"
-HELPER_JOBS = frozenset({SHORTLIST, COMPARE})  # the specialists, which can work side by side
+HELPER_JOBS = frozenset({SHORTLIST, COMPARE, STAND_IN})  # these use the helper model
 
 
 class AiService:
@@ -34,7 +34,7 @@ class AiService:
         self.llm = llm
         self._daily_limit = daily_limit
         self._now = now
-        self._own_helper_model = own_helper_model
+        self.own_helper_model = own_helper_model
         self.retry_after: float | None = None  # what the last failed call said, in seconds
 
     def allowed(self, user_id: UUID, wanted: int, job: str = "agent") -> int:
@@ -45,7 +45,7 @@ class AiService:
             return sum(
                 count
                 for name, count in counts.items()
-                if not self._own_helper_model or (name in HELPER_JOBS) is helper
+                if not self.own_helper_model or (name in HELPER_JOBS) is helper
             )
 
         user = used(self._calls.counts_since(self._now - timedelta(hours=1), user_id))
@@ -68,23 +68,10 @@ class AiService:
         self.record(user_id, job, result is not None)
         return result
 
-    def run_many[R](
-        self, user_id: UUID, calls: Sequence[tuple[str, Callable[[], R]]]
-    ) -> list[R | None]:
-        """Agents working at the same time: each a job name and its call. All use the same model.
-        Calls past the limit are not made and give None."""
-        room = self.allowed(user_id, len(calls), calls[0][0]) if calls else 0
-        chosen = [call for _, call in calls[:room]]
-        results: list[R | None] = []
-        if chosen:
-            with ThreadPoolExecutor(max_workers=len(chosen)) as pool:
-                results = list(pool.map(_attempt, chosen))
-        for (job, _), result in zip(calls, results, strict=False):
-            self.record(user_id, job, result is not None)
-        return results + [None] * (len(calls) - len(chosen))
 
-
-def _attempt[R](call: Callable[[], R]) -> R | None:
+def attempt[R](call: Callable[[], R]) -> R | None:
+    """For agents that work at the same time: only the call. The caller asks `allowed` before and
+    calls `record` after, because both use the one database connection."""
     try:
         return call()
     except LlmUnavailable:

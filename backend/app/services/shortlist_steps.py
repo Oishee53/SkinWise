@@ -22,7 +22,7 @@ from app.domain.ingredient_matcher import is_listed
 from app.domain.product import Product, clean_text
 from app.domain.records import RoutineItem
 from app.domain.skin_profile import Concern, Profile
-from app.services.ai_service import SHORTLIST, AiService
+from app.services.ai_service import AiService
 from app.services.ports import (
     CompatibilityAnswer,
     CompatibilityRequest,
@@ -186,26 +186,6 @@ def in_agents_order(
         return Shortlisted(list(pool), {}, False)
     seen = {p.id for p in shown}
     return replace(applied, ordered=applied.ordered + [p for p in pool if p.id not in seen])
-
-
-def shortlist_many(
-    ai: AiService,
-    user_id: UUID,
-    skin: dict[str, str],
-    needs: Needs,
-    pools: Mapping[str, list[Product]],
-) -> dict[str, Shortlisted]:
-    """One specialist agent for each category, all at the same time."""
-    shown = {c: pool_for_ai(pool, ROUTINE_CANDIDATES) for c, pool in pools.items() if pool}
-    calls = [
-        (SHORTLIST, specialist_call(ai, c, skin, needs, few, ROUTINE_INGREDIENTS_SENT))
-        for c, few in shown.items()
-    ]
-    answers = ai.run_many(user_id, calls)
-    return {
-        c: in_agents_order(answer, shown[c], pools[c], needs)
-        for c, answer in zip(shown, answers, strict=True)
-    }
 
 
 def compose(

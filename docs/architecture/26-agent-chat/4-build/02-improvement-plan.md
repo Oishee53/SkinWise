@@ -52,7 +52,7 @@ Not planned: 8 (the retry handles most cases; the exam will show if it gets wors
 | Idea | Why not |
 |---|---|
 | ~~Several agents~~ | Changed on 2026-12-27 by the owner (D-36): a second free model has its own limit. See [28](../../28-knowledge-and-agent-team/2-design/01-design.md) |
-| LangChain or another agent framework | The loop is small and tested. A framework adds parts and no new ability |
+| ~~LangChain or another agent framework~~ | Changed on 2026-12-28 by the owner (D-38). See [29](../../29-langgraph/2-design/01-design.md) |
 | Vector database (RAG) | 236 products: a normal search is enough |
 | Long memory of the user | More health data to protect; the profile already holds what is needed |
 | Training our own model | No data, no time, no need |

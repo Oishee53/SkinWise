@@ -227,6 +227,7 @@ class AgentRequest:
     steps: tuple[AgentStep, ...]
     tools: tuple[ToolSpec, ...]
     timeout: float
+    stand_in: bool = False  # the main model is used up: the helper model takes over
 
 
 @dataclass(frozen=True)

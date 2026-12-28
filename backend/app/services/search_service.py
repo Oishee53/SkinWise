@@ -52,7 +52,7 @@ from app.services.routine_context import (
     products_of,
     typed_key,
 )
-from app.services.scratch_builder import build_scratch
+from app.services.routine_graph import build_routine
 from app.services.shortlist_steps import AI_UNAVAILABLE, skin_payload
 
 SEARCHES_PER_HOUR = 10
@@ -274,7 +274,7 @@ class SearchService:
             run = replace(run, status=SearchStatus.FAILED, failure_reason=UNAVAILABLE)
             self._repos.searches.add(run, [])
             return SearchView(run, [], {}, expired=False)
-        built = build_scratch(
+        built = build_routine(
             self._ai, user_id, skin_payload(profile, goal), needs, pools, setup.exclusions
         )
         status = SearchStatus.DONE if built.picks else SearchStatus.NO_MATCH

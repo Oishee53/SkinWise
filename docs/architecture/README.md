@@ -50,6 +50,7 @@ SkinWise is an AI skincare agent for Korean skincare products. It checks safety 
 | D After you start | 6, 7 | [`24-after-you-start`](24-after-you-start/README.md) |
 | Real products, links, reviews, free AI | 25 | [`25-real-products`](25-real-products/5-results/results.md) |
 | Ingredient knowledge base and agent team | 28 | [`28-knowledge-and-agent-team`](28-knowledge-and-agent-team/5-results/results.md) |
+| LangGraph and LangChain | 29 | [`29-langgraph`](29-langgraph/5-results/results.md) |
 
 Build in the order A, B, C, D: each needs the one before. The shared design (flows, containers, inputs, decisions) stays in `20-skinwise-mvp`; the feature folders hold only what is specific to them, and slice docs go in each `4-build/`.
 
@@ -57,6 +58,7 @@ Build in the order A, B, C, D: each needs the one before. The shared design (flo
 
 - A real agent, "Ask SkinWise": [plan](26-agent-chat/4-build/01-plan.md). Built: [step 1, the agent](26-agent-chat/5-results/step-1.md) and [step 2, the page](26-agent-chat/5-results/step-2.md). [Step 3](26-agent-chat/5-results/step-3.md) asked 10 fixed questions: 4 passed at first, 9 after fixes. [Improvement plan](26-agent-chat/4-build/02-improvement-plan.md): [step 1, safety messages](26-agent-chat/5-results/improvement-1-safety.md) and [step 2, better answers](26-agent-chat/5-results/improvement-2-answers.md) are built; [step 3, the exam](26-agent-chat/5-results/improvement-3-exam.md) is built but not fully run; [step 4, ready to show](26-agent-chat/5-results/improvement-4-ready-to-show.md) is done.
 - Knowledge base and agent team: [design](28-knowledge-and-agent-team/2-design/01-design.md) and [results](28-knowledge-and-agent-team/5-results/results.md). Built.
+- LangGraph and LangChain: [design](29-langgraph/2-design/01-design.md) and [results](29-langgraph/5-results/results.md). Built.
 - Owner: reload the shop products every week, and click through the SkincareBD links once.
 - No medical, supervisor or code review will be done (D-32). The safety rules stay on and stay marked as drafts.
 - Owner: walk the full loop by hand (D-13).

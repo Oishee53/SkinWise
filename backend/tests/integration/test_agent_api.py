@@ -14,7 +14,7 @@ from test_routine_journey import PROFILE, code, product_id, ready
 from app.adapters.fake_llm import FakeLlm
 from app.domain.compatibility import RawNote
 from app.reference.product_reviews import ShownNote
-from app.services import agent_service, agent_tools
+from app.services import agent_graph, agent_tools
 from app.services.ports import (
     AgentRequest,
     AgentTurn,
@@ -210,7 +210,7 @@ def test_after_six_calls_it_must_stop(app: FastAPI) -> None:
 
 def test_it_stops_when_the_time_is_over(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None:
     seconds = iter([0.0, 1.0, 61.0, 62.0])
-    monkeypatch.setattr(agent_service, "clock", lambda: next(seconds))
+    monkeypatch.setattr(agent_graph, "clock", lambda: next(seconds))
     client, script = play(app, find(), answer("late"))
     assert ask(client).json()["kind"] == "partial"
     assert len(script.seen) == 1
@@ -730,32 +730,39 @@ def test_a_routine_uses_one_agent_for_each_category_and_then_compares_the_set(
     assert any("At the same time" in step for step in search["agent_steps"])
 
 
-def test_an_objection_of_the_compatibility_agent_changes_the_routine_once(app: FastAPI) -> None:
-    plain = Team(call("build_routine"))
-    client = with_team(app, plain)
-    first = ask(client, "a whole routine").json()["searches"][0]["recommendations"]
-    before = [rec["product"]["id"] for rec in first]
+class Objects(Team):
+    """Finds something wrong with every pair in the first `times` sets."""
 
-    class Objects(Team):
-        def compare(self, request: CompatibilityRequest) -> CompatibilityAnswer:
-            self.compared.append(request)
-            pairs = [
+    def __init__(self, *moves: Move, times: int) -> None:
+        super().__init__(*moves)
+        self.times = times
+
+    def compare(self, request: CompatibilityRequest) -> CompatibilityAnswer:
+        self.compared.append(request)
+        if len(self.compared) > self.times:
+            return CompatibilityAnswer(())
+        return CompatibilityAnswer(
+            tuple(
                 RawNote(one.id, two.id, "may_irritate", name)
                 for one in request.products
                 for two in request.products
                 for name in one.names
-            ]
-            return CompatibilityAnswer(tuple(pairs))
+            )
+        )
 
-    team = Objects(call("build_routine"))
-    app.state.llm = team
+
+@pytest.mark.parametrize("times", [1, 9])
+def test_a_changed_routine_is_compared_again_and_that_ends(app: FastAPI, times: int) -> None:
+    team = Objects(call("build_routine"), times=times)
+    client = with_team(app, team)
     search = ask(client, "a whole routine").json()["searches"][0]
-    after = [rec["product"]["id"] for rec in search["recommendations"]]
-    assert len(after) == len(before) == 4 and len(team.compared) == 1
-    noted = any("irritate" in (rec["compatibility"] or "") for rec in search["recommendations"])
-    changed = any("changed the set" in step for step in search["agent_steps"])
-    assert not (noted and changed)
-    assert changed is (before != after)
+    assert len(search["recommendations"]) == 4
+    # Without a true objection there is one comparison; with one, exactly two, never more.
+    noted = any("irritate" in (r["compatibility"] or "") for r in search["recommendations"])
+    comparisons = [step for step in search["agent_steps"] if "Compatibility agent" in step]
+    assert len(team.compared) == len(comparisons) <= 2
+    if times == 1:
+        assert not noted
 
 
 @pytest.mark.parametrize(("limit", "words"), [(1500, "best fit"), (10, "Nothing that passed")])
@@ -767,3 +774,52 @@ def test_without_the_ai_a_highest_price_is_kept_or_it_says_so(
     prices = [r["product"]["price_bdt"] for r in body["searches"][0]["recommendations"]]
     assert words in body["text"] and prices
     assert all(price <= limit for price in prices) is (limit == 1500)
+
+
+# The graph of feature 29: the helper model stands in when the main model is used up
+
+
+def two_models(app: FastAPI) -> None:
+    app.state.settings = app.state.settings.model_copy(update={"llm_provider": "groq"})
+
+
+USED_UP = LlmUnavailable("limit", retry_after=864.0)
+
+
+def test_a_stand_in_goes_on_when_the_main_ai_is_used_up(app: FastAPI) -> None:
+    client, script = play(app, USED_UP, find(), answer("These fit you.", 1))
+    two_models(app)
+    body = ask(client, UNCLEAR).json()
+    assert body["kind"] == "answer" and body["searches"][0]["recommendations"]
+    assert [request.stand_in for request in script.seen] == [False, True, True]
+    assert any("smaller AI took over" in step for step in body["steps"])
+
+
+def test_the_stand_in_keeps_what_the_main_ai_already_did(app: FastAPI) -> None:
+    client, script = play(app, find(), USED_UP, answer("These fit you.", 1))
+    two_models(app)
+    assert ask(client).json()["kind"] == "answer"
+    assert len(script.seen[2].steps) == 1 and script.seen[2].stand_in
+
+
+def test_a_busy_minute_is_not_a_reason_for_the_stand_in(app: FastAPI) -> None:
+    busy = LlmUnavailable("limit", retry_after=20.0)
+    client, script = play(app, busy, busy)
+    two_models(app)
+    assert ask(client, UNCLEAR).json()["kind"] == "unavailable"
+    assert [request.stand_in for request in script.seen] == [False, False]
+
+
+def test_a_simple_request_is_left_to_code_when_the_main_ai_is_used_up(app: FastAPI) -> None:
+    client, script = play(app, USED_UP)
+    two_models(app)
+    assert ask(client, "suggest a serum for dark spots").json()["kind"] == "partial"
+    assert len(script.seen) == 1
+
+
+def test_when_the_stand_in_fails_too_the_user_is_told(app: FastAPI) -> None:
+    client, script = play(app, USED_UP, USED_UP, USED_UP)
+    two_models(app)
+    body = ask(client, UNCLEAR).json()
+    assert body["kind"] == "unavailable" and "used up for now" in body["text"]
+    assert len(script.seen) == 3

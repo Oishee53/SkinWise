@@ -1,14 +1,10 @@
 """The exam's own rules must be right: a wrong answer has to fail (improvement step 3)."""
 
-import io
-import json
 import logging
-import urllib.error
-import urllib.request
-from email.message import Message
 from typing import Any
 from uuid import uuid4
 
+import httpx
 import pytest
 
 from app.adapters.groq_llm import GroqLlm
@@ -17,7 +13,7 @@ from app.domain.routine_rules import Category
 from app.exam.questions import QUESTIONS, Question, Reply, failures
 from app.exam.report import Outcome, numbers_of, summary
 from app.exam.run import Meter
-from app.services.ports import LlmUnavailable
+from app.services.ports import AgentRequest, ChatLine, LlmUnavailable
 
 C = Category
 
@@ -149,32 +145,32 @@ def test_nothing_asked_gives_no_score() -> None:
 
 def test_the_meter_reads_calls_tokens_and_the_limit_from_the_real_adapter(
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     body = {
-        "choices": [{"message": {"content": "hi"}, "finish_reason": "stop"}],
-        "usage": {"prompt_tokens": 1200, "completion_tokens": 34},
+        "choices": [{"message": {"role": "assistant", "content": "hi"}, "finish_reason": "stop"}],
+        "usage": {"prompt_tokens": 1200, "completion_tokens": 34, "total_tokens": 1234},
     }
-    replies: list[Any] = [
-        io.BytesIO(json.dumps(body).encode()),
-        urllib.error.HTTPError("https://x", 429, "no", Message(), None),
+    replies = [
+        httpx.Response(200, json=body),
+        httpx.Response(429),
     ]
 
-    def network(*_: Any, **__: Any) -> Any:
+    def network(_: Any, request: httpx.Request, **__: Any) -> httpx.Response:
         reply = replies.pop(0)
-        if isinstance(reply, Exception):
-            raise reply
+        reply.request = request
         return reply
 
-    monkeypatch.setattr(urllib.request, "urlopen", network)
+    monkeypatch.setattr(httpx.Client, "send", network)
     log = logging.getLogger("skinwise")
-    monkeypatch.setattr(log, "level", logging.INFO)
+    caplog.set_level(logging.INFO, "skinwise")
     llm, meter = GroqLlm("test", "some-model"), Meter()
     log.addHandler(meter)
     try:
-        llm._send("agent", {}, 1.0)
+        llm.next_step(AgentRequest("", (ChatLine("user", "hi"),), (), (), 1.0))
         assert (meter.calls, meter.tokens, meter.limit_reached) == (1, 1234, False)
         with pytest.raises(LlmUnavailable):
-            llm._send("agent", {}, 1.0)
+            llm.next_step(AgentRequest("", (ChatLine("user", "hi"),), (), (), 1.0))
         assert (meter.calls, meter.tokens, meter.limit_reached) == (2, 1234, True)
     finally:
         log.removeHandler(meter)

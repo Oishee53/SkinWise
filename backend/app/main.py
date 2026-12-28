@@ -1,5 +1,6 @@
 """Application factory. Run with `uvicorn app.main:create_app --factory`."""
 
+import langsmith
 from fastapi import Depends, FastAPI
 
 from app.adapters.fake_llm import FakeLlm
@@ -23,6 +24,8 @@ from app.services.ports import LlmClient
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
+    # LangChain can send every prompt to the LangSmith website. Never here, whatever .env says.
+    langsmith.configure(enabled=False)
     settings = settings or load_settings()
     app = FastAPI(
         title="SkinWise",

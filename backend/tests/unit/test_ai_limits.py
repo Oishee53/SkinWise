@@ -2,7 +2,6 @@
 
 from collections import Counter
 from datetime import UTC, datetime, timedelta
-from threading import Barrier
 from uuid import UUID, uuid4
 
 from app.adapters.fake_llm import FakeLlm
@@ -47,26 +46,11 @@ def test_the_daily_limit_counts_every_user_together() -> None:
     assert service(calls, daily=2, now=NOW + timedelta(days=1, seconds=1)).allowed(BEN, 5) == 2
 
 
-def test_parallel_calls_past_the_limit_are_not_made() -> None:
-    calls = Calls()
-    results = service(calls, daily=3).run_many(ANA, [("test", lambda: "ok")] * 4)
-    assert results == ["ok", "ok", "ok", None]
-    assert len(calls.rows) == 3
-
-
 def test_helpers_with_their_own_model_have_their_own_limit() -> None:
     calls = Calls()
     ai = AiService(calls, FakeLlm(), 2, NOW, own_helper_model=True)
-    assert ai.run_many(ANA, [("shortlist", lambda: "ok")] * 3) == ["ok", "ok", None]
+    assert [ai.run_one(ANA, "shortlist", lambda: "ok") for _ in range(3)] == ["ok", "ok", None]
     assert ai.run_one(ANA, "compare", lambda: "ok") is None
     assert ai.run_one(ANA, "agent", lambda: "ok") == "ok"
     shared = service(calls, daily=3)
     assert shared.run_one(ANA, "agent", lambda: "ok") is None
-
-
-def test_agents_with_different_jobs_work_at_the_same_time() -> None:
-    both_running = Barrier(2, timeout=5)  # breaks when the calls come one after the other
-    results = service(Calls()).run_many(
-        ANA, [("shortlist", both_running.wait), ("compare", both_running.wait)]
-    )
-    assert sorted(result for result in results if result is not None) == [0, 1]

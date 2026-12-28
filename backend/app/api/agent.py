@@ -18,7 +18,8 @@ from app.api.deps import (
 )
 from app.api.errors import error_responses
 from app.api.searches import SearchOut, search_out
-from app.services.agent_service import MAX_EARLIER, AgentKind, AgentService
+from app.services.agent_graph import AgentKind
+from app.services.agent_service import MAX_EARLIER, AgentService
 from app.services.ports import ChatLine
 
 router = APIRouter(prefix="/api/agent")

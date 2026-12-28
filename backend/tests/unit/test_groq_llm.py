@@ -1,18 +1,17 @@
 """The Groq adapter with a stand-in for the network. The real service is never called."""
 
-import io
 import json
 import logging
-import urllib.error
-import urllib.request
-from email.message import Message
+from dataclasses import replace
 from typing import Any
 
+import httpx
 import pytest
+from langsmith.utils import tracing_is_enabled
 
 from app.adapters.groq_llm import GroqLlm
 from app.config import ConfigError, load_settings
-from app.main import create_llm
+from app.main import create_app, create_llm
 from app.services.ports import (
     AgentRequest,
     AgentStep,
@@ -32,37 +31,52 @@ GEL = ShortlistCandidate("77aa-long-id-b", "Gel B", 1200, ("Water", "Betaine"))
 SHORTLIST = ShortlistRequest("MOISTURISER", {"skin_type": "oily"}, (CREAM, GEL))
 
 
-class Network:
-    def __init__(self, monkeypatch: pytest.MonkeyPatch, reply: Any, finish: str = "stop") -> None:
-        self.reply, self.finish = reply, finish
-        self.requests: list[urllib.request.Request] = []
-        monkeypatch.setattr(urllib.request, "urlopen", self.open)
+def http_error(
+    status: int, body: str = "", headers: dict[str, str] | None = None
+) -> httpx.Response:
+    return httpx.Response(status, text=body, headers=headers)
 
-    def open(self, request: urllib.request.Request, timeout: float) -> io.BytesIO:
+
+class Network:
+    """Stands in for the internet. A reply is an answer text or object, a response or an error."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, reply: Any, finish: str = "stop") -> None:
+        self.replies, self.finish = [reply], finish
+        self.requests: list[httpx.Request] = []
+        monkeypatch.setattr(httpx.Client, "send", self.send)
+
+    def send(self, request: httpx.Request, **_: Any) -> httpx.Response:
         self.requests.append(request)
-        if isinstance(self.reply, Exception):
-            raise self.reply
-        content = self.reply if isinstance(self.reply, str) else json.dumps(self.reply)
-        choice = {"message": {"content": content}, "finish_reason": self.finish}
-        return io.BytesIO(json.dumps({"choices": [choice], "usage": {}}).encode())
+        reply = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
+        if isinstance(reply, Exception):
+            raise reply
+        if not isinstance(reply, httpx.Response):
+            choice = {"message": self.message(reply), "finish_reason": self.finish, "index": 0}
+            reply = httpx.Response(200, json={"choices": [choice]})
+        reply.request = request
+        return reply
+
+    def message(self, reply: Any) -> dict[str, Any]:
+        content = reply if isinstance(reply, str) else json.dumps(reply)
+        return {"role": "assistant", "content": content}
 
     def body(self) -> dict[str, Any]:
-        data = self.requests[0].data
-        assert isinstance(data, bytes)
-        result: dict[str, Any] = json.loads(data)
+        result: dict[str, Any] = json.loads(self.requests[0].content)
         return result
-
-
-def http_error(status: int) -> urllib.error.HTTPError:
-    return urllib.error.HTTPError("https://x", status, "no", Message(), None)
 
 
 @pytest.mark.parametrize(
     "failure",
-    [http_error(429), http_error(401), http_error(500), TimeoutError(), OSError("offline")],
+    [
+        http_error(429),
+        http_error(401),
+        http_error(500),
+        httpx.ReadTimeout("slow"),
+        httpx.ConnectError("offline"),
+    ],
 )
 def test_every_network_failure_means_use_the_code_fallback(
-    monkeypatch: pytest.MonkeyPatch, failure: Exception
+    monkeypatch: pytest.MonkeyPatch, failure: Any
 ) -> None:
     network = Network(monkeypatch, failure)
     with pytest.raises(LlmUnavailable):
@@ -150,10 +164,7 @@ def test_the_key_and_the_message_are_never_logged(
 def test_the_waiting_time_of_a_limit_is_passed_on(
     monkeypatch: pytest.MonkeyPatch, status: int, header: str | None, expected: float | None
 ) -> None:
-    error = http_error(status)
-    if header is not None:
-        error.headers["Retry-After"] = header
-    Network(monkeypatch, error)
+    Network(monkeypatch, http_error(status, headers={"Retry-After": header} if header else {}))
     monkeypatch.setattr("app.adapters.groq_llm.time.sleep", lambda _: None)
     with pytest.raises(LlmUnavailable) as raised:
         GroqLlm(KEY, "m").shortlist(SHORTLIST)
@@ -174,10 +185,8 @@ AGENT = AgentRequest("rules", (ChatLine("user", "hello"),), (STEP,), (TOOL,), 20
 
 
 class ToolNetwork(Network):
-    def open(self, request: urllib.request.Request, timeout: float) -> io.BytesIO:
-        self.requests.append(request)
-        choice = {"message": self.reply, "finish_reason": self.finish}
-        return io.BytesIO(json.dumps({"choices": [choice]}).encode())
+    def message(self, reply: Any) -> dict[str, Any]:
+        return {"role": "assistant", **reply}
 
 
 def tool_reply(name: str) -> dict[str, Any]:
@@ -246,8 +255,7 @@ def test_a_tool_call_groq_cannot_read_is_handed_over_so_the_agent_can_be_told(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     reply = {"error": {"code": "tool_use_failed", "failed_generation": "{name: private words"}}
-    body = io.BytesIO(json.dumps(reply).encode())
-    Network(monkeypatch, urllib.error.HTTPError("https://x", 400, "no", Message(), body))
+    Network(monkeypatch, http_error(400, json.dumps(reply)))
     turn = GroqLlm(KEY, "m").next_step(AGENT)
     assert (turn.call, turn.text) == (None, None)
     assert "tool_use_failed" in caplog.text and "private" not in caplog.text
@@ -258,18 +266,8 @@ def test_a_tool_call_groq_cannot_read_is_handed_over_so_the_agent_can_be_told(
 
 def limited(monkeypatch: pytest.MonkeyPatch, wait: str) -> tuple[Network, list[float]]:
     """The first call meets the limit, the second one is answered."""
-    network = Network(monkeypatch, {"ranked": []})
-    error, waits = http_error(429), list[float]()
-    error.headers["Retry-After"] = wait
-    answered = network.open
-
-    def open_(request: urllib.request.Request, timeout: float) -> io.BytesIO:
-        if network.requests:
-            return answered(request, timeout)
-        network.requests.append(request)
-        raise error
-
-    monkeypatch.setattr(urllib.request, "urlopen", open_)
+    network, waits = Network(monkeypatch, {"ranked": []}), list[float]()
+    network.replies.insert(0, http_error(429, headers={"Retry-After": wait}))
     monkeypatch.setattr("app.adapters.groq_llm.time.sleep", waits.append)
     return network, waits
 
@@ -300,19 +298,43 @@ def test_a_helper_tries_once_more_when_the_model_wrote_broken_json(
     monkeypatch: pytest.MonkeyPatch, broken_answers: int
 ) -> None:
     network = Network(monkeypatch, {"ranked": []})
-    answered = network.open
-
-    def open_(request: urllib.request.Request, timeout: float) -> io.BytesIO:
-        if len(network.requests) >= broken_answers:
-            return answered(request, timeout)
-        network.requests.append(request)
-        body = io.BytesIO(b'{"error": {"code": "json_validate_failed"}}')
-        raise urllib.error.HTTPError("https://x", 400, "no", Message(), body)
-
-    monkeypatch.setattr(urllib.request, "urlopen", open_)
+    broken = '{"error": {"code": "json_validate_failed"}}'
+    network.replies = [http_error(400, broken)] * broken_answers + network.replies
     if broken_answers == 1:
         assert GroqLlm(KEY, "m").shortlist(SHORTLIST).ranked_ids == ()
     else:
         with pytest.raises(LlmUnavailable):
             GroqLlm(KEY, "m").shortlist(SHORTLIST)
     assert len(network.requests) == 2
+
+
+# The stand-in: the helper model plays the main agent when that one is used up for the day
+
+
+def test_the_stand_in_uses_the_helper_model_and_waits_for_the_minute_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    network = ToolNetwork(monkeypatch, {"content": "Which type?"})
+    network.replies.insert(0, http_error(429, headers={"Retry-After": "3"}))
+    waits = list[float]()
+    monkeypatch.setattr("app.adapters.groq_llm.time.sleep", waits.append)
+    turn = GroqLlm(KEY, "big", "small").next_step(replace(AGENT, stand_in=True))
+    assert turn.text == "Which type?" and waits == [3.0]
+    assert network.body()["model"] == "small"
+
+
+def test_the_main_agent_uses_the_main_model_and_does_not_wait(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    network = ToolNetwork(monkeypatch, {"content": "x"})
+    network.replies.insert(0, http_error(429, headers={"Retry-After": "3"}))
+    with pytest.raises(LlmUnavailable):
+        GroqLlm(KEY, "big", "small").next_step(AGENT)
+    assert network.body()["model"] == "big" and len(network.requests) == 1
+
+
+def test_langchain_never_sends_prompts_to_langsmith(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    monkeypatch.setenv("LANGSMITH_API_KEY", "not-a-real-key")
+    create_app(load_settings({"DATABASE_URL": "postgresql+psycopg://x@x/x"}))
+    assert tracing_is_enabled() is False

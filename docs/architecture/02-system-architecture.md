@@ -47,7 +47,7 @@ docs/
 | Backend | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic |
 | Database | PostgreSQL 16 |
 | Frontend | React, TypeScript, Vite, React Router |
-| AI | Groq with `openai/gpt-oss-120b` over plain HTTPS (D-33); the Anthropic Python SDK when `LLM_PROVIDER=claude` |
+| AI | Groq with `openai/gpt-oss-120b` through LangChain `ChatGroq` (D-33, D-38); the agents are LangGraph graphs (D-38); the Anthropic Python SDK when `LLM_PROVIDER=claude` |
 | Page parsing | BeautifulSoup |
 | Passwords | argon2 |
 | Tests | pytest, Vitest + React Testing Library, Playwright |
@@ -102,7 +102,7 @@ The same engine serves both buttons. "Replace" works on one category and keeps t
 | 7 Shortlist | **AI**, one specialist per category, in parallel; with one product, next to the compatibility agent (D-36) | Order the best 8 (whole routine: 4 each); top 3 with reason and caution | That category keeps the order of step 6b, labelled |
 | 8 Compose | **AI**, "from scratch" only | Pick one per category so the routine is balanced; say why they fit together | Code picks, see step 9 |
 | 9 Routine check | code | Clash, balance and sunscreen rules on the final routine | "From scratch": retry step 8 once, naming the problem; then code picks the best-scoring set that is compatible, labelled. A category with nothing compatible is left empty and the screen says why |
-| 10 Compatibility | **AI**, then code | Compares the set (or the candidates with the products in use). Code keeps only notes that are true. "May irritate" sends the routine back once (D-37) | Skipped; step 9 has already checked the rules |
+| 10 Compatibility | **AI**, then code | Compares the set (or the candidates with the products in use). Code keeps only notes that are true. "May irritate" sends the routine back once, and the changed routine is compared again (D-37, D-38) | Skipped; step 9 has already checked the rules |
 
 The search runs inside the request; there is no background task, queue or worker in version 1 (D-03, D-28). The screen shows a loading state. Step 9 replaces the flowchart's "swap, max 3 tries" (D-15).
 
@@ -119,11 +119,11 @@ All calls go through one adapter, chosen by `LLM_PROVIDER`: `groq_llm.py` (used 
 
 **Safety answers (pregnancy, medicines, conditions, procedures) are never sent to the AI.** Code has already applied them in step 3. The one exception to "no typed text" is the reaction message (D-22), with the routine product names needed to match it, including names the user typed. A message may mention health matters, so the screen says it is read by an AI before the user sends it. The search jobs get no typed text. The agent (D-34) is the second exception: it gets the typed question and the names of routine products. Messages with health words are stopped by code first.
 
-The jobs above are one call each, with a fixed input and a checked output. The main agent (D-34) picks its own steps, but only from fixed tools: see [26-agent-chat](26-agent-chat/4-build/01-plan.md) and [the team](28-knowledge-and-agent-team/2-design/01-design.md).
+The jobs above are one call each, with a fixed input and a checked output. The main agent (D-34) picks its own steps, but only from fixed tools: see [26-agent-chat](26-agent-chat/4-build/01-plan.md) and [the team](28-knowledge-and-agent-team/2-design/01-design.md). Its steps are a LangGraph graph: [design](29-langgraph/2-design/01-design.md). When the main model is used up for the day, the helper model stands in (`agent_stand_in`). LangSmith is switched off in code, and no graph state is stored.
 
 ### Call settings (Claude)
 
-These are for `LLM_PROVIDER=claude`. With Groq: `GROQ_MODEL` for the main and routine agents, `GROQ_HELPER_MODEL` for `shortlist` and `compare`; low effort; at most 1,500 output tokens (700 for an agent step, 900 for a helper). No retry inside the adapter, except one more try for a helper: when the model wrote broken JSON, or when the minute limit ends within 12 seconds.
+These are for `LLM_PROVIDER=claude`. With Groq: `GROQ_MODEL` for the main and routine agents, `GROQ_HELPER_MODEL` for `shortlist`, `compare` and `agent_stand_in`; low effort; at most 1,500 output tokens (700 for an agent step, 900 for a helper). No retry inside the adapter, except one more try for a helper: when the model wrote broken JSON, or when the minute limit ends within 12 seconds.
 
 | Setting | Value |
 |---|---|
