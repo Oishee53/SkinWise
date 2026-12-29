@@ -229,3 +229,12 @@ def test_the_two_agents_for_one_product_work_at_the_same_time() -> None:
 
     ai = AiService(Calls(), Waiting(), 99, NOW)
     assert advise(ai, USER, SERUM, {}, NEEDS, POOLS[SERUM.value], [IN_USE], {}).ai_used
+
+
+@pytest.mark.parametrize("in_use", [[], [IN_USE]], ids=["empty routine", "one in use"])
+def test_with_no_call_left_at_all_the_knowledge_base_decides(in_use: list[RoutineItem]) -> None:
+    llm = Team()
+    ai = AiService(Calls(), llm, 0, NOW)
+    advice = advise(ai, USER, SERUM, {}, NEEDS, POOLS[SERUM.value], in_use, {})
+    assert len(advice.ordered) == 2 and not advice.ai_used
+    assert llm.ranked == [] and llm.compared == []

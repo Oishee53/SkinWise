@@ -48,6 +48,23 @@ services:
       timeout: 5s
       retries: 20
 
+  # Reads the shop again when the saved products are a day old. Its log: docker compose logs reload
+  reload:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: dev
+    command: ["python", "-m", "app.reload"]
+    init: true  # stops at once on `down`
+    environment:
+      DATABASE_URL: postgresql+psycopg://skinwise:${POSTGRES_PASSWORD:?copy .env.example to .env}@db:5432/${POSTGRES_DB:-skinwise}
+      PRODUCT_SOURCE: ${PRODUCT_SOURCE:-fake}
+      SCRAPE_USER_AGENT: ${SCRAPE_USER_AGENT:-SkinWisePrototype/0.1}
+      SCRAPE_MIN_INTERVAL_SECONDS: ${SCRAPE_MIN_INTERVAL_SECONDS:-1}
+    depends_on:
+      api:  # it has updated the database tables by then
+        condition: service_healthy
+
   web:
     build:
       context: .

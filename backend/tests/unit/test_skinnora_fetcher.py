@@ -1,14 +1,20 @@
 """The Skinnora reader on saved, shortened pages. Nothing here opens a network connection."""
 
 import json
+import time
 from collections.abc import Mapping
+from concurrent.futures import ThreadPoolExecutor
+from email.message import Message
+from itertools import pairwise
+from urllib.error import HTTPError
 
 import pytest
 
 from app.adapters.skinnora import BASE, CATEGORY_PAGES, SkinnoraFetcher, is_right_kind, parse_page
 from app.domain.korean_brands import brand_in_name
 from app.domain.routine_rules import Category
-from app.services.catalogue_service import readable_names
+from app.services.catalogue_service import FetchedProduct, readable_names
+from app.services.live_check import PageGone, ShopDown
 
 FULL_LIST = "Water, Glycerin, Panthenol, Betaine, Salicylic Acid, Parfum"
 LONG_LIST = f"{FULL_LIST}, Squalane, Allantoin, Carbomer, Arginine"
@@ -217,3 +223,99 @@ def test_a_product_listed_twice_is_loaded_once() -> None:
         {listing: list_page(slug), f"{listing}page/2/": list_page(slug), CREAM: product_page()}
     )
     assert len(list(fetcher.products())) == 1
+
+
+# One product while a user waits (feature 31) ----------------------------------------------
+
+
+class OnePage(SkinnoraFetcher):
+    """Answers requests from a table. An exception in it is raised."""
+
+    def __init__(self, page: str | Exception | None, robots: str | Exception = "") -> None:
+        super().__init__("Test/1", 1.0)
+        self.table = {f"{BASE}/robots.txt": robots, CREAM: page}
+        self.asked: list[str] = []
+
+    def _request(self, url: str, timeout: float) -> str | None:
+        self.asked.append(url)
+        answer = self.table[url]
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
+def http_error(code: int) -> HTTPError:
+    return HTTPError(CREAM, code, "", Message(), None)
+
+
+def read(shop: SkinnoraFetcher, url: str = CREAM) -> FetchedProduct | None:
+    return shop.read_one(url, Category.MOISTURISER, 10.0)
+
+
+def test_one_page_is_read_and_the_robots_file_only_once() -> None:
+    shop = OnePage(product_page())
+    first, second = read(shop), read(shop)
+    assert first is not None and first.price_bdt == 1445 and second == first
+    assert shop.asked == [f"{BASE}/robots.txt", CREAM, CREAM]
+
+
+@pytest.mark.parametrize("code", [404, 410])
+def test_a_page_that_is_gone_is_told_apart(code: int) -> None:
+    with pytest.raises(PageGone):
+        read(OnePage(http_error(code)))
+
+
+@pytest.mark.parametrize("problem", [http_error(403), http_error(429), http_error(503), OSError()])
+def test_a_shop_that_refuses_or_fails_is_down(problem: Exception) -> None:
+    with pytest.raises(ShopDown):
+        read(OnePage(problem))
+
+
+def test_without_the_robots_file_no_page_is_opened() -> None:
+    shop = OnePage(product_page(), robots=OSError())
+    with pytest.raises(ShopDown):
+        read(shop)
+    assert CREAM not in shop.asked
+
+
+def test_a_page_the_shop_forbids_or_another_site_is_never_opened() -> None:
+    forbidden = OnePage(product_page(), robots="User-agent: *\nDisallow: /product/")
+    assert read(forbidden) is None
+    other = OnePage(product_page())
+    assert read(other, "https://evil.example/product/x/") is None
+    assert CREAM not in forbidden.asked and other.asked == []
+
+
+def test_two_users_at_once_still_give_one_request_a_second(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    times: list[float] = []
+
+    class Reply:
+        def __enter__(self) -> "Reply":
+            return self
+
+        def __exit__(self, *_: object) -> None: ...
+
+        def geturl(self) -> str:
+            return CREAM
+
+        def read(self, _: int) -> bytes:
+            return b""
+
+    def urlopen(*_: object, **__: object) -> Reply:
+        times.append(time.monotonic())
+        return Reply()
+
+    monkeypatch.setattr("urllib.request.urlopen", urlopen)
+    shop = SkinnoraFetcher("Test/1", 1.0)
+    with ThreadPoolExecutor(2) as pool:
+        list(pool.map(lambda _: read(shop), range(2)))
+    gaps = [b - a for a, b in pairwise(times)]
+    assert len(times) == 3 and min(gaps) > 0.95
+
+
+def test_waiting_for_another_user_counts_as_time() -> None:
+    shop = OnePage(product_page())
+    with shop.lock, pytest.raises(ShopDown):
+        shop.read_one(CREAM, Category.MOISTURISER, 0.05)

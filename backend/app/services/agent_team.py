@@ -136,7 +136,8 @@ def advise(
         compare = compare_call(ai, skin, compared, typed)
     rank = specialist_call(ai, category.value, skin, needs, shown, MAX_INGREDIENTS_SENT)
     room = ai.allowed(user_id, 2 if compare else 1, SHORTLIST)
-    done = PRODUCT_GRAPH.invoke({}, context=_Calls(rank, compare, room))
+    # With no call left nothing runs, and then LangGraph gives None.
+    done = PRODUCT_GRAPH.invoke({}, context=_Calls(rank, compare, room)) or {}
     for job, key in ((SHORTLIST, "ranking"), (COMPARE, "comparison")):
         if key in done:
             ai.record(user_id, job, done[key] is not None)

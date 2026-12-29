@@ -27,7 +27,7 @@ LLM_PROVIDER=groq
 GROQ_API_KEY=your key
 ```
 
-Load the products now, and again **every week** (prices older than 7 days are not used). It takes about 5 minutes:
+The products load by themselves at the first start (about 5 minutes) and then once a day while the app runs. `docker compose logs reload` shows it. To load them by hand:
 
 ```powershell
 docker compose exec api python -m app.seed

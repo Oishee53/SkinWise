@@ -81,6 +81,11 @@ class SqlProductRepository:
         query = select(table.c.id).where(_IS_SAMPLE, table.c.in_stock.is_(True)).limit(1)
         return self._connection.execute(query).first() is not None
 
+    def shop_price_dates(self) -> list[datetime | None]:
+        """When each shop product was last read. The samples have no shop."""
+        query = select(table.c.price_fetched_at).where(~_IS_SAMPLE)
+        return list(self._connection.execute(query).scalars())
+
     def retire_samples(self) -> None:
         """Once real products are loaded: samples go, and one still in somebody's routine or
         reaction report is kept but marked out of stock, so it is never offered."""
@@ -92,6 +97,11 @@ class SqlProductRepository:
             delete(table).where(_IS_SAMPLE, table.c.id.not_in(used), table.c.id.not_in(reported))
         )
         self._connection.execute(update(table).where(_IS_SAMPLE).values(in_stock=False))
+
+    def mark_gone(self, url: str, now: datetime) -> None:
+        """The shop has no such page now. A later reload brings the product back if it returns."""
+        values = {"in_stock": False, "price_fetched_at": now, "updated_at": now}
+        self._connection.execute(update(table).where(table.c.source_url == url).values(values))
 
     def all_urls(self) -> list[str]:
         return [str(url) for url in self._connection.execute(select(table.c.source_url)).scalars()]

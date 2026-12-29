@@ -12,6 +12,7 @@ from app.api.deps import (
     ConnectionDep,
     CurrentUser,
     GateDep,
+    LiveCheckDep,
     ReposDep,
     session_hash_of,
     utc_now,
@@ -53,9 +54,10 @@ def ask(
     repos: ReposDep,
     assessments: AssessmentServiceDep,
     ai: AiServiceDep,
+    live: LiveCheckDep,
     connection: ConnectionDep,
 ) -> AskOut:
-    result = AgentService(repos, assessments, ai, utc_now()).ask(
+    result = AgentService(repos, assessments, ai, utc_now(), live).ask(
         user.id,
         session_hash_of(request),
         gate,

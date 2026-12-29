@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Depends, Request
-from sqlalchemy import Connection
+from sqlalchemy import Connection, Engine
 
 from app.adapters.db.assessment_repository import SqlAssessmentRepository
 from app.adapters.db.checkin_repository import SqlAiCallRepository, SqlCheckinRepository
@@ -15,6 +15,7 @@ from app.adapters.db.profile_repository import SqlProfileRepository
 from app.adapters.db.routine_repository import SqlRoutineRepository
 from app.adapters.db.search_repository import SqlSearchRepository
 from app.adapters.db.session_repository import SqlSessionRepository
+from app.adapters.db.shop_lock import shop_is_free
 from app.adapters.db.user_repository import SqlUserRepository
 from app.api.errors import AppError
 from app.api.security import COOKIE_NAME
@@ -23,6 +24,8 @@ from app.domain.safety_outcome import StoredAssessment
 from app.services.ai_service import AiService
 from app.services.assessment_service import AssessmentService
 from app.services.auth_service import AuthService, User, hash_token
+from app.services.catalogue_service import FetchedProduct, store
+from app.services.live_check import LiveCheck, Shop
 from app.services.ports import LlmClient, Repos
 from app.services.profile_service import ProfileService
 
@@ -108,6 +111,29 @@ def get_ai_service(request: Request, repos: ReposDep) -> AiService:
 
 
 AiServiceDep = Annotated[AiService, Depends(get_ai_service)]
+
+
+def get_live_check(request: Request, connection: ConnectionDep) -> LiveCheck | None:
+    """What it reads is saved at once and apart from the request: other users can use it, and
+    nobody waits for this question to end."""
+    shop: Shop | None = request.app.state.shop
+    engine: Engine = request.app.state.engine
+    now = utc_now()
+    if shop is None:
+        return None
+
+    def save(page: FetchedProduct) -> None:
+        with engine.begin() as own:
+            store([page], SqlProductRepository(own), now)
+
+    def gone(url: str) -> None:
+        with engine.begin() as own:
+            SqlProductRepository(own).mark_gone(url, now)
+
+    return LiveCheck(shop, save, gone, now, free=lambda: shop_is_free(connection))
+
+
+LiveCheckDep = Annotated[LiveCheck | None, Depends(get_live_check)]
 
 
 def require_safety_gate(

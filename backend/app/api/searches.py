@@ -10,7 +10,15 @@ from uuid import UUID
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from app.api.deps import AiServiceDep, ConnectionDep, CurrentUser, GateDep, ReposDep, utc_now
+from app.api.deps import (
+    AiServiceDep,
+    ConnectionDep,
+    CurrentUser,
+    GateDep,
+    LiveCheckDep,
+    ReposDep,
+    utc_now,
+)
 from app.api.errors import error_responses
 from app.api.schemas import ItemOut, ProductOut
 from app.domain.records import RoutineItem, SearchMode, SearchStatus
@@ -116,9 +124,10 @@ def create_search(
     gate: GateDep,
     repos: ReposDep,
     ai: AiServiceDep,
+    live: LiveCheckDep,
     connection: ConnectionDep,
 ) -> SearchOut:
-    service = SearchService(repos, ai, utc_now())
+    service = SearchService(repos, ai, utc_now(), live)
     if body.mode is SearchMode.SCRATCH:
         view = service.scratch_search(user.id, gate)
     else:

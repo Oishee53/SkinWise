@@ -24,6 +24,7 @@ from app.services.agent_graph import (
 from app.services.agent_tools import AgentTools
 from app.services.ai_service import AiService
 from app.services.assessment_service import AssessmentService
+from app.services.live_check import LiveCheck
 from app.services.ports import AgentLlm, ChatLine, Repos
 from app.services.reaction_service import ReactionService
 from app.services.refusal import Refused
@@ -35,12 +36,18 @@ MAX_EARLIER = 4
 
 class AgentService:
     def __init__(
-        self, repos: Repos, assessments: AssessmentService, ai: AiService, now: datetime
+        self,
+        repos: Repos,
+        assessments: AssessmentService,
+        ai: AiService,
+        now: datetime,
+        live: LiveCheck | None = None,
     ) -> None:
         self._repos = repos
         self._assessments = assessments
         self._ai = ai
         self._now = now
+        self._live = live
 
     def ask(
         self,
@@ -82,9 +89,14 @@ class AgentService:
             and not line.text.startswith((HOW_TO_START, INGREDIENT_START))
         )
         conversation = (*remembered[-MAX_EARLIER:], ChatLine("user", text))
-        searches = SearchService(self._repos, self._ai, self._now)
+        searches = SearchService(self._repos, self._ai, self._now, self._live)
         tools = AgentTools(
-            self._repos, searches, user_id, assessment, [line.text for line in remembered]
+            self._repos,
+            searches,
+            user_id,
+            assessment,
+            [line.text for line in remembered],
+            self._live,
         )
         result = work_on(Work(llm, self._ai, user_id, assessment, conversation, tools, searches))
         if result.kind is AgentKind.SAFETY_QUESTION:

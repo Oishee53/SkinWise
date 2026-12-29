@@ -1,5 +1,6 @@
-"""A polite reader for skinnora.com (slice 4a, rewritten for the real pages on 2026-12-24). Only
-used by `python -m app.seed` with PRODUCT_SOURCE=skinnora; tests use saved pages.
+"""A polite reader for skinnora.com (slice 4a, rewritten for the real pages on 2026-12-24). Used
+by the reload, and for single pages while a user waits (feature 31). Only with
+PRODUCT_SOURCE=skinnora; tests use saved pages.
 
 Rules (doc 05, Security): https to skinnora.com only (url_guard), robots.txt obeyed, one request
 per SCRAPE_MIN_INTERVAL_SECONDS, 10 s time-out, 2 MB per page, at most 60 products per category.
@@ -11,6 +12,7 @@ a missed name could hide something the user must avoid. Scraped text is cleaned 
 import json
 import logging
 import re
+import threading
 import time
 import urllib.request
 import urllib.robotparser
@@ -18,13 +20,16 @@ from collections import Counter
 from collections.abc import Iterator
 from html import unescape
 from html.parser import HTMLParser
+from http.client import HTTPException
 from typing import Any
+from urllib.error import HTTPError
 from urllib.parse import urljoin, urlsplit
 
 from app.domain.korean_brands import brand_in_name
 from app.domain.routine_rules import Category
 from app.domain.url_guard import is_allowed_url
 from app.services.catalogue_service import FetchedProduct, readable_names
+from app.services.live_check import PageGone, ShopDown
 
 logger = logging.getLogger("skinwise")
 
@@ -40,6 +45,7 @@ MAX_BYTES = 2 * 1024 * 1024
 TIMEOUT_SECONDS = 10
 MAX_PRODUCTS_PER_CATEGORY = 60
 MAX_LIST_PAGES = 12
+ROBOTS_SECONDS = 24 * 3600  # then the rules are read again
 _PRODUCT_LINK = re.compile(r"/product/([a-z0-9-]+)/?$")
 
 # The shop's categories are mixed (a face foam is listed under creams), so the words in the
@@ -175,6 +181,8 @@ class SkinnoraFetcher:
         self._interval = max(1.0, min_interval)
         self._last = 0.0
         self._robots = urllib.robotparser.RobotFileParser()
+        self._robots_read: float | None = None
+        self.lock = threading.Lock()  # users who wait at the same time share the interval
         self.skipped: Counter[str] = Counter()  # why product pages were not used
 
     def products(self) -> Iterator[FetchedProduct]:
@@ -186,6 +194,43 @@ class SkinnoraFetcher:
                 product = self._product(url, category)
                 if product is not None:
                     yield product
+
+    def read_one(self, url: str, category: Category, seconds: float) -> FetchedProduct | None:
+        """One product page while a user waits. Raises ShopDown or PageGone."""
+        if not is_allowed_url(url):
+            logger.warning("fetch refused: address not allowed")
+            return None
+        end = time.monotonic() + seconds
+        if not self.lock.acquire(timeout=seconds):
+            raise ShopDown
+        try:
+            self._read_robots(end)
+            if not self._robots.can_fetch(self._user_agent, url):
+                return None
+            html = self._request(url, _time_left(end))
+        except HTTPError as error:
+            logger.warning("live check failed (status=%d)", error.code)
+            raise (PageGone if error.code in (404, 410) else ShopDown) from None
+        except (OSError, ValueError, HTTPException):
+            logger.warning("live check failed")
+            raise ShopDown from None
+        finally:
+            self.lock.release()
+        return None if html is None else self._parsed(html, url, category)
+
+    def _read_robots(self, end: float) -> None:
+        now = time.monotonic()
+        if self._robots_read is not None and now - self._robots_read < ROBOTS_SECONDS:
+            return
+        try:
+            text = self._request(f"{BASE}/robots.txt", _time_left(end))
+        except HTTPError:
+            raise ShopDown from None  # not "page gone": without the rules nothing is opened
+        if text is None:
+            raise ShopDown
+        self._robots = urllib.robotparser.RobotFileParser()
+        self._robots.parse(text.splitlines())
+        self._robots_read = now
 
     def _addresses(self, category: Category, address: str, seen: set[str]) -> list[str]:
         """Product addresses of one category that are worth opening, over several list pages."""
@@ -212,6 +257,9 @@ class SkinnoraFetcher:
         if html is None:
             self.skipped["page not read"] += 1
             return None
+        return self._parsed(html, url, category)
+
+    def _parsed(self, html: str, url: str, category: Category) -> FetchedProduct | None:
         page = parse_page(html)
         data = _product_json(page.json_ld)
         if data is None or not isinstance(data.get("name"), str):
@@ -251,22 +299,33 @@ class SkinnoraFetcher:
             return None
         if check_robots and not self._robots.can_fetch(self._user_agent, url):
             return None
+        try:
+            return self._request(url, TIMEOUT_SECONDS)
+        except (OSError, ValueError, HTTPException):
+            logger.warning("fetch failed")
+            return None
+
+    def _request(self, url: str, timeout: float) -> str | None:
+        """Keeps the interval. None: another site or too large. A failure is raised."""
         wait = self._last + self._interval - time.monotonic()
         if wait > 0:
             time.sleep(wait)
         self._last = time.monotonic()
         request = urllib.request.Request(url, headers={"User-Agent": self._user_agent})
-        try:
-            with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310
-                if not is_allowed_url(response.geturl()):
-                    return None
-                body: bytes = response.read(MAX_BYTES + 1)
-        except (OSError, ValueError):
-            logger.warning("fetch failed")
-            return None
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
+            if not is_allowed_url(response.geturl()):
+                return None
+            body: bytes = response.read(MAX_BYTES + 1)
         if len(body) > MAX_BYTES:
             return None
         return body.decode("utf-8", errors="replace")
+
+
+def _time_left(end: float) -> float:
+    left = end - time.monotonic()
+    if left <= 0:
+        raise ShopDown
+    return min(left, TIMEOUT_SECONDS)
 
 
 def parse_page(html: str) -> Page:

@@ -1,7 +1,8 @@
 """The B1 search pipeline (doc 02): "replace" for one category, "from scratch" for four.
 
-Runs inside the request and reads only the database (D-28). A run is saved only when the search
-finishes, so an error leaves nothing half done.
+Runs inside the request. It chooses from the database, and the best products are then checked at
+the shop (D-40). A run is saved only when the search finishes, so an error leaves nothing half
+done.
 """
 
 from collections.abc import Mapping, Sequence
@@ -40,6 +41,7 @@ from app.domain.safety_outcome import Exclusions, StoredAssessment
 from app.domain.skin_profile import Concern
 from app.services.agent_team import TeamAdvice, advise
 from app.services.ai_service import AiService
+from app.services.live_check import LiveCheck, with_new_list
 from app.services.ports import Repos
 from app.services.profile_service import StoredProfile
 from app.services.refusal import Refused, not_found
@@ -53,6 +55,7 @@ from app.services.routine_context import (
     typed_key,
 )
 from app.services.routine_graph import build_routine
+from app.services.routine_live_check import check_routine
 from app.services.shortlist_steps import AI_UNAVAILABLE, skin_payload
 
 SEARCHES_PER_HOUR = 10
@@ -86,10 +89,13 @@ class _Found:
 
 
 class SearchService:
-    def __init__(self, repos: Repos, ai: AiService, now: datetime) -> None:
+    def __init__(
+        self, repos: Repos, ai: AiService, now: datetime, live: LiveCheck | None = None
+    ) -> None:
         self._repos = repos
         self._ai = ai
         self._now = now
+        self._live = live  # None: the sample products have no shop
 
     def _setup(
         self, user_id: UUID, assessment: StoredAssessment, *, limited: bool = True
@@ -227,21 +233,30 @@ class SearchService:
         found = self._passing(user_id, setup, category, replaced)
         needs = needs_of(setup.profile.profile)
         advice = self._advise(user_id, setup, category, by_fit(found.products, needs), found)
-        top = advice.ordered[:TOP]
+        top, status = advice.ordered[:TOP], found.status
+        checks: list[str] = []
+        if self._live and top:
+            top, checks = self._live.best(
+                advice.ordered,
+                lambda: self._passing(user_id, setup, category, replaced).products,
+                TOP,
+            )
+            status = SearchStatus.DONE if top else SearchStatus.NO_MATCH
+        old = with_new_list(advice.ordered, top)
+        picks = {id_: pick for id_, pick in advice.picks.items() if id_ not in old}
+        notes = {id_: note for id_, note in advice.notes.items() if id_ not in old}
         beside = self._beside(user_id, replaced)
         run = self._run(user_id, assessment, setup, SearchMode.REPLACE, category, replaced)
         run = replace(
             run,
-            status=found.status,
+            status=status,
             ai_used=advice.ai_used,
             banners=() if advice.ai_used or not top else (AI_UNAVAILABLE,),
-            failure_reason=_failure(found.status),
-            agent_steps=advice.steps,
+            failure_reason=_failure(status),
+            agent_steps=(*advice.steps, *checks),
         )
         recs = [
-            self._rec(
-                run.id, p, rank, setup, needs, advice.picks, _joined(beside, advice.notes.get(p.id))
-            )
+            self._rec(run.id, p, rank, setup, needs, picks, _joined(beside, notes.get(p.id)))
             for rank, p in enumerate(top, 1)
         ]
         self._repos.searches.add(run, recs)
@@ -260,15 +275,19 @@ class SearchService:
             for c in SEARCHABLE_CATEGORIES
             if not (c is Category.TARGETED and setup.exclusions.no_targeted_actives)
         ]
-        pools: dict[str, list[Product]] = {}
-        any_data = False
-        for category in categories:
-            candidates = self._repos.products.in_category(category)
-            any_data = any_data or any(has_current_data(p, self._now) for p in candidates)
-            passed = [
-                p for p in self._allowed(candidates, setup.constraints, taken) if fits_in_a_plan(p)
-            ]
-            pools[category.value] = apply_preferences(by_fit(passed, needs), setup.exclusions)
+
+        def load() -> tuple[dict[str, list[Product]], bool]:
+            pools: dict[str, list[Product]] = {}
+            any_data = False
+            for category in categories:
+                candidates = self._repos.products.in_category(category)
+                any_data = any_data or any(has_current_data(p, self._now) for p in candidates)
+                allowed = self._allowed(candidates, setup.constraints, taken)
+                passed = by_fit([p for p in allowed if fits_in_a_plan(p)], needs)
+                pools[category.value] = apply_preferences(passed, setup.exclusions)
+            return pools, any_data
+
+        pools, any_data = load()
         run = self._run(user_id, assessment, setup, SearchMode.SCRATCH, None, None)
         if not any_data:
             run = replace(run, status=SearchStatus.FAILED, failure_reason=UNAVAILABLE)
@@ -277,6 +296,8 @@ class SearchService:
         built = build_routine(
             self._ai, user_id, skin_payload(profile, goal), needs, pools, setup.exclusions
         )
+        if self._live and built.picks:
+            built = check_routine(built, self._live, lambda: load()[0], needs)
         status = SearchStatus.DONE if built.picks else SearchStatus.NO_MATCH
         run = replace(
             run,

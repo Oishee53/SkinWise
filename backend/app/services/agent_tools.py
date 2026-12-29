@@ -46,6 +46,7 @@ from app.domain.safety_outcome import StoredAssessment
 from app.domain.skin_profile import Concern
 from app.reference.concern_knowledge import Known
 from app.reference.product_reviews import notes_for
+from app.services.live_check import LiveCheck, with_new_list
 from app.services.ports import Repos, ToolCall, ToolSpec
 from app.services.refusal import Refused
 from app.services.routine_context import (
@@ -211,12 +212,14 @@ class AgentTools:
         user_id: UUID,
         assessment: StoredAssessment,
         earlier: Sequence[str] = (),
+        live: LiveCheck | None = None,
     ) -> None:
         self._repos = repos
         self._searches = searches
         self._user_id = user_id
         self._assessment = assessment
         self._earlier = earlier  # the chat before this question
+        self._live = live  # None: the sample products have no shop
         self._done: set[tuple[str, str]] = set()
         self.offered: dict[int, Offered] = {}
         self._not_offered: list[Product] = []  # looked up by name, but it may not be suggested
@@ -293,44 +296,71 @@ class AgentTools:
             raise ToolProblem("The product to replace is in another category.")
         replaces_id = replaced.id if replaced else None
         self.goal = Concern(args.concern) if args.concern else self.goal
-        passed = self._searches.find(
-            self._user_id, self._assessment, category, replaces_id, self.goal
-        )
-        if wanted := normalise_name(args.ingredient):
-            passed = [p for p in passed if _has_ingredient(p, wanted)]
-        cheapest = price_order(passed)[:MAX_SHOWN]
+        wanted = normalise_name(args.ingredient)
+        lowest = self._lowest_before(category) if args.cheaper else None
+
+        def at_any_price() -> list[Product]:
+            found = self._searches.find(
+                self._user_id, self._assessment, category, replaces_id, self.goal
+            )
+            return [p for p in found if not wanted or _has_ingredient(p, wanted)]
+
+        def in_limit(products: list[Product]) -> list[Product]:
+            if args.max_price_bdt:
+                products = [p for p in products if (p.price_bdt or 0) <= args.max_price_bdt]
+            if lowest is not None:
+                products = [p for p in products if (p.price_bdt or 0) < lowest]
+            return products
+
+        every = at_any_price()
+        passed = in_limit(every)
+        cheapest = price_order(every)
         note = "None at that price. These are the cheapest that pass."
         limit = f" under {args.max_price_bdt} taka" if args.max_price_bdt else ""
-        if args.max_price_bdt:
-            passed = [p for p in passed if (p.price_bdt or 0) <= args.max_price_bdt]
-        if args.cheaper:
-            lowest = self._lowest_before(category)
-            passed = [p for p in passed if (p.price_bdt or 0) < lowest]
+        if lowest is not None:
             cheapest = []  # they were shown already, or cost more
             note = f"Nothing cheaper than {lowest} taka passes with these words. Say so."
             limit = f" cheaper than {lowest} taka"
         team_steps: tuple[str, ...] = ()
-        shown = cheapest  # nothing at that price: then the price matters most
+        checks: list[str] = []
         if passed:
             advice = self._searches.advice(
                 self._user_id, self._assessment, category, passed, replaces_id, self.goal
             )
             self.notes |= advice.notes
             team_steps = advice.steps
-            shown = pool_for_ai(advice.ordered, FOUND)
+            pool = pool_for_ai(advice.ordered, len(advice.ordered))
+            shown, checks = self._at_the_shop(pool, lambda: in_limit(at_any_price()), FOUND)
+        else:  # nothing at that price: then the price matters most
+            shown, checks = self._at_the_shop(cheapest, at_any_price, MAX_SHOWN)
+        if (passed or cheapest) and not shown:
+            passed = []
+            note = "None of the best ones passed the check at the shop just now. Say so."
         self.last_found = [self._number(p, replaces_id) for p in shown]
         self._found[category] = self.last_found
         kind = f"{args.category.lower()} products"
         word = f" with {clean_text(args.ingredient, 60)}" if wanted else ""
         self.steps.append(f"Searched {kind}{word}{limit}: {len(passed)} passed every check")
-        self.steps += team_steps
+        self.steps += [*team_steps, *checks]
         return {
             "passed": len(passed),
-            **({"note": note} if not passed and (shown or args.cheaper) else {}),
+            **({"note": note} if not passed and (every or args.cheaper) else {}),
             "products": [
                 self._short(n, p, wanted) for n, p in zip(self.last_found, shown, strict=True)
             ],
         }
+
+    def _at_the_shop(
+        self, pool: Sequence[Product], passing: Callable[[], Sequence[Product]], size: int
+    ) -> tuple[list[Product], list[str]]:
+        """The first of the pool that pass now, and what the user reads about the check."""
+        if self._live is None:
+            now = {p.id for p in passing()}
+            return [p for p in pool if p.id in now][:size], []
+        shown, steps = self._live.best(pool, passing, size)
+        for id_ in with_new_list(pool, shown):
+            self.notes.pop(id_, None)
+        return shown, steps
 
     def _lowest_before(self, category: Category) -> int:
         """The cheapest product of this kind in the newest answer that named one."""
@@ -354,6 +384,7 @@ class AgentTools:
         offer = Offered(product, replaces_item_id)
         for number, known in self.offered.items():
             if (known.product.id, known.replaces_item_id) == (product.id, replaces_item_id):
+                self.offered[number] = offer  # its price may be newer
                 return number
         number = len(self.offered) + 1
         self.offered[number] = offer
@@ -420,18 +451,22 @@ class AgentTools:
                     ],
                 }
             product = (exact or matches)[0]
-            passing = (
-                self._searches.find(self._user_id, self._assessment, product.category)
-                if product.category in SEARCHABLE_CATEGORIES
-                else []
-            )
-            if product.id not in {p.id for p in passing}:
+            kind = product.category
+            passing: list[Product] = []
+            if kind in SEARCHABLE_CATEGORIES:
+                # The page is opened also when it does not pass: it may be back in stock.
+                passing, checks = self._at_the_shop(
+                    [product], lambda: self._searches.find(self._user_id, self._assessment, kind), 1
+                )
+                self.steps += checks
+            if not passing:
                 self._not_offered.append(product)
                 name = clean_text(product.display_name, 100)
                 self.steps.append(f"Checked {name}: we cannot suggest it to you now")
                 note = "In our catalogue, but not suggested to this user now. Reason not shared."
                 result = {"found": True, "name": name, "can_suggest": False, "note": note}
                 return result | _reviews(product)
+            product = passing[0]
             number = self._number(product, None)
             self._asked_about.append(number)
         else:
@@ -610,6 +645,14 @@ class AgentTools:
         return {"done": True}
 
     def _with(self, entry: Known) -> list[Product]:
+        """Up to three to show, checked at the shop."""
+        shown, checks = self._at_the_shop(
+            self._having(entry), lambda: self._having(entry), MAX_SHOWN
+        )
+        self.steps += checks
+        return shown
+
+    def _having(self, entry: Known) -> list[Product]:
         """Products that pass every filter and have most of it, for the skin first."""
         found = [
             (product, amount)
@@ -618,7 +661,7 @@ class AgentTools:
             if (amount := amount_of(product, entry))
         ]
         most = max((amount for _, amount in found), default=0)
-        return [product for product, amount in found if amount == most][:MAX_SHOWN]
+        return [product for product, amount in found if amount == most]
 
     def _in_routine(self) -> list[Beside]:
         items = self._items()

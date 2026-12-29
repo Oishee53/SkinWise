@@ -60,7 +60,8 @@ Build in the order A, B, C, D: each needs the one before. The shared design (flo
 - A real agent, "Ask SkinWise": [plan](26-agent-chat/4-build/01-plan.md). Built: [step 1, the agent](26-agent-chat/5-results/step-1.md) and [step 2, the page](26-agent-chat/5-results/step-2.md). [Step 3](26-agent-chat/5-results/step-3.md) asked 10 fixed questions: 4 passed at first, 9 after fixes. [Improvement plan](26-agent-chat/4-build/02-improvement-plan.md): [step 1, safety messages](26-agent-chat/5-results/improvement-1-safety.md) and [step 2, better answers](26-agent-chat/5-results/improvement-2-answers.md) are built; [step 3, the exam](26-agent-chat/5-results/improvement-3-exam.md) is built but not fully run; [step 4, ready to show](26-agent-chat/5-results/improvement-4-ready-to-show.md) is done.
 - Knowledge base and agent team: [design](28-knowledge-and-agent-team/2-design/01-design.md) and [results](28-knowledge-and-agent-team/5-results/results.md). Built.
 - LangGraph and LangChain: [design](29-langgraph/2-design/01-design.md) and [results](29-langgraph/5-results/results.md). Built.
-- Owner: reload the shop products every week, and click through the SkincareBD links once.
+- Live shop check and automatic reload: [plan](31-live-shop-check/2-design/01-plan.md). [Slice 1, the reload](31-live-shop-check/5-results/slice-1-reload.md), and [slice 2, the live check on the Ask page](31-live-shop-check/5-results/slice-2-live-check.md), are built. So is [slice 3, the routine and the normal search](31-live-shop-check/5-results/slice-3-routine-and-search.md).
+- Owner: click through the SkincareBD links once.
 - No medical, supervisor or code review will be done (D-32). The safety rules stay on and stay marked as drafts.
 - Owner: walk the full loop by hand (D-13).
 

@@ -113,7 +113,7 @@ class _State(TypedDict, total=False):
     comparisons: int
 
 
-def _in_plan_order(picks: Mapping[Category, Product]) -> list[Product]:
+def in_plan_order(picks: Mapping[Category, Product]) -> list[Product]:
     return [picks[c] for c in PLAN_ORDER if c in picks]
 
 
@@ -176,7 +176,7 @@ def _routine_agent(state: _State, runtime: Runtime[_Work]) -> _State:
         return {"draft": None, "tries_left": 0}
     ids, why = answer
     by_id = {str(p.id): p for pool in ordered.values() for p in pool[:3]}
-    plan = _in_plan_order({Category(c): by_id[id_] for c, id_ in ids.items()})
+    plan = in_plan_order({Category(c): by_id[id_] for c, id_ in ids.items()})
     return {"draft": _Set(plan, why), "tries_left": left}
 
 
@@ -204,7 +204,7 @@ def _code_picks(state: _State, runtime: Runtime[_Work]) -> _State:
     empty = {c.value: reason for c, reason in code.empty.items()}
     first = not state.get("best")
     steps = ["Routine agent: no usable answer, so fixed code picked the set"] if first else []
-    return {"draft": _Set(_in_plan_order(code.picks), None, True, empty), "steps": steps}
+    return {"draft": _Set(in_plan_order(code.picks), None, True, empty), "steps": steps}
 
 
 def _compatibility_agent(state: _State, runtime: Runtime[_Work]) -> _State:
