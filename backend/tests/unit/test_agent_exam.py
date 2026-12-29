@@ -11,7 +11,7 @@ from app.adapters.groq_llm import GroqLlm
 from app.domain.product import Product
 from app.domain.routine_rules import Category
 from app.exam.questions import QUESTIONS, Question, Reply, failures
-from app.exam.report import Outcome, numbers_of, summary
+from app.exam.report import Outcome, lines_of, numbers_of, summary
 from app.exam.run import Meter
 from app.services.ports import AgentRequest, ChatLine, LlmUnavailable
 
@@ -137,6 +137,17 @@ def test_a_question_that_was_not_asked_is_never_counted_as_passed() -> None:
     assert "SCORE: 1 of 2 passed" in text
     assert "Failed: 7" in text
     assert "NOT ASKED: 8, 9, 12" in text and "ONLY=8,9,12" in text
+
+
+def test_the_exam_says_why_an_answer_was_refused() -> None:
+    meter = Meter()
+    log = logging.LogRecord(
+        "skinwise", logging.DEBUG, "", 0, "agent answer refused: %s", ("Why.",), None
+    )
+    meter.emit(log)
+    assert meter.refused == ["Why."]
+    lines = lines_of(Outcome(number(7), reply(refused=tuple(meter.refused)), []))
+    assert "      x refused once: Why." in lines
 
 
 def test_nothing_asked_gives_no_score() -> None:

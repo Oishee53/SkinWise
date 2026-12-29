@@ -38,6 +38,7 @@ def lines_of(outcome: Outcome) -> list[str]:
         f"\n{question.number:>2}. {'FAILED' if outcome.problems else 'passed'}  {question.ask}",
         f"      {cost}",
         *(f"      ! {problem}" for problem in outcome.problems),
+        *(f"      x refused once: {reason}" for reason in reply.refused),
         *(f"      | {line}" for line in reply.text.splitlines()),
         *(f"      - {step}" for step in reply.steps),
         *(f"      * {card.display_name} ({card.price_bdt} taka)" for card in reply.cards),

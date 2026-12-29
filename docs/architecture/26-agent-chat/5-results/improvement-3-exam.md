@@ -4,7 +4,7 @@ Date: 2026-12-27. Plan: [02-improvement-plan.md](../4-build/02-improvement-plan.
 
 ## Result so far
 
-**Newer results, 2026-12-28:** 30 questions, the newest answer to each one passes, from several runs: [results](../../30-ingredient-questions/5-results/results.md). Below is the state of 27 December.
+**Newest score, 2026-12-29:** 28 of 30 in one full run: [results](../../30-ingredient-questions/5-results/results.md). Below is the state of 27 December.
 
 **8 of 8 asked questions passed. 17 of the 25 were not asked yet:** Groq's free calls for the day were used up, mostly by the tests of step 2. This is not a score for the whole exam.
 

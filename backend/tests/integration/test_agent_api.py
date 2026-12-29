@@ -1,6 +1,7 @@
 """The agent through the API, with a scripted AI: it can ask for anything, code decides."""
 
 import json
+import logging
 from collections.abc import Callable
 from typing import Any
 
@@ -357,6 +358,53 @@ def test_two_bad_answers_show_what_was_found_instead(app: FastAPI) -> None:
     assert "cure" not in body["text"]
 
 
+def test_a_broken_tool_call_is_not_a_bad_answer(app: FastAPI) -> None:
+    """Full exam, question 13: one broken call and one refused answer ended the work."""
+    broken = AgentTurn(None, None)
+    client, _ = play(app, find(), broken, answer("It cures acne", 1), answer("Here.", 1))
+    body = ask(client).json()
+    assert (body["kind"], body["text"]) == ("answer", "Here.")
+
+
+def test_two_broken_tool_calls_end_the_work(app: FastAPI) -> None:
+    broken = AgentTurn(None, None)
+    client, script = play(app, find(), broken, broken, answer("Too late.", 1))
+    assert ask(client).json()["kind"] == "partial"
+    assert len(script.moves) == 1
+
+
+def test_an_unfinished_answer_shows_the_products_that_were_looked_up(app: FastAPI) -> None:
+    bad = answer("It cures acne")
+    looks = (
+        call("check_product", {"name": "Barrier Cream"}),
+        call("check_product", {"name": "Light Gel Cream"}),
+    )
+    client, _ = play(app, *looks, bad, bad)
+    body = ask(client, "Barrier Cream or Light Gel Cream?").json()
+    names = [r["product"]["name"] for r in body["searches"][0]["recommendations"]]
+    assert body["kind"] == "partial"
+    assert len(names) == 2 and any("Barrier Cream" in name for name in names)
+
+
+def test_an_unfinished_answer_still_says_what_did_not_pass(app: FastAPI) -> None:
+    bad = answer("It cures acne")
+    look = call("check_product", {"name": "Retinol Night"})
+    client, _ = play(app, look, bad, bad, pregnant="yes")
+    body = ask(client, "Is Retinol Night right for me?").json()
+    assert "it did not pass your checks" in body["text"] and body["searches"] == []
+
+
+@pytest.mark.parametrize(("level", "told"), [(logging.INFO, False), (logging.DEBUG, True)])
+def test_why_an_answer_was_refused_is_only_a_debug_line(
+    app: FastAPI, caplog: pytest.LogCaptureFixture, level: int, told: bool
+) -> None:
+    client, _ = play(app, find(), answer("It cures acne", 1), answer("Here.", 1))
+    with caplog.at_level(level, "skinwise"):
+        ask(client)
+    assert ("agent answer refused: Do not make a medical" in caplog.text) is told
+    assert "It cures acne" not in caplog.text
+
+
 def test_plain_text_without_a_tool_is_checked_like_an_answer(app: FastAPI) -> None:
     client, _ = play(app, AgentTurn(None, "This cures acne"), AgentTurn(None, "Which type?"))
     body = ask(client).json()
@@ -423,6 +471,32 @@ def test_a_sentence_that_also_says_something_else_about_reviews_stays(app: FastA
     words = "It has no buyer reviews, but it is in your budget."
     client, _ = play(app, find(), answer(words, 1))
     assert ask(client).json()["text"].startswith(words)
+
+
+def test_a_product_in_a_list_is_not_lost_with_the_words_about_reviews(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Full exam, question 21: the sunscreen's name went, and its reviews stood at the cleanser."""
+    told: list[str] = []
+
+    def notes(url: str) -> tuple[ShownNote, ...]:
+        return (ShownNote(True, "A buyer", "Easy to apply.", "https://x.example"),) * (url in told)
+
+    def two(request: AgentRequest) -> AgentTurn:
+        first, second = last_result(request)["products"][:2]
+        with app.state.engine.connect() as db:
+            query = text("SELECT source_url FROM products WHERE brand || ' ' || name = :n")
+            told.append(db.execute(query, {"n": second["name"]}).scalar_one())
+        words = f"- {first['name']}. No buyer reviews - {second['name']}. Buyers found it easy."
+        return answer(words, 1, 2)
+
+    monkeypatch.setattr(agent_tools, "notes_for", notes)
+    client, script = play(app, find(), two)
+    said = ask(client).json()["text"]
+    first, second = last_result(script.seen[1])["products"][:2]
+    assert f"- {second['name']}. Buyers found it easy." in said
+    assert said.count("No buyer reviews") == 0
+    assert said.endswith(f"We have no buyer reviews for: {first['name']}.")
 
 
 def test_praise_for_no_complaints_is_corrected_when_there_are_no_reviews(app: FastAPI) -> None:

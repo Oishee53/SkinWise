@@ -28,6 +28,7 @@ class Reply:
     calls: int = 0
     tokens: int = 0
     seconds: float = 0.0
+    refused: tuple[str, ...] = ()  # why our checks sent an answer back
 
 
 Rule = Callable[[Reply, Reply | None], bool]  # the second one is the answer before it

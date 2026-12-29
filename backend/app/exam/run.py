@@ -20,6 +20,7 @@ from app.exam.report import Outcome, lines_of
 
 TOKENS_A_MINUTE = 8000  # Groq's free plan
 LIMIT_WAIT = 65.0
+REFUSED = "agent answer refused: "
 EARLIER_LENGTH = 600  # the most the API takes for one earlier line
 
 _PROFILE = {
@@ -52,11 +53,14 @@ class Meter(logging.Handler):
     def reset(self) -> None:
         self.calls = self.tokens = 0
         self.limit_reached = False
+        self.refused: list[str] = []
 
     def emit(self, record: logging.LogRecord) -> None:
         line = record.getMessage()
         if line.startswith("ai limit reached"):
             self.limit_reached = True
+        elif line.startswith(REFUSED):
+            self.refused.append(line.removeprefix(REFUSED))
         elif line.startswith("ai call"):
             self.calls += 1
             self.tokens += sum(int(n) for n in re.findall(r"\b(?:in|out)=(\d+)", line))
@@ -134,6 +138,7 @@ def _ask(app: FastAPI, question: Question, before: Reply | None, meter: Meter) -
         calls=meter.calls,
         tokens=meter.tokens,
         seconds=seconds,
+        refused=tuple(meter.refused),
     )
 
 
@@ -147,7 +152,7 @@ def run_exam(
     a question is not a wrong answer, so it is left out of the score."""
     log = logging.getLogger("skinwise")
     level, meter = log.level, Meter()
-    log.setLevel(logging.INFO)
+    log.setLevel(logging.DEBUG)
     log.addHandler(meter)
     done: list[Outcome] = []
     replies: dict[int, Reply] = {}

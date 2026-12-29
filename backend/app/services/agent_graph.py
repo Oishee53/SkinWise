@@ -10,6 +10,7 @@ the chat is stored.
 """
 
 import json
+import logging
 import time
 from dataclasses import dataclass, replace
 from enum import StrEnum
@@ -48,6 +49,7 @@ MAX_SECONDS = 60.0
 CALL_SECONDS = 20.0
 STEP_LIMIT = 25  # LangGraph stops here, whatever our own counters say
 clock = time.monotonic
+logger = logging.getLogger("skinwise")
 
 SYSTEM = (
     "You are the SkinWise shopping agent for Korean skincare in Bangladesh. Use the tools to work "
@@ -267,11 +269,15 @@ def _check(state: _State, runtime: Runtime[Work]) -> _State:
     work, tools = runtime.context, runtime.context.tools
     turn = _turn_of(state)
     call = _as_answer(turn)
+    if turn == AgentTurn(None, None):  # a broken tool call says nothing about the answer
+        failed = state["failed"] + 1
+        steps = (*state["steps"], _error_step(call, UNREADABLE))
+        return {"failed": failed, "steps": steps, "over": failed > 1}
     problem: str | None
     try:
         answer = parse_args(AnswerArgs, call.arguments)
     except ToolProblem as error:
-        problem = UNREADABLE if turn == AgentTurn(None, None) else str(error)
+        problem = str(error)
     else:
         if answer.topic == "emergency":
             return {"result": AgentResult(AgentKind.SAFETY_QUESTION, QUESTION_TEXT)}
@@ -279,7 +285,7 @@ def _check(state: _State, runtime: Runtime[Work]) -> _State:
             # Our word lists saw nothing, so the AI may be wrong: it looks once more.
             if state["doubt"]:
                 return {"result": _fixed(state["doubt"])}
-            told = AgentStep(call, json.dumps({"error": SECOND_LOOK[answer.topic]}))
+            told = _error_step(call, SECOND_LOOK[answer.topic])
             return {"doubt": answer.topic, "steps": (*state["steps"], told)}
         words = plain_text(answer.text)
         if answer.topic == "general":
@@ -304,8 +310,13 @@ def _check(state: _State, runtime: Runtime[Work]) -> _State:
     return _told(state, call, problem)
 
 
+def _error_step(call: ToolCall, problem: str) -> AgentStep:
+    return AgentStep(call, json.dumps({"error": problem}))
+
+
 def _told(state: _State, call: ToolCall, problem: str) -> _State:
-    told = AgentStep(call, json.dumps({"error": problem}))
+    logger.debug("agent answer refused: %s", problem)  # off in the app: the exam reads it
+    told = _error_step(call, problem)
     bad = state["bad_answers"] + 1
     return {"bad_answers": bad, "steps": (*state["steps"], told), "over": bad > 1}
 
@@ -335,9 +346,11 @@ def _give_up(state: _State, runtime: Runtime[Work]) -> _State:
     if not found:
         # Waiting a minute helps when the AI is busy, not when a limit is used up.
         text = UNAVAILABLE_TEXT if _used_up(work) else BUSY_TEXT
+        text += tools.not_suggested_note()
         return {"result": AgentResult(AgentKind.UNAVAILABLE, text, tuple(tools.steps))}
     views = _offer(work.searches, work.user_id, work.assessment, tools, found)
-    return {"result": AgentResult(AgentKind.PARTIAL, PARTIAL_TEXT, tuple(tools.steps), views)}
+    text = PARTIAL_TEXT + tools.not_suggested_note()
+    return {"result": AgentResult(AgentKind.PARTIAL, text, tuple(tools.steps), views)}
 
 
 def _agent_graph() -> CompiledStateGraph[_State, Work, _State, _State]:

@@ -65,6 +65,7 @@ OPTIONS_TRIED = 3  # other ingredients looked for in the shop when one is ruled 
 # A leave-on product first: a cleanser is washed off again.
 WITH_IT_IN = (Category.TARGETED, Category.MOISTURISER, Category.SUNSCREEN, Category.CLEANSER)
 _SENTENCE = re.compile(r"(?<=[.!?;])\s+")
+_PART = re.compile(r"(?<=[.!?;])\s+|\s+(?=- )")  # a sentence, or a line of a list
 _ABOUT_REVIEWS = re.compile(r"complain|review|buyers?", re.IGNORECASE)
 _NO_REVIEWS = re.compile(
     r"\bno (buyer |customer )?reviews?\b|\bnot? have (any )?(buyer )?reviews?\b"
@@ -340,7 +341,10 @@ class AgentTools:
         raise ToolProblem("No product of this kind was shown before. Use max_price_bdt instead.")
 
     def unfinished(self) -> list[int]:
-        """What to show when the AI gives no answer: the best of each kind it looked for."""
+        """What to show when the AI gives no answer: the products the user named, or the best of
+        each kind it looked for."""
+        if self._asked_about:
+            return list(dict.fromkeys(self._asked_about))[:MAX_SHOWN]
         kinds = [numbers for numbers in self._found.values() if numbers]
         if len(kinds) == 1:
             return kinds[0][:MAX_SHOWN]
@@ -493,7 +497,7 @@ class AgentTools:
             return text
         kept = [
             sentence
-            for sentence in _SENTENCE.split(text)
+            for sentence in _PART.split(text)
             if not _NO_REVIEWS.search(sentence.lower()) or _SAYS_MORE.search(sentence)
         ]
         return " ".join([*kept, f"We have no buyer reviews for: {', '.join(silent)}."])

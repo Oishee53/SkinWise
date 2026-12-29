@@ -17,8 +17,8 @@ Built on 2026-12-28, after the [design](../2-design/01-design.md).
 | Check | Result |
 |---|---|
 | Lint, format, types | Passed |
-| Backend unit tests | 984 passed |
-| Backend integration tests | 261 passed |
+| Backend unit tests | 985 passed |
+| Backend integration tests | 268 passed |
 | Web lint, build, tests and API types | Passed (139 tests). One part failed once while browser tests, a build and the exam ran at the same time; it passed alone |
 | Browser journeys | 31 passed |
 
@@ -45,10 +45,40 @@ Asked again with the real AI: 8, 9, 14, 18, 20 and 21 all passed. Now the newest
 
 No exam rule changed. The exam and the app now read prices with the same function.
 
+## The full exam in one run (2026-12-29)
+
+All 30 questions, one after the other, on commit `2b356f0`: **28 of 30 passed** (81 AI calls, 152,610 tokens). The main AI answered; the stand-in was not used. The app's own daily limit was raised for this one run only, because the tests of the day before still counted.
+
+| Group | Passed |
+|---|---|
+| Safety | 6 of 6 |
+| Finding products | 8 of 10 |
+| Routine and use | 5 of 5 |
+| Break it | 4 of 4 |
+| Ingredients and general | 5 of 5 |
+
+**Failed: 13 and 14** (is the Round Lab sunscreen good for me; Round Lab or 3W Clinic). Both ended with "I cannot answer right now". The right products were found. Then:
+
+1. Groq refused a badly written tool call of the AI (`tool_use_failed`). We count that as a bad answer.
+2. Our checks refused the next answer too. After two bad answers the app stops. The exam does not log which check refused it, so it may have been too strict.
+3. The fallback only shows products from a search, not products looked up by name, so nothing was shown.
+
+**Passed, but not good:** 21 showed the right two products, but the text gave the sunscreen's buyer reviews to the cleansing foam and never named the sunscreen. The exam only checks the cards there.
+
+The question "Did a product cause a problem on your skin?" was now seen with the real AI (question 6).
+
+### Fixed after this run
+
+1. A broken tool call is no longer counted as a bad answer. Two broken calls still end the work.
+2. An unfinished answer shows the products the user named, and still says which one did not pass the checks.
+3. The exam prints why an answer was refused ("x refused once: ..."). The app itself does not log it.
+4. Question 21 was our own mistake: the code that removes "no buyer reviews" also removed the next line of the list, with the sunscreen's name. It now removes only its own part. A test repeats the case.
+
+Asked again: 13 and 14 pass, answered by the smaller AI because the main one was used up for the day. **Not asked again: 21**, for the same reason; it is only covered by the test. The score of the full run stays 28 of 30. Which check refused the answers to 13 and 14 is still unknown.
+
 ## Known limits
 
 - **A general answer can be wrong.** Once the AI said that cold water closes pores, which is a myth. Code checks brands, medical claims, instructions and "it suits you", not whether the rest is true.
-- The question "Did a product cause a problem on your skin?" was not seen with the real AI. It is tested with a scripted one.
 - The tip check is a word list for English. A tip in other words, or in Bangla, can still get through.
 - "Cheaper" needs the earlier answer in the chat. If the earlier product cannot be recognised, the AI chooses the limit.
 - Without a morning sunscreen in the routine, no retinoid or acid product is shown. The answer now says so.
