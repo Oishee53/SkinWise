@@ -327,6 +327,8 @@ class SearchService:
         if run is None:
             raise not_found("That search")
         recs = self._repos.searches.recommendations(run.id)
+        if run.mode is SearchMode.REPLACE:
+            recs.sort(key=lambda rec: rec.rank)  # an offer of the agent can have several kinds
         products = self._repos.products.get_many([r.product_id for r in recs])
         return SearchView(run, recs, products, self.is_expired(user_id, run))
 

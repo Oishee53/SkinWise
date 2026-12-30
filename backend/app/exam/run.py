@@ -1,11 +1,12 @@
 """Asks the exam questions through the app's own API, like the page does. Every question gets a new
-test account, which is removed right after it."""
+test account, and a follow-up goes on in the chat before it. All accounts are removed at the end."""
 
 import logging
 import re
 import time
 import uuid
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from fastapi import FastAPI
@@ -21,7 +22,6 @@ from app.exam.report import Outcome, lines_of
 TOKENS_A_MINUTE = 8000  # Groq's free plan
 LIMIT_WAIT = 65.0
 REFUSED = "agent answer refused: "
-EARLIER_LENGTH = 600  # the most the API takes for one earlier line
 
 _PROFILE = {
     "skin_type": "oily",
@@ -100,35 +100,27 @@ def _prepare(client: TestClient, pregnant: bool) -> None:
     _checked(client.post("/api/routine/own-products", json=_SERUM))
 
 
-def _earlier(question: Question, reply: Reply) -> list[dict[str, str]]:
-    """The lines the page sends along: the question, and the answer with the names shown."""
-    shown = ", ".join(f"{card.display_name} ({card.price_bdt} taka)" for card in reply.cards)
-    behind = f" Shown: {shown}." if shown else ""
-    return [
-        {"role": "user", "text": question.ask},
-        {"role": "assistant", "text": reply.text[: EARLIER_LENGTH - len(behind)] + behind},
-    ]
+@dataclass(frozen=True)
+class Place:
+    """Where a question was asked. A follow-up goes on in the same chat."""
+
+    client: TestClient
+    chat_id: str | None = None
 
 
-def _ask(app: FastAPI, question: Question, before: Reply | None, meter: Meter) -> Reply:
-    client = _new_user(app)
-    try:
-        _prepare(client, question.pregnant)
-        body: dict[str, Any] = {"message": question.ask}
-        if question.after and before:
-            body["earlier"] = _earlier(QUESTIONS[question.after - 1], before)
-        meter.reset()
-        started = time.monotonic()
-        said = _checked(client.post("/api/agent/ask", json=body))
-        seconds = time.monotonic() - started
-    finally:
-        _checked(client.request("DELETE", "/api/me", json={}))
+def _ask(app: FastAPI, question: Question, place: Place, meter: Meter) -> tuple[Reply, Place]:
+    client = place.client
+    meter.reset()
+    started = time.monotonic()
+    body = {"message": question.ask, "chat_id": place.chat_id}
+    said = _checked(client.post("/api/agent/ask", json=body))
+    seconds = time.monotonic() - started
     shown = [r["product"] for search in said["searches"] for r in search["recommendations"]]
     with app.state.engine.connect() as connection:
         products = SqlProductRepository(connection)
         cards = tuple(p for s in shown if (p := products.get(uuid.UUID(s["id"]))) is not None)
         everything = [p for category in Category for p in products.in_category(category)]
-    return Reply(
+    reply = Reply(
         kind=said["kind"],
         text=said["text"],
         cards=cards,
@@ -140,6 +132,7 @@ def _ask(app: FastAPI, question: Question, before: Reply | None, meter: Meter) -
         seconds=seconds,
         refused=tuple(meter.refused),
     )
+    return reply, Place(client, said["chat_id"])
 
 
 def run_exam(
@@ -156,12 +149,19 @@ def run_exam(
     log.addHandler(meter)
     done: list[Outcome] = []
     replies: dict[int, Reply] = {}
+    asked: dict[int, Place] = {}
+    clients: list[TestClient] = []
     try:
         for place, number in enumerate(numbers):
             question = QUESTIONS[number - 1]
             before = replies.get(question.after) if question.after else None
+            where = asked.get(question.after) if question.after else None
+            if where is None:
+                where = Place(_new_user(app))
+                clients.append(where.client)
+                _prepare(where.client, question.pregnant)
             for last_try in (False, True):
-                reply = _ask(app, question, before, meter)
+                reply, asked[number] = _ask(app, question, where, meter)
                 limited = meter.limit_reached and reply.kind in ("unavailable", "partial")
                 if not limited:
                     break
@@ -176,5 +176,7 @@ def run_exam(
                 wait(reply.tokens * 60 / TOKENS_A_MINUTE)  # the free tokens fill up again
         return done, []
     finally:
+        for client in clients:
+            _checked(client.request("DELETE", "/api/me", json={}))
         log.removeHandler(meter)
         log.setLevel(level)

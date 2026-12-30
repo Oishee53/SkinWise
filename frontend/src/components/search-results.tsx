@@ -79,14 +79,16 @@ export function SearchResults({ search, onStarted, ...exits }: Props) {
               </button>
               {search.mode === "REPLACE" && (
                 <>
-                  <button
-                    type="button"
-                    className="primary"
-                    disabled={busy}
-                    onClick={() => void act(() => chooseProduct(rec.id))}
-                  >
-                    Choose and start the patch test
-                  </button>
+                  {!search.expired && (
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={busy}
+                      onClick={() => void act(() => chooseProduct(rec.id))}
+                    >
+                      Choose and start the patch test
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() =>
@@ -125,7 +127,7 @@ export function SearchResults({ search, onStarted, ...exits }: Props) {
         </details>
       )}
 
-      {search.mode === "SCRATCH" && recs.length > 0 && (
+      {search.mode === "SCRATCH" && recs.length > 0 && !search.expired && (
         <>
           <p>
             Stop your current products as you start the new ones. If a doctor prescribed one of

@@ -235,6 +235,48 @@ test("ask, see the steps and the cards, choose: phone and desktop", async ({ pag
   await expect(page.getByText("Patch test: day 1 of 7 to 10")).toBeVisible();
 });
 
+test("a chat is saved: reload, go on asking, open it again, delete it", async ({ page }) => {
+  await registerAndOpenSafetyForm(page, "ask-saved");
+  await saveProfile(page);
+  await passSafetyCheck(page);
+  const openAsk = () => page.getByRole("button", { name: "Ask", exact: true }).click();
+  await openAsk();
+  await ask(page, "Find a cleanser under 2000 taka");
+  await expect(page.getByRole("article").first()).toBeVisible();
+  const products = await page.getByRole("article").count();
+
+  await page.reload();
+  await openAsk();
+  await expect(page.getByRole("article")).toHaveCount(products);
+  await ask(page, "Find a sunscreen");
+  await expect(page.getByText("Find a sunscreen", { exact: true })).toBeVisible();
+  await expect(page.getByRole("list", { name: "What I did" })).toHaveCount(2);
+
+  await page.getByRole("button", { name: "New chat" }).click();
+  await expect(page.getByRole("article")).toHaveCount(0);
+  await page.getByText("Your chats (1)").click();
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expectNoSidewaysScroll(page);
+  }
+  await page.getByRole("button", { name: /^Find a cleanser under 2000 taka \d/ }).click();
+  await expect(page.getByRole("list", { name: "What I did" })).toHaveCount(2);
+
+  // A new safety check: the products in the old chat can no longer be chosen.
+  await expect(page.getByRole("button", { name: /Choose and start/ }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Safety check" }).click();
+  await passSafetyCheck(page);
+  await openAsk();
+  await expect(page.getByRole("button", { name: "Search again" }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /Choose and start/ })).toHaveCount(0);
+
+  await page.getByText("Your chats (1)").click();
+  await page.getByRole("button", { name: /^Delete the chat/ }).click();
+  await page.getByRole("button", { name: "Yes, delete this chat" }).click();
+  await expect(page.getByText("Your chats (0)")).toBeVisible();
+  await expect(page.getByRole("article")).toHaveCount(0);
+});
+
 test("when the AI is down a simple question still gets products, another the normal search", async ({ page }) => {
   await registerAndOpenSafetyForm(page, "ask-down");
   await saveProfile(page);

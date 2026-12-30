@@ -186,7 +186,7 @@ _MARKS = re.compile(r"[*`]+|#+(?!\d)")
 _CARD_LIST = re.compile(
     r"\s*\b(?:cards?|product[_ ]numbers?): *(?:\[[\d, ]*\]|\d[\d, and]*)\.?", re.IGNORECASE
 )
-_SHOWN_LIST = re.compile(r"\s*\bShown: .*$", re.DOTALL)  # only the page writes this
+_SHOWN_LIST = re.compile(r"\s*\bShown: .*$", re.DOTALL)  # only chat_memory.py writes this
 _CARD_NUMBER = re.compile(r"(, | ?\()product #?\d+(?=\))", re.IGNORECASE)
 _PRODUCT_NUMBER = re.compile(r"\bproduct (#|no\.? ?|number )?\d+\b(?! ?(ml|g)\b)", re.IGNORECASE)
 

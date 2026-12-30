@@ -204,3 +204,29 @@ ai_calls = Table(
     Column("outcome", Text, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
 )
+
+chats = Table(
+    "chats",
+    metadata,
+    Column("id", Uuid, primary_key=True),
+    Column("user_id", Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+    Column("title", Text, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("used_at", DateTime(timezone=True), nullable=False),
+)
+
+chat_turns = Table(
+    "chat_turns",
+    metadata,
+    Column("id", Uuid, primary_key=True),
+    Column("chat_id", Uuid, ForeignKey("chats.id", ondelete="CASCADE"), nullable=False),
+    Column("number", Integer, nullable=False),
+    Column("question", Text, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("answer", Text, nullable=False),
+    Column("steps", ARRAY(Text), nullable=False),
+    Column("search_ids", ARRAY(Uuid), nullable=False),
+    Column("more", Integer, nullable=False),
+    Column("report_id", Uuid, ForeignKey("reaction_reports.id", ondelete="SET NULL")),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+)

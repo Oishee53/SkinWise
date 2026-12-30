@@ -3,23 +3,28 @@ import { useEffect, useRef, useState } from "react";
 import {
   ApiError,
   askAgent,
+  deleteChat,
   describeError,
+  listChats,
+  openChat,
   type AgentReply,
-  type EarlierLine,
+  type Chat,
 } from "../api/client";
+import { ChatList } from "../components/chat-list";
 import { Problem, type Exits, type Failure } from "../components/problem";
 import { SearchResults } from "../components/search-results";
 
 /** What the API takes (backend: agent_service.py and api/agent.py). */
 const MAX_MESSAGE = 500;
-const MAX_EARLIER = 8;
-const MAX_EARLIER_TEXT = 600;
 
 const EXAMPLES = [
   "Find a cleanser under 1000 taka",
   "Find a sunscreen that goes with my products",
   "Build a whole routine for me",
 ];
+
+/** The open chat, so that a reload opens it again. Only its id, and only for this tab. */
+const OPEN_CHAT = "skinwise.chat";
 
 const MORE = "Show me more of these";
 
@@ -32,32 +37,6 @@ type Props = Exits & {
   onStarted: () => void;
 };
 
-/** The answer with the products shown under it, so that "a cheaper one than that" is understood. */
-function saidLine({ text, searches }: AgentReply): string {
-  const shown = searches
-    .flatMap((search) => search.recommendations)
-    .map(({ product: { name, price_bdt } }) => name + (price_bdt ? ` (${price_bdt} taka)` : ""));
-  // The end of a long answer goes first: without the names the agent forgets what it showed.
-  const names = shown.length > 0 ? ` Shown: ${shown.join(", ")}.` : "";
-  return (text.slice(0, Math.max(0, MAX_EARLIER_TEXT - names.length)) + names).slice(
-    0,
-    MAX_EARLIER_TEXT,
-  );
-}
-
-function earlierLines(turns: Turn[]): EarlierLine[] {
-  return turns
-    .flatMap(({ question, reply }): EarlierLine[] =>
-      reply
-        ? [
-            { role: "user", text: question },
-            { role: "assistant", text: saidLine(reply) },
-          ]
-        : [],
-    )
-    .slice(-MAX_EARLIER);
-}
-
 /** Fixed text, so that nobody in danger is left with only "I cannot answer". */
 function EmergencyLine() {
   return (
@@ -69,17 +48,72 @@ function EmergencyLine() {
 }
 
 /** "Ask SkinWise" (feature 26): the agent chooses its steps, the user chooses the product.
- * The chat lives only here: leaving the page forgets it, so no old product stays on offer. */
+ * Every chat is saved (feature 34). The server marks products from before a new safety check. */
 export function Ask({ onReaction, onSearch, onStarted, ...exits }: Props) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [chatId, setChatId] = useState<string | null>(null);
+  const [chats, setChats] = useState<Chat[] | null>([]);
+  const [problem, setProblem] = useState<Failure | null>(null); // with the list, not a question
   const newest = useRef<HTMLLIElement>(null);
 
   useEffect(() => {
     // Shows the start of the newest question and answer, not the end of its cards.
     newest.current?.scrollIntoView?.({ block: "start" });
   }, [turns]);
+
+  useEffect(() => {
+    loadList();
+    const last = sessionStorage.getItem(OPEN_CHAT);
+    if (last) void open(last, true);
+  }, []);
+
+  function loadList(): void {
+    listChats().then(setChats, () => setChats(null));
+  }
+
+  function remember(id: string | null): void {
+    setChatId(id);
+    if (id) sessionStorage.setItem(OPEN_CHAT, id);
+    else sessionStorage.removeItem(OPEN_CHAT);
+  }
+
+  function startNew(): void {
+    remember(null);
+    setTurns([]);
+    setProblem(null);
+  }
+
+  /** `quiet`: a remembered chat can be gone, or belong to another account. That is no error. */
+  async function open(id: string, quiet = false): Promise<void> {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const chat = await openChat(id);
+      setTurns(chat.turns);
+      remember(id);
+    } catch (e) {
+      if (quiet && e instanceof ApiError && e.status === 404) remember(null);
+      else setProblem(e instanceof ApiError ? e : describeError(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(id: string): Promise<void> {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await deleteChat(id);
+      if (id === chatId) startNew();
+    } catch (e) {
+      setProblem(e instanceof ApiError ? e : describeError(e));
+    } finally {
+      setBusy(false);
+      loadList();
+    }
+  }
 
   async function ask(message: string): Promise<void> {
     const question = message.trim();
@@ -88,12 +122,15 @@ export function Ask({ onReaction, onSearch, onStarted, ...exits }: Props) {
     setText("");
     setTurns([...turns, { question }]);
     try {
-      const reply = await askAgent(question, earlierLines(turns));
+      const reply = await askAgent(question, chatId);
       setTurns([...turns, { question, reply }]);
+      remember(reply.chat_id);
+      loadList();
       if (reply.kind === "safety_question") exits.onQuestion();
     } catch (e) {
       const error = e instanceof ApiError ? e : describeError(e);
       setTurns([...turns, { question, error }]);
+      if (e instanceof ApiError && e.status === 404) remember(null); // deleted somewhere else
       setText((now) => now || question); // to send it again
     } finally {
       setBusy(false);
@@ -109,10 +146,27 @@ export function Ask({ onReaction, onSearch, onStarted, ...exits }: Props) {
         concern and with what you already use.
       </p>
       <p className="small">
-        What you type is sent to Groq, an AI service, so leave out your name and health details. The
-        chat is not saved, but a message about a warning sign is kept as a reaction report. Answers
-        are written by AI and can be wrong.
+        What you type is sent to Groq, an AI service, so leave out your name and health details.
+        Your chats are saved in your account until you delete them. A message about a warning sign
+        is also kept as a reaction report, even after that. Answers are written by AI and can be
+        wrong.
       </p>
+
+      <div className="chat-bar">
+        <ChatList
+          chats={chats}
+          openId={chatId}
+          busy={busy}
+          onOpen={(id) => void open(id)}
+          onDelete={(id) => void remove(id)}
+        />
+        {turns.length > 0 && (
+          <button type="button" disabled={busy} onClick={startNew}>
+            New chat
+          </button>
+        )}
+      </div>
+      <Problem error={problem} {...exits} />
 
       {turns.length === 0 && (
         <div className="stack">
@@ -186,6 +240,15 @@ export function Ask({ onReaction, onSearch, onStarted, ...exits }: Props) {
                     {...exits}
                   />
                 ))}
+                {reply.searches.some((search) => search.expired) && (
+                  <p>
+                    Your safety check or profile has changed since this answer, so its products
+                    cannot be chosen any more.{" "}
+                    <button type="button" disabled={busy} onClick={() => void ask(question)}>
+                      Search again
+                    </button>
+                  </p>
+                )}
                 {reply.more > 0 && index === turns.length - 1 && (
                   <button type="button" disabled={busy} onClick={() => void ask(MORE)}>
                     Show more ({reply.more} more passed your checks)

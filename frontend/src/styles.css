@@ -444,6 +444,47 @@ nav button[type="button"][aria-current="page"] {
   white-space: pre-line;
 }
 
+.chat-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.chats {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.chats ul {
+  max-height: 20rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.chats li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.25rem;
+}
+
+.chats .chat-title {
+  flex: 1 1 12rem;
+  min-width: 0;
+  justify-content: space-between;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.chats .chat-title[aria-current] {
+  border-color: var(--brand);
+  background: var(--brand-tint);
+}
+
 .turns {
   margin: 0;
   padding: 0;

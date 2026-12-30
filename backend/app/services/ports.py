@@ -9,6 +9,8 @@ from uuid import UUID
 from app.domain.compatibility import Compared, RawNote
 from app.domain.product import Product
 from app.domain.records import (
+    Chat,
+    ChatTurn,
     Checkin,
     Exclusion,
     ExclusionReason,
@@ -97,6 +99,15 @@ class AiCallRepository(Protocol):
         ...
 
 
+class ChatRepository(Protocol):
+    def start(self, user_id: UUID, title: str, now: datetime) -> UUID: ...
+    def add_turn(self, user_id: UUID, chat_id: UUID, turn: ChatTurn, now: datetime) -> bool: ...
+    def for_user(self, user_id: UUID) -> list[Chat]: ...
+    def get(self, user_id: UUID, chat_id: UUID) -> Chat | None: ...
+    def turns(self, chat_id: UUID) -> list[ChatTurn]: ...
+    def delete(self, user_id: UUID, chat_id: UUID) -> bool: ...
+
+
 @dataclass(frozen=True)
 class Repos:
     assessments: AssessmentRepository
@@ -107,6 +118,7 @@ class Repos:
     history: HistoryRepository
     checkins: CheckinRepository
     ai_calls: AiCallRepository
+    chats: ChatRepository
 
 
 # AI jobs (doc 02). Each is one call with a fixed input and a checked output.

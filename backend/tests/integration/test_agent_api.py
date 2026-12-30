@@ -6,6 +6,7 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
+from chats import Said, asked, said, saved_chat
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx2 import Response
@@ -61,7 +62,15 @@ class Scripted(FakeLlm):
 UNCLEAR = "Which of these two would my sister like?"  # code alone cannot do this one
 
 
-def ask(client: TestClient, message: str = "Find a sunscreen", **more: Any) -> Response:
+def ask(
+    client: TestClient,
+    message: str = "Find a sunscreen",
+    earlier: list[Said] | None = None,
+    **more: Any,
+) -> Response:
+    """With `earlier`, the question continues a saved chat that begins with these turns."""
+    if earlier is not None:
+        more["chat_id"] = saved_chat(client, earlier)
     return client.post("/api/agent/ask", json={"message": message, **more})
 
 
@@ -185,7 +194,7 @@ def test_the_ai_is_never_told_the_safety_answers_or_the_avoid_list(app: FastAPI)
 
 def test_earlier_messages_with_health_words_are_left_out(app: FastAPI) -> None:
     client, script = play(app, answer("Ok."))
-    earlier = [{"role": "user", "text": "I am pregnant"}, {"role": "user", "text": "oily skin"}]
+    earlier = [asked("I am pregnant"), asked("oily skin")]
     assert ask(client, earlier=earlier).status_code == 200
     assert [line.text for line in script.seen[0].conversation] == ["oily skin", "Find a sunscreen"]
 
@@ -634,10 +643,10 @@ def test_how_to_use_is_fixed_text_and_the_ai_writes_nothing(app: FastAPI) -> Non
 def test_how_to_use_never_instructs_against_the_safety_answers(app: FastAPI) -> None:
     client, script = play(app, call("how_to_use"), answer("Ok."), pregnant="yes")
     add_own(client, "My retinol serum", RETINOL)
-    said = ask(client, "How do I use my serum?").json()["text"]
-    assert "ask your doctor or pharmacist" in said and "evening" not in said
-    # The next question sends the chat back: this answer came from a safety answer (D-05).
-    ask(client, earlier=[{"role": "assistant", "text": said}])
+    words = ask(client, "How do I use my serum?").json()["text"]
+    assert "ask your doctor or pharmacist" in words and "evening" not in words
+    # The next question reads the chat: this answer came from a safety answer (D-05).
+    ask(client, earlier=[said(words)])
     assert [line.text for line in script.seen[1].conversation] == ["Find a sunscreen"]
 
 
@@ -676,13 +685,12 @@ def test_an_unfinished_answer_shows_every_kind_that_was_found(app: FastAPI) -> N
 
 
 def shown_before(client: TestClient, category: str, place: int) -> tuple[int, dict[str, Any]]:
-    """An earlier answer of the page that showed one product, by its place from the cheapest."""
+    """An earlier answer that showed one product, by its place from the cheapest."""
     query = "SELECT brand, name, price_bdt FROM products WHERE category = :c AND in_stock"
     with client.app.state.engine.connect() as db:  # type: ignore[attr-defined]
         rows = db.execute(text(query + " ORDER BY price_bdt"), {"c": category}).all()
     brand, name, price = rows[place]
-    line = f"This fits you. Shown: {brand} {name} ({price} taka)."
-    return price, {"earlier": [{"role": "assistant", "text": line}]}
+    return price, {"earlier": [said("This fits you.", f"{brand} {name}")]}
 
 
 def test_cheaper_means_cheaper_than_what_was_shown(app: FastAPI) -> None:
@@ -1103,21 +1111,21 @@ def test_who_already_uses_it_gets_no_second_product(app: FastAPI) -> None:
 def test_an_ingredient_against_the_safety_answers_is_a_no_with_the_reason(app: FastAPI) -> None:
     client, script = play(app, check(), answer("Ok."), pregnant="yes")
     body = ask(client, "is retinol suitable for me?").json()
-    said = body["text"]
-    assert "Not for you now" in said and "pregnant" in said and "Another option" in said
-    assert "evening" not in said and "It can fit you" not in said
+    words = body["text"]
+    assert "Not for you now" in words and "pregnant" in words and "Another option" in words
+    assert "evening" not in words and "It can fit you" not in words
     names = [r["product"]["name"] for s in body["searches"] for r in s["recommendations"]]
     assert not any("retinol" in name.lower() for name in names)
-    # The next question sends the chat back: this answer came from a safety answer (D-05).
-    ask(client, earlier=[{"role": "assistant", "text": said}])
+    # The next question reads the chat: this answer came from a safety answer (D-05).
+    ask(client, earlier=[said(words)])
     assert [line.text for line in script.seen[1].conversation] == ["Find a sunscreen"]
 
 
 def test_the_answer_is_not_sent_back_whatever_the_reason_was(app: FastAPI) -> None:
     client, script = play(app, check(), answer("Ok."), procedure="yes")
-    said = ask(client, "is retinol suitable for me?").json()["text"]
-    assert "procedure" in said
-    ask(client, earlier=[{"role": "assistant", "text": said}])
+    words = ask(client, "is retinol suitable for me?").json()["text"]
+    assert "procedure" in words
+    ask(client, earlier=[said(words)])
     assert len(script.seen[1].conversation) == 1
 
 

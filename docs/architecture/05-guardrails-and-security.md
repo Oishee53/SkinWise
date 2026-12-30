@@ -158,5 +158,6 @@ Exclusion rules never depend on the C5 explanation table. Their names and synony
 - Questions to "Ask SkinWise" **are also** sent to the AI (D-34). Messages with health words or warning signs are stopped by code first, but a word list cannot catch everything: allergies typed there still reach the AI.
 - No health data in logs. Users can delete their account and all data; only the number of AI calls stays, without an owner.
 - Reporting a reaction saves it: there is no separate "save" button (D-14). The screen says so **before** the user sends it, and every report can be deleted. Deleting a report lets the product be suggested again, except after a red flag (R-HIST-01). Check-in details are saved the same way.
+- The chats of "Ask SkinWise" are stored until the user deletes them (D-43). They can hold health details. Such a line is never sent to the AI, also not later from the saved chat. Deleting a chat does not delete a reaction report.
 - The user's current routine is stored and can be deleted.
 - Ingredient risk notes are information with a source, not a safety score. EWG-style scores never decide what is excluded.

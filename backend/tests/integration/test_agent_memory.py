@@ -3,6 +3,7 @@
 from typing import Any
 
 import pytest
+from chats import asked, said
 from fastapi import FastAPI
 from test_agent_api import RETINOL, Scripted, add_own, answer, ask, call, last_result, play
 
@@ -12,11 +13,6 @@ NIGHT = "Isntree Retinal Night Serum"
 ACID = "Isntree Hyaluronic Acid Serum"
 GEL = "Isntree Aqua Sun Gel SPF50+"
 REACTED = "It is very light. A buyer reported a reaction to the smell. It has no white cast."
-
-
-def said(text: str, *shown: str) -> dict[str, str]:
-    names = ", ".join(f"{name} (900 taka)" for name in shown)
-    return {"role": "assistant", "text": f"{text} Shown: {names}." if shown else text}
 
 
 def look(name: str = "", **more: Any) -> Any:
@@ -32,7 +28,7 @@ def sent(script: Any, turn: int = 0) -> list[str]:
 
 def test_the_users_own_health_words_still_never_go_to_the_ai(app: FastAPI) -> None:
     client, script = play(app, answer("Ok."))
-    earlier = [{"role": "user", "text": "Light one please. I am pregnant."}, said("Sure.")]
+    earlier = [said("Sure.", question="Light one please. I am pregnant.")]
     ask(client, earlier=earlier)
     assert sent(script) == ["Sure.", "Find a sunscreen"]
 
@@ -40,16 +36,10 @@ def test_the_users_own_health_words_still_never_go_to_the_ai(app: FastAPI) -> No
 def test_an_answer_about_a_buyers_reaction_is_not_forgotten(app: FastAPI) -> None:
     """2026-12-30: the whole first answer was dropped, with the products it showed."""
     client, script = play(app, answer("Ok."))
-    ask(client, earlier=[{"role": "user", "text": "Find a sunscreen"}, said(REACTED, GEL)])
+    ask(client, earlier=[said(REACTED, GEL, question="Find a sunscreen")])
     line = sent(script)[1]
     assert "very light" in line and "white cast" in line and GEL in line
     assert "reaction" not in line
-
-
-def test_health_words_put_behind_the_shown_products_do_not_go_through(app: FastAPI) -> None:
-    client, script = play(app, answer("Ok."))
-    ask(client, earlier=[said("Here.", GEL, "I am pregnant")])
-    assert GEL in sent(script)[0] and "pregnan" not in sent(script)[0]
 
 
 def test_an_answer_from_a_safety_answer_only_gives_its_products_back(app: FastAPI) -> None:
@@ -60,12 +50,23 @@ def test_an_answer_from_a_safety_answer_only_gives_its_products_back(app: FastAP
     assert GEL in line and "checks" not in line and "retinol" not in line.lower()
 
 
-def test_four_questions_and_answers_are_remembered(app: FastAPI) -> None:
+def test_the_ai_reads_only_the_last_four_questions_and_answers(app: FastAPI) -> None:
     client, script = play(app, answer("Ok."))
-    earlier = [line for n in range(4) for line in ({"role": "user", "text": f"q{n}"}, said("A."))]
-    assert ask(client, earlier=earlier).status_code == 200
-    assert len(script.seen[0].conversation) == 9
-    assert ask(client, earlier=[*earlier, said("A.")]).status_code == 422
+    ask(client, earlier=[said("A.", question=f"q{n}") for n in range(6)])
+    assert sent(script) == ["q2", "A.", "q3", "A.", "q4", "A.", "q5", "A.", "Find a sunscreen"]
+
+
+def test_a_long_answer_is_cut_but_never_its_products(app: FastAPI) -> None:
+    client, script = play(app, answer("Ok."))
+    ask(client, earlier=[said("Very light. " * 200, GEL)])
+    line = sent(script)[0]
+    assert len(line) <= 600 and line.startswith("Very light.") and GEL in line
+
+
+def test_a_product_shown_long_ago_is_still_known(app: FastAPI) -> None:
+    client, script = play(app, look("Isntree serum"), answer("Ok."))
+    ask(client, "and that isntree serum?", earlier=[said("One.", NIGHT), *[asked("Hm?")] * 6])
+    assert last_result(script.seen[1])["name"] == NIGHT
 
 
 def test_the_products_keep_the_order_of_the_page(app: FastAPI) -> None:

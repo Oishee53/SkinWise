@@ -34,6 +34,8 @@ erDiagram
 | ProductExclusion | user, product (or the normalised name of a typed product), reason (user chose, stopped, or red-flag reaction), time | some |
 | ReactionReport | typed message, product (empty until known), normalised name of a typed product, item's earlier status, symptoms, onset, strength, eased after washing, red flag yes or no, safety question waiting yes or no, time | **health data** |
 | CheckIn | due date, answered at, answer choice, details | **health data** |
+| Chat | title (the first question), created, last used | **health data** (the user can type anything) |
+| ChatTurn | number in the chat, question, kind of answer, answer, steps, its saved searches, how many more passed, reaction report (optional), time | **health data** |
 
 ## Fixed value sets
 

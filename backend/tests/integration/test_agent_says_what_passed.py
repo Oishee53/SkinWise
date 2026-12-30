@@ -4,10 +4,10 @@ import json
 from typing import Any
 
 import pytest
+from chats import said
 from fastapi import FastAPI
 from sqlalchemy import text
 from test_agent_api import answer, ask, find, last_result, play
-from test_agent_memory import said
 
 from app.services.ports import AgentRequest, AgentTurn
 
@@ -99,7 +99,7 @@ def test_more_gives_only_what_was_not_shown(app: FastAPI) -> None:
     client, script = play(app, find(), answer("Two.", 1, 2), find(more=True), answer("Next.", 1))
     first = ask(client).json()
     seen = cards(first)
-    body = ask(client, "Show me more", earlier=[said("Two.", *seen)])
+    body = ask(client, "Show me more", chat_id=first["chat_id"])
     assert last_result(script.seen[3])["passed"] == first["more"]
     assert not set(cards(body.json())) & set(seen)
 

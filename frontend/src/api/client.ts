@@ -234,11 +234,21 @@ export const scratchSearch = () =>
   sendJson<Search>("POST", "/api/searches", { mode: "SCRATCH" }, AI_TIMEOUT_MS);
 
 export type AgentReply = Schemas["AskOut"];
-export type EarlierLine = Schemas["EarlierLine"];
+export type Chat = Schemas["ChatOut"];
+export type OpenChat = Schemas["OpenChatOut"];
 
-/** One question to the agent. The chat is not saved, so the page sends the last lines back. */
-export const askAgent = (message: string, earlier: EarlierLine[]) =>
-  sendJson<AgentReply>("POST", "/api/agent/ask", { message, earlier }, AI_TIMEOUT_MS);
+/** One question to the agent, in a saved chat or (null) in a new one. */
+export const askAgent = (message: string, chatId: string | null) =>
+  sendJson<AgentReply>("POST", "/api/agent/ask", { message, chat_id: chatId }, AI_TIMEOUT_MS);
+
+export const listChats = () => get<Chat[]>("/api/agent/chats");
+
+export const openChat = (chatId: string) =>
+  get<OpenChat>(`/api/agent/chats/${encodeURIComponent(chatId)}`);
+
+export async function deleteChat(chatId: string): Promise<void> {
+  await send("DELETE", `/api/agent/chats/${encodeURIComponent(chatId)}`);
+}
 
 export const chooseProduct = (recommendationId: string) =>
   sendJson<Item>("POST", "/api/routine-items/choose", { recommendation_id: recommendationId });

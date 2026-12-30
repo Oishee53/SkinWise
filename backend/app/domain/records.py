@@ -127,3 +127,23 @@ class Checkin:
     answered_at: datetime | None = None
     answer: CheckinAnswer | None = None
     details: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True)
+class Chat:
+    id: UUID
+    title: str
+    used_at: datetime
+
+
+@dataclass(frozen=True)
+class ChatTurn:
+    """One question of a chat and its answer. The question can hold health details."""
+
+    question: str
+    kind: str
+    answer: str
+    steps: tuple[str, ...] = ()
+    search_ids: tuple[UUID, ...] = ()  # the products shown under it
+    more: int = 0
+    report_id: UUID | None = None

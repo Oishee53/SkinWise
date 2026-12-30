@@ -573,6 +573,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agent/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Chats
+         * @description The one used last comes first.
+         */
+        get: operations["list_chats_api_agent_chats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent/chats/{chat_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open Chat */
+        get: operations["open_chat_api_agent_chats__chat_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Chat
+         * @description Reaction reports, the routine and the avoid list stay.
+         */
+        delete: operations["delete_chat_api_agent_chats__chat_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/test-tools/age-data": {
         parameters: {
             query?: never;
@@ -677,8 +718,8 @@ export interface components {
         AskIn: {
             /** Message */
             message: string;
-            /** Earlier */
-            earlier?: components["schemas"]["EarlierLine"][];
+            /** Chat Id */
+            chat_id?: string | null;
         };
         /** AskOut */
         AskOut: {
@@ -693,6 +734,8 @@ export interface components {
             report_id: string | null;
             /** More */
             more: number;
+            /** Chat Id */
+            chat_id: string | null;
         };
         /** AssessmentRequest */
         AssessmentRequest: {
@@ -728,6 +771,21 @@ export interface components {
          * @enum {string}
          */
         Category: "CLEANSER" | "MOISTURISER" | "SUNSCREEN" | "TARGETED" | "OTHER";
+        /** ChatOut */
+        ChatOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * Used At
+             * Format: date-time
+             */
+            used_at: string;
+        };
         /**
          * CheckinAnswer
          * @enum {string}
@@ -788,16 +846,6 @@ export interface components {
             selected: components["schemas"]["Condition"][];
             /** Skipped */
             skipped: boolean;
-        };
-        /** EarlierLine */
-        EarlierLine: {
-            /**
-             * Role
-             * @enum {string}
-             */
-            role: "user" | "assistant";
-            /** Text */
-            text: string;
         };
         /** ErrorBody */
         ErrorBody: {
@@ -1044,6 +1092,23 @@ export interface components {
          * @enum {string}
          */
         Onset: "minutes" | "hours" | "days";
+        /** OpenChatOut */
+        OpenChatOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * Used At
+             * Format: date-time
+             */
+            used_at: string;
+            /** Turns */
+            turns: components["schemas"]["TurnOut"][];
+        };
         /**
          * Outcome
          * @enum {string}
@@ -1411,6 +1476,12 @@ export interface components {
          * @enum {string}
          */
         Tri: "yes" | "no" | "not_sure";
+        /** TurnOut */
+        TurnOut: {
+            /** Question */
+            question: string;
+            reply: components["schemas"]["AskOut"];
+        };
         /** UserResponse */
         UserResponse: {
             /** Email */
@@ -3340,6 +3411,131 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_chats_api_agent_chats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    open_chat_api_agent_chats__chat_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenChatOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_chat_api_agent_chats__chat_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -1,21 +1,23 @@
-"""What the agent may know of the chat so far (feature 32). The page sends the chat back; nothing
-is saved. The user's lines about health are left out as a whole. Of the agent's own answers only
-the sentences that sound like it are, or a buyer's "reaction" would hide which products were shown.
+"""What the agent may know of the saved chat so far (features 32 and 34). The user's lines about
+health are left out as a whole. Of the agent's own answers only the sentences that sound like it
+are, or a buyer's "reaction" would hide which products were shown.
 """
 
 import re
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 from app.domain.agent_checks import Route, route
 from app.domain.how_to_use import HOW_TO_START
 from app.domain.ingredient_answer import INGREDIENT_START, LIST_START
 from app.domain.product import Product, clean_text
-from app.domain.product_search import names_in_order
+from app.domain.records import ChatTurn
 from app.services.agent_graph import ALLERGY_TEXT, ASK_REACTION_TEXT, HEALTH_TEXT, REACTION_TEXT
 from app.services.ports import ChatLine
 
-_SHOWN = "Shown: "  # the page writes the products under an answer behind this
+TURNS_READ = 4  # by the AI; code knows the products of the whole chat
+MAX_LINE = 600
+_SHOWN = "Shown: "  # the products under an answer go behind this
 # Some of these follow from a safety answer, so the AI never reads them (D-05).
 _BY_CODE = (
     HOW_TO_START,
@@ -35,24 +37,22 @@ class Memory:
     shown: tuple[tuple[Product, ...], ...]  # for each answer with products, the newest first
 
 
-def recall(earlier: Sequence[ChatLine], catalogue: Callable[[], Sequence[Product]]) -> Memory:
-    products = catalogue() if any(_SHOWN in line.text for line in earlier) else ()
+def recall(turns: Sequence[ChatTurn], shown_in: Callable[[ChatTurn], Sequence[Product]]) -> Memory:
     lines: list[ChatLine] = []
     shown: list[tuple[Product, ...]] = []
-    for line in earlier:
-        if line.role == "user":
-            if route(line.text) is Route.AGENT:
-                lines.append(line)
+    for place, turn in enumerate(turns, 1):
+        products = tuple(shown_in(turn))
+        if products:
+            shown.append(products)
+        if place <= len(turns) - TURNS_READ:
             continue
-        text, mark, names = line.text.rpartition(_SHOWN)
-        # Only names from our own catalogue: the page could send anything here.
-        found = names_in_order(names, products) if mark else []
-        said = _allowed(text if mark else names)
-        if found:
-            shown.append(tuple(found))
-            said = f"{said} {_SHOWN}{', '.join(map(_label, found))}.".strip()
-        if said:
-            lines.append(replace(line, text=said))
+        if turn.question and route(turn.question) is Route.AGENT:
+            lines.append(ChatLine("user", turn.question))
+        # The end of a long answer goes first: without the names the agent forgets what it showed.
+        behind = f"{_SHOWN}{', '.join(map(_label, products))}." if products else ""
+        said = _allowed(turn.answer)[: max(0, MAX_LINE - len(behind) - 1)]
+        if line := f"{said} {behind}".strip():
+            lines.append(ChatLine("assistant", line))
     return Memory(tuple(lines), tuple(reversed(shown)))
 
 

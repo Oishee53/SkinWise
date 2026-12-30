@@ -8,6 +8,7 @@ from fastapi import Depends, Request
 from sqlalchemy import Connection, Engine
 
 from app.adapters.db.assessment_repository import SqlAssessmentRepository
+from app.adapters.db.chat_repository import SqlChatRepository
 from app.adapters.db.checkin_repository import SqlAiCallRepository, SqlCheckinRepository
 from app.adapters.db.history_repository import SqlHistoryRepository
 from app.adapters.db.product_repository import SqlProductRepository
@@ -90,6 +91,7 @@ def get_repos(connection: ConnectionDep) -> Repos:
         history=SqlHistoryRepository(connection),
         checkins=SqlCheckinRepository(connection),
         ai_calls=SqlAiCallRepository(connection),
+        chats=SqlChatRepository(connection),
     )
 
 

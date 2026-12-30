@@ -51,7 +51,7 @@ The parallel part that exists stays: when a whole routine is built, the AI ranks
 
 - At most 6 AI calls and 60 seconds for a question. Then it answers with what it has or offers the normal search.
 - About 15 questions a day for all users together, because each step is one of the 90 daily calls. The normal search shares the same 90.
-- A message is at most 500 characters. The last 4 messages are remembered while the page is open. **The chat is not saved.** Only counts are stored, as for other AI calls.
+- A message is at most 500 characters. The last 4 messages are remembered while the page is open. **The chat is not saved** (changed by [feature 34](../../34-saved-chats/2-design/01-plan.md): it is now). Only counts are stored, as for other AI calls.
 - What the user types does go to Groq. The page says so.
 
 ## Build steps
