@@ -85,6 +85,32 @@ def names_in(text: str, products: Sequence[Product]) -> list[Product]:
     return [product for _, product in _named_at(text, products)]
 
 
+_SHORTEST_NAME = 3  # words
+
+
+def shortened_in(
+    text: str, products: Sequence[Product], others: Sequence[Product]
+) -> list[Product]:
+    """The products a text names by the first words of a long name: at least three words and half
+    of the name, and only when no other product (or one of `others`) starts the same."""
+    said = name_key(text)
+    known = [*products, *others]
+    for key in sorted((name_key(p.display_name) for p in known), key=len, reverse=True):
+        said = said.replace(key, "|") if key else said  # full names are found by names_in
+    found: list[Product] = []
+    for product in products:
+        words = normalise_product_name(_DETAILS.sub(" ", product.display_name)).split()
+        for size in range(len(words) - 1, _SHORTEST_NAME - 1, -1):
+            start = "".join(words[:size])
+            if size * 2 < len(words) or start not in said:
+                continue
+            alike = [p for p in known if name_key(p.display_name).startswith(start)]
+            if len({name_key(p.display_name) for p in alike}) == 1:
+                found.append(product)
+            break
+    return found
+
+
 def names_in_order(text: str, products: Sequence[Product]) -> list[Product]:
     """The products a text names, in the order of the text."""
     return [product for _, product in sorted(_named_at(text, products), key=lambda n: n[0])]

@@ -43,6 +43,7 @@ class AskOut(BaseModel):
     steps: list[str]
     searches: list[SearchOut]
     report_id: UUID | None
+    more: int  # others that passed the same search
 
 
 @router.post("/ask", responses=error_responses(401, 403, 409, 422))
@@ -71,4 +72,5 @@ def ask(
         steps=list(result.steps),
         searches=[search_out(view) for view in result.searches],
         report_id=result.report_id,
+        more=result.more,
     )

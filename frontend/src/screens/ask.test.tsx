@@ -59,6 +59,7 @@ const ANSWER = {
   steps: ["Looked at your skin details and routine", "Searched cleanser products: 4 passed"],
   searches: [SEARCH],
   report_id: null,
+  more: 0,
 };
 const WAITING = {
   id: "r-1",
@@ -97,7 +98,7 @@ function refusal(status: number, code: string): Response {
 }
 
 function reply(kind: string, text: string, more: object = {}) {
-  return { kind, text, steps: [], searches: [], report_id: null, ...more };
+  return { kind, text, steps: [], searches: [], report_id: null, more: 0, ...more };
 }
 
 function showApp(answers: Record<string, Reply> = {}, agent: boolean | null = true) {
@@ -372,6 +373,26 @@ test("a follow-up can say 'that one': the names of the shown products go back to
   expect(second.earlier[1].text).toBe(
     "Here is a routine. Shown: COSRX Gentle Gel Cleanser (405 taka).",
   );
+});
+
+test("when more passed, a button asks for them, and only under the newest answer", async () => {
+  let turn = 0;
+  const fetchMock = showApp({
+    "POST /api/agent/ask": () => ({
+      ...ANSWER,
+      text: `Answer ${++turn}.`,
+      more: turn === 1 ? 6 : 0,
+    }),
+  });
+  await ask("Find a cleanser under 1500");
+  await screen.findByText("Answer 1.");
+  await waitFor(() => expect(screen.getByRole("status").textContent).toBe(""));
+  fireEvent.click(screen.getByRole("button", { name: "Show more (6 more passed your checks)" }));
+  await screen.findByText("Answer 2.");
+
+  const [, second] = bodies(fetchMock, "/api/agent/ask") as { message: string }[];
+  expect(second.message).toBe("Show me more of these");
+  expect(screen.queryByRole("button", { name: /Show more/ })).toBeNull();
 });
 
 test("a long answer never pushes out the names of the shown products", async () => {

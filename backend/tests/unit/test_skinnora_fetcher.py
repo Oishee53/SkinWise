@@ -123,7 +123,19 @@ def test_a_section_that_never_closes_is_not_readable() -> None:
         ("beauty-of-joseon-dynasty-cream-50g", "Beauty of Joseon"),
         ("AXIS-Y Dark Spot Correcting Glow Serum 50ml", "Axis-Y"),
         ("im-from-rice-cream", "I'm From"),
+        ("eqqualberry-nad-peptide-boosting-serum-30ml", "Eqqualberry"),
+        ("Mary & May Idebenone Serum", "Mary&May"),
+        ("mary-may-6-peptide-complex-serum-30ml", "Mary&May"),
+        ("beplain-mung-bean-pore-serum-30ml", "beplain"),
+        ("Kaine Green Calm Aqua Cream", "Kaine"),
+        ("A'PIEU Glycolic Acid Cream", "A'pieu"),
+        ("carenel-anti-melasma-cica-cream-40ml", "Carenel"),
+        ("fully-green-tomato-cream-90ml", "Fully"),
+        ("w-skin-laboratory-triple-care-sun-cream", "W.Skin Laboratory"),
+        ("jigott-whitening-uv-sun-block", "Jigott"),
         ("Nivea Sun Protect SPF50", None),
+        ("cerave-foaming-facial-cleanser", None),
+        ("Mary Kay Cream", None),
         ("Cosrxy Cream", None),
         ("", None),
     ],
@@ -138,6 +150,11 @@ def test_the_brand_is_read_from_the_start_of_the_name(name: str, brand: str | No
         ("cosrx-low-ph-good-morning-gel-cleanser-150ml", Category.CLEANSER, True),
         ("anua-heartleaf-pore-control-cleansing-oil-200ml", Category.CLEANSER, False),
         ("cosrx-low-ph-good-morning-gel-cleanser-50ml", Category.CLEANSER, False),
+        ("rovectin-aqua-deep-cleansing-water-400ml", Category.CLEANSER, False),
+        ("cosrx-low-ph-niacinamide-micellar-cleansing-water-400ml", Category.CLEANSER, False),
+        ("3w-clinic-rose-water-cleansing-foam-100-ml", Category.CLEANSER, True),
+        ("the-face-shop-rice-water-bright-cleansing-foam-150ml", Category.CLEANSER, True),
+        ("the-face-shop-rice-water-bright-rich-cleansing-oil-150ml", Category.CLEANSER, False),
         ("skin1004-madagascar-centella-ampoule-foam-125ml", Category.MOISTURISER, False),
         ("purito-seoul-oat-in-calming-gel-cream-100ml", Category.MOISTURISER, True),
         ("isntree-hyaluronic-acid-watery-sun-gel-10ml", Category.SUNSCREEN, False),
@@ -173,6 +190,24 @@ def test_a_real_page_gives_name_brand_price_stock_and_list() -> None:
 def test_an_escaped_sign_in_the_name_is_shown_as_the_sign() -> None:
     [product] = fetch(product_page(name="Anua Snail &amp; Rice Cream 60ml"))[0]
     assert getattr(product, "name") == "Anua Snail & Rice Cream 60ml"  # noqa: B009
+
+
+@pytest.mark.parametrize(
+    ("slug", "written", "name", "brand"),
+    [
+        ("mary-may-gel-cream", "Mary &amp; May Gel Cream", "Mary & May Gel Cream", "Mary&May"),
+        ("cosrx-rich-cream", "Remarkable COSRX Rich Cream", "COSRX Rich Cream", "COSRX"),
+        ("mary-may-red-cream", "Hydrate with Mary &amp; May Red", "Mary & May Red", "Mary&May"),
+    ],
+)
+def test_words_before_the_brand_do_not_hide_the_product(
+    slug: str, written: str, name: str, brand: str
+) -> None:
+    """2026-12-30: 19 products were lost."""
+    listing = CATEGORY_PAGES[Category.MOISTURISER]
+    page = product_page(name=written)
+    fetcher = SavedPages({listing: list_page(slug), f"{BASE}/product/{slug}/": page})
+    assert [(p.name, p.brand) for p in fetcher.products()] == [(name, brand)]
 
 
 def test_a_page_without_a_price_keeps_the_price_unknown() -> None:
@@ -214,6 +249,25 @@ def test_further_list_pages_are_read_until_one_is_missing() -> None:
     )
     assert [p.brand for p in fetcher.products()] == ["COSRX", "Anua"]
     assert f"{listing}page/3/" in fetcher.asked and f"{listing}page/4/" not in fetcher.asked
+
+
+def test_a_shop_without_an_end_is_not_read_for_ever() -> None:
+    listing = CATEGORY_PAGES[Category.MOISTURISER]
+    pages = {
+        listing if n == 1 else f"{listing}page/{n}/": list_page(f"cosrx-cream-{n}-80ml")
+        for n in range(1, 100)
+    }
+    fetcher = SavedPages(pages)
+    assert list(fetcher.products()) == []
+    assert 0 < sum("/page/" in url for url in fetcher.asked) < 40
+
+
+def test_a_whole_category_is_read_not_only_the_first_sixty() -> None:
+    listing = CATEGORY_PAGES[Category.MOISTURISER]
+    slugs = [f"cosrx-cream-no-{n}-80ml" for n in range(200)]
+    pages = {f"{BASE}/product/{slug}/": product_page() for slug in slugs}
+    fetcher = SavedPages({listing: list_page(*slugs), **pages})
+    assert len(list(fetcher.products())) == 200
 
 
 def test_a_product_listed_twice_is_loaded_once() -> None:

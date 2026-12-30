@@ -3,7 +3,8 @@ by the reload, and for single pages while a user waits (feature 31). Only with
 PRODUCT_SOURCE=skinnora; tests use saved pages.
 
 Rules (doc 05, Security): https to skinnora.com only (url_guard), robots.txt obeyed, one request
-per SCRAPE_MIN_INTERVAL_SECONDS, 10 s time-out, 2 MB per page, at most 60 products per category.
+per SCRAPE_MIN_INTERVAL_SECONDS, 10 s time-out, 2 MB per page. The whole category is read
+(feature 33), up to a stop that a shop without an end would hit.
 Name, price and stock come from the page's JSON-LD Product block. The brand is not in that block,
 so it is read from the start of the name. The ingredient list is the whole "Ingredients" section:
 a missed name could hide something the user must avoid. Scraped text is cleaned on store.
@@ -25,7 +26,7 @@ from typing import Any
 from urllib.error import HTTPError
 from urllib.parse import urljoin, urlsplit
 
-from app.domain.korean_brands import brand_in_name
+from app.domain.korean_brands import brand_in_name, from_brand
 from app.domain.routine_rules import Category
 from app.domain.url_guard import is_allowed_url
 from app.services.catalogue_service import FetchedProduct, readable_names
@@ -43,8 +44,8 @@ CATEGORY_PAGES: dict[Category, str] = {
 }
 MAX_BYTES = 2 * 1024 * 1024
 TIMEOUT_SECONDS = 10
-MAX_PRODUCTS_PER_CATEGORY = 60
-MAX_LIST_PAGES = 12
+MAX_PRODUCTS_PER_CATEGORY = 400
+MAX_LIST_PAGES = 30
 ROBOTS_SECONDS = 24 * 3600  # then the rules are read again
 _PRODUCT_LINK = re.compile(r"/product/([a-z0-9-]+)/?$")
 
@@ -55,7 +56,7 @@ _BUNDLE = r"kit|set|combo|bundle|duo|pack|refill|travel"
 _KINDS: dict[Category, tuple[str, str]] = {
     Category.CLEANSER: (
         r"cleanser|cleansing|foam|wash",
-        r"oil|balm|water|tissue|peel|peeling|scrub|pad|pads|remover|mask|sun|spf",
+        r"oil|balm|cleansing-water|micellar|tissue|peel|peeling|scrub|pad|pads|remover|mask|sun|spf",
     ),
     Category.SUNSCREEN: (
         r"sun|sunscreen|sunblock|spf|spf\d+|uv",
@@ -265,7 +266,11 @@ class SkinnoraFetcher:
         if data is None or not isinstance(data.get("name"), str):
             self.skipped["no product data"] += 1
             return None
-        brand = brand_in_name(data["name"])
+        name = unescape(data["name"])
+        brand = brand_in_name(name)
+        if brand is None and (listed := brand_in_name(urlsplit(url).path.split("/")[2])):
+            name = from_brand(name, listed) or name
+            brand = brand_in_name(name)
         if brand is None or _origin(data) not in (None, "korea", "south korea"):
             self.skipped["not a listed Korean brand"] += 1
             return None
@@ -285,7 +290,7 @@ class SkinnoraFetcher:
             in_stock = "InStock" in availability if availability else None
         return FetchedProduct(
             source_url=url,
-            name=unescape(data["name"]),
+            name=name,
             brand=brand,
             category=category,
             price_bdt=price,

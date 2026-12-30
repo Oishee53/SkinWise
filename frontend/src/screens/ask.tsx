@@ -21,6 +21,8 @@ const EXAMPLES = [
   "Build a whole routine for me",
 ];
 
+const MORE = "Show me more of these";
+
 type Turn = { question: string; reply?: AgentReply; error?: Failure };
 
 type Props = Exits & {
@@ -184,6 +186,11 @@ export function Ask({ onReaction, onSearch, onStarted, ...exits }: Props) {
                     {...exits}
                   />
                 ))}
+                {reply.more > 0 && index === turns.length - 1 && (
+                  <button type="button" disabled={busy} onClick={() => void ask(MORE)}>
+                    Show more ({reply.more} more passed your checks)
+                  </button>
+                )}
               </>
             )}
           </li>

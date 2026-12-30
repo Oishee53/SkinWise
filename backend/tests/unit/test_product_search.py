@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 
 from app.domain.product import Product
-from app.domain.product_search import match_words, names_in
+from app.domain.product_search import match_words, names_in, shortened_in
 from app.domain.routine_rules import Category
 
 C = Category
@@ -104,3 +104,39 @@ def test_a_longer_name_does_not_also_count_as_the_shorter_one() -> None:
         long,
         short,
     ]
+
+
+ABIB = item("Deep Clean Foam Cleanser Sedum Hyaluron Foam 150ml", "Abib", C.CLEANSER)
+FOAM = item("Hyaluronic Acid Low-pH Cleansing Foam 150ml", "Isntree", C.CLEANSER)
+STICKY = item("Hyaluronic Acid Airy Sun Stick SPF50+ 22g", "Isntree", C.SUNSCREEN)
+
+
+@pytest.mark.parametrize(
+    ("text", "wanted"),
+    [
+        ("Abib Deep Clean Foam Cleanser (1500 BDT) is one.", [ABIB]),
+        ("Isntree Hyaluronic Acid Serum is another product.", []),
+        ("Isntree Hyaluronic Acid Airy Sun Stick did not pass.", []),
+        ("Abib is a brand.", []),
+    ],
+)
+def test_a_shortened_name_counts_when_it_says_enough(text: str, wanted: list[Product]) -> None:
+    assert shortened_in(text, [ABIB, FOAM], [STICKY]) == wanted
+
+
+def test_a_short_name_that_fits_two_products_is_not_guessed() -> None:
+    other = item("Deep Clean Foam Cleanser Heartleaf Foam 150ml", "Abib", C.CLEANSER)
+    assert shortened_in("Abib Deep Clean Foam Cleanser is one.", [ABIB, other], []) == []
+    assert shortened_in("Abib Deep Clean Foam Cleanser is one.", [ABIB], [other]) == []
+
+
+@pytest.mark.parametrize(
+    ("brand", "name"),
+    [
+        ("Carenel", "CARE:Nel Cica Cream"),
+        ("W.Skin Laboratory", "W. Skin Laboratory Tone Up Cream"),
+        ("Mary&May", "Mary & May Gel Cream"),
+    ],
+)
+def test_the_brand_is_not_written_twice(brand: str, name: str) -> None:
+    assert item(name, brand, C.MOISTURISER).display_name == name

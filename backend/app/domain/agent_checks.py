@@ -186,6 +186,7 @@ _MARKS = re.compile(r"[*`]+|#+(?!\d)")
 _CARD_LIST = re.compile(
     r"\s*\b(?:cards?|product[_ ]numbers?): *(?:\[[\d, ]*\]|\d[\d, and]*)\.?", re.IGNORECASE
 )
+_SHOWN_LIST = re.compile(r"\s*\bShown: .*$", re.DOTALL)  # only the page writes this
 _CARD_NUMBER = re.compile(r"(, | ?\()product #?\d+(?=\))", re.IGNORECASE)
 _PRODUCT_NUMBER = re.compile(r"\bproduct (#|no\.? ?|number )?\d+\b(?! ?(ml|g)\b)", re.IGNORECASE)
 
@@ -213,6 +214,7 @@ def split_code(text: str) -> tuple[str, dict[str, Any] | None]:
 def plain_text(text: str) -> str:
     """The answer without markdown, raw code and the numbers only the AI knows."""
     text, _ = split_code(text)
+    text = _SHOWN_LIST.sub("", text)
     text = _CARD_LIST.sub("", _MARKS.sub("", text))
     text = _CARD_NUMBER.sub(lambda m: "" if m[1] == ", " else " (", text).replace(" ()", "")
     return " ".join(text.split())

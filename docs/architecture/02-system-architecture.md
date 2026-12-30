@@ -147,7 +147,7 @@ The exact SDK call combining structured output and fallback is verified against 
 | Discovery | Category and product pages only; no search or filter query strings (robots.txt) |
 | Politeness | Honest user agent `SkinWisePrototype/0.1`, at most 1 request per second, robots.txt obeyed |
 | When it is fetched | By the `reload` container, once a day while the app runs (D-40), or by hand with `make seed`. The best products of every search and routine are read again while the user waits: at most 5 pages for one search |
-| What `make seed` reads | The category pages, up to 60 product pages per category, and every stored product not among them. It ends with an error if more than half the pages fail |
+| What `make seed` reads | Every page of the four categories (feature 33; a safety stop at 400 products per category), and every stored product not among them. It ends with an error if more than half the pages fail |
 | Stored | Name, brand, category, price, stock, ingredient text, link, times fetched. No images or marketing text. |
 | Price and stock age | Usable for 7 days after fetching, shown with an "as of" date; then the product is not offered |
 | Ingredient list age | Usable for 30 days, shown with a "checked on" date; older is excluded |

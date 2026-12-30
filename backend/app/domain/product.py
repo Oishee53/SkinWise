@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from uuid import UUID
 
 from app.domain.ingredient_matcher import tags_of
+from app.domain.korean_brands import brand_in_name
 from app.domain.routine_rules import Category
 from app.domain.safety_outcome import IngredientTag
 
@@ -39,6 +40,7 @@ class Product:
         return (
             self.name
             if self.name.replace("\u2019", "'").lower().startswith(self.brand.lower())
+            or brand_in_name(self.name) == self.brand
             else (f"{self.brand} {self.name}")
         )
 

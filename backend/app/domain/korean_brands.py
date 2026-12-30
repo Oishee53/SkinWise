@@ -10,6 +10,7 @@ from app.domain.ingredient_parser import normalise_name
 
 BRAND_NAMES: tuple[str, ...] = (
     "3W Clinic",
+    "A'pieu",
     "Abib",
     "Acwell",
     "Aestura",
@@ -22,9 +23,11 @@ BRAND_NAMES: tuple[str, ...] = (
     "B-Lab",
     "Banila Co",
     "Beauty of Joseon",
+    "beplain",
     "Benton",
     "Biodance",
     "By Wishtrend",
+    "Carenel",
     "Celimax",
     "Centellian24",
     "Cos De Baha",
@@ -35,9 +38,11 @@ BRAND_NAMES: tuple[str, ...] = (
     "Dr. Ceuracle",
     "Dr. Jart+",
     "Dr.G",
+    "Eqqualberry",
     "Etude",
     "Farmstay",
     "Frudia",
+    "Fully",
     "Goodal",
     "Hanskin",
     "Haruharu Wonder",
@@ -47,12 +52,15 @@ BRAND_NAMES: tuple[str, ...] = (
     "Innisfree",
     "Isntree",
     "iUNIK",
+    "Jigott",
     "Jumiso",
     "K-Secret",
+    "Kaine",
     "Klairs",
     "Laneige",
     "Make P:rem",
     "Ma:nyo",
+    "Mary&May",
     "Medi-Peel",
     "Mediheal",
     "Medicube",
@@ -78,6 +86,7 @@ BRAND_NAMES: tuple[str, ...] = (
     "Torriden",
     "The Face Shop",
     "VT Cosmetics",
+    "W.Skin Laboratory",
 )
 
 KOREAN_BRANDS: frozenset[str] = frozenset(normalise_name(name) for name in BRAND_NAMES)
@@ -95,6 +104,14 @@ _BY_LETTERS = {"".join(_words(name)): name for name in BRAND_NAMES}
 
 def is_korean_brand(brand: str) -> bool:
     return normalise_name(brand) in KOREAN_BRANDS
+
+
+def from_brand(name: str, brand: str) -> str | None:
+    """The name from its brand on: a shop writes "Remarkable COSRX Rich Cream". None: the brand is
+    not in it."""
+    words = name.split()
+    rests = (" ".join(words[start:]) for start in range(len(words)))
+    return next((rest for rest in rests if brand_in_name(rest) == brand), None)
 
 
 def brand_in_name(name: str) -> str | None:

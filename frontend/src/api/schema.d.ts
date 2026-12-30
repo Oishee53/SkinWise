@@ -691,6 +691,8 @@ export interface components {
             searches: components["schemas"]["SearchOut"][];
             /** Report Id */
             report_id: string | null;
+            /** More */
+            more: number;
         };
         /** AssessmentRequest */
         AssessmentRequest: {

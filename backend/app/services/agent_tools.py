@@ -40,7 +40,7 @@ from app.domain.ingredient_explainer import explain
 from app.domain.ingredient_parser import normalise_name
 from app.domain.product import Product, clean_text, normalise_product_name, product_keys
 from app.domain.product_filters import price_order
-from app.domain.product_search import match_words, name_key, names_in
+from app.domain.product_search import match_words, name_key, names_in, shortened_in
 from app.domain.records import RoutineItem
 from app.domain.routine_item_rules import RoutineStatus
 from app.domain.routine_rules import SEARCHABLE_CATEGORIES, Category
@@ -64,6 +64,12 @@ from app.services.shortlist_steps import pool_for_ai, skin_payload
 
 FOUND = 5
 INGREDIENTS_SENT = 6
+KIND_WORDS = {
+    Category.CLEANSER: "cleansers",
+    Category.MOISTURISER: "moisturisers",
+    Category.SUNSCREEN: "sunscreens",
+    Category.TARGETED: "serums and treatments",
+}
 OPTIONS_TRIED = 3  # other ingredients looked for in the shop when one is ruled out
 # A leave-on product first: a cleanser is washed off again.
 WITH_IT_IN = (Category.TARGETED, Category.MOISTURISER, Category.SUNSCREEN, Category.CLEANSER)
@@ -103,6 +109,7 @@ class FindArgs(_Args):
     concern: _Concern = ""  # empty: the goals in the profile
     replaces: int = Field(default=0, ge=0)  # 0: replaces nothing
     cheaper: bool = False  # than what the chat showed before
+    more: bool = False  # only what the chat did not show yet
 
 
 class BuildArgs(_Args):
@@ -159,7 +166,8 @@ TOOLS = (
         "ingredient helps with which concern, and what buyers liked and disliked. TARGETED means "
         "serums and treatments. concern: only if the user names one now. ingredient: only "
         "products with it. replaces: the number of a routine product to replace. "
-        "cheaper: true if the user wants it cheaper than what you showed before.",
+        "cheaper: true if the user wants it cheaper than what you showed before. "
+        "more: true if the user wants more or other products than you showed before.",
         FindArgs,
     ),
     _spec(
@@ -231,6 +239,8 @@ class AgentTools:
         self._not_offered: list[Product] = []  # looked up by name, but it may not be suggested
         self.last_found: list[int] = []
         self._found: dict[Category, list[int]] = {}  # the newest search of each kind
+        self._none_passed = ""  # what code says when the newest search gave nothing
+        self._all_passed: set[UUID] = set()  # by the newest search
         self._sure_how = False  # how_to_use was questioned once
         self._asked_about: list[int] = []  # looked up by name, and it may be suggested
         self.steps: list[str] = []  # what the user sees under "What I did"
@@ -304,12 +314,14 @@ class AgentTools:
         self.goal = Concern(args.concern) if args.concern else self.goal
         wanted = normalise_name(args.ingredient)
         lowest = self._lowest_before(category) if args.cheaper else None
+        seen = {p.id for shown in self._shown for p in shown} if args.more else set()
 
         def at_any_price() -> list[Product]:
             found = self._searches.find(
                 self._user_id, self._assessment, category, replaces_id, self.goal
             )
-            return [p for p in found if not wanted or _has_ingredient(p, wanted)]
+            fits = [p for p in found if not wanted or _has_ingredient(p, wanted)]
+            return [p for p in fits if p.id not in seen]
 
         def in_limit(products: list[Product]) -> list[Product]:
             if args.max_price_bdt:
@@ -327,6 +339,9 @@ class AgentTools:
             cheapest = []  # they were shown already, or cost more
             note = f"Nothing cheaper than {lowest} taka passes with these words. Say so."
             limit = f" cheaper than {lowest} taka"
+        if seen:
+            cheapest = []  # the user asked for more of the same, not for another price
+            note = "Everything that passes was shown already. Say so."
         team_steps: tuple[str, ...] = ()
         checks: list[str] = []
         if passed:
@@ -339,22 +354,58 @@ class AgentTools:
             shown, checks = self._at_the_shop(pool, lambda: in_limit(at_any_price()), FOUND)
         else:  # nothing at that price: then the price matters most
             shown, checks = self._at_the_shop(cheapest, at_any_price, MAX_SHOWN)
-        if (passed or cheapest) and not shown:
+        gone = bool(passed or cheapest) and not shown  # they passed until the shop was asked
+        if gone:
             passed = []
             note = "None of the best ones passed the check at the shop just now. Say so."
         self.last_found = [self._number(p, replaces_id) for p in shown]
         self._found[category] = self.last_found
+        self._all_passed = {p.id for p in passed}
         kind = f"{args.category.lower()} products"
         word = f" with {clean_text(args.ingredient, 60)}" if wanted else ""
+        what = f"{KIND_WORDS[category]}{word}{limit}"
+        self._none_passed = ""
+        if seen and not passed and not gone:
+            self._none_passed = f"You have seen all the {what} that passed your checks."
+        elif not passed and not args.cheaper and not gone:
+            self._none_passed = self._nothing_text(category, wanted, args.max_price_bdt, what)
         self.steps.append(f"Searched {kind}{word}{limit}: {len(passed)} passed every check")
         self.steps += [*team_steps, *checks]
         return {
             "passed": len(passed),
-            **({"note": note} if not passed and (every or args.cheaper) else {}),
+            **({"note": note} if not passed and (every or args.cheaper or seen) else {}),
             "products": [
                 self._short(n, p, wanted) for n, p in zip(self.last_found, shown, strict=True)
             ],
         }
+
+    def _nothing_text(self, category: Category, wanted: str, most: int, what: str) -> str:
+        """For the user, never with the reason."""
+        any_there = any(
+            p.in_stock
+            and (not most or (p.price_bdt or most + 1) <= most)
+            and (not wanted or _has_ingredient(p, wanted))
+            for p in self._repos.products.in_category(category)
+        )
+        said = (
+            f"None of our {what} passed your checks."
+            if any_there
+            else f"There are no {what} in our list."
+        )
+        return f"{said} These are the cheapest that pass." if self.last_found else said
+
+    def none_passed(self) -> tuple[str, list[int]] | None:
+        """The answer when the only search gave nothing: the AI tends to write "no information"."""
+        if not self._none_passed or len(self._found) != 1 or self._asked_about:
+            return None
+        return self._none_passed, self.last_found[:MAX_SHOWN]
+
+    def more_than(self, numbers: list[int]) -> int:
+        """How many others passed the same search. Only when the cards are all from it."""
+        cards = {self.offered[number].product.id for number in numbers}
+        if not cards or len(self._found) != 1 or not cards <= self._all_passed:
+            return 0
+        return len(self._all_passed - cards)
 
     def _at_the_shop(
         self, pool: Sequence[Product], passing: Callable[[], Sequence[Product]], size: int
@@ -525,7 +576,9 @@ class AgentTools:
         for number, offer in self.offered.items():
             numbers.setdefault(offer.product.id, number)
         products = {offer.product.id: offer.product for offer in self.offered.values()}
-        named = {product.id for product in names_in(text, list(products.values()))}
+        offered = list(products.values())
+        named = {product.id for product in names_in(text, offered)}
+        named |= {product.id for product in shortened_in(text, offered, self._not_offered)}
         return [number for id_, number in numbers.items() if id_ in named][:MAX_SHOWN]
 
     def with_named(self, numbers: list[int], text: str) -> list[int]:

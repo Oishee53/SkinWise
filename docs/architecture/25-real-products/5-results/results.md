@@ -42,7 +42,7 @@ Date: 2026-12-24. Plan: [01-plan.md](../4-build/01-plan.md). **All four steps ar
 - Reviews are fixed text, read once on 2026-12-24. They do not update by themselves.
 - AI reasons are made by a model and can be odd (seen once: "Patch test first if you react to fragrance-free claims"). They are labelled as AI and never decide safety.
 - The app does not print token use in its log when running normally; the numbers above came from a separate check.
-- Not listed: minis, non-Korean brands, toners. Kept to 60 products per category.
+- Not listed: minis, non-Korean brands, toners. Kept to 60 products per category (the whole category since [feature 33](../../33-whole-shop/5-results/results.md)).
 - **No qualified person has checked the safety rules (D-32).** They are still drafts.
 
 ## Needed from the owner

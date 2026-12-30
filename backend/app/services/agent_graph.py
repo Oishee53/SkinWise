@@ -55,9 +55,11 @@ SYSTEM = (
     "You are the SkinWise shopping agent for Korean skincare in Bangladesh. Use the tools to work "
     "on the user's request, one tool at a time, then call give_answer. Rules:\n"
     "- If the user names a product, call check_product with that name first.\n"
-    "- An earlier answer ends with Shown: these products are on the user's screen, in this order. "
-    "This one, that one or the first one means one of them: use its full name. If you cannot tell "
-    "which, ask.\n"
+    "- Behind an earlier answer, code lists the products on the user's screen, in order. This "
+    "one, that one or the first one means one of them: use its full name. If you cannot tell "
+    "which, ask. Never write such a list yourself.\n"
+    "- More, other or different products than before: the same search again with more set to "
+    "true.\n"
     "- Whether a product has an ingredient in it: call check_product with the product and the "
     "ingredient.\n"
     "- First decide the topic, in any language. If the user may be in danger now (swelling of the "
@@ -169,6 +171,7 @@ class AgentResult:
     steps: tuple[str, ...] = ()
     searches: tuple[SearchView, ...] = ()
     report_id: UUID | None = None
+    more: int = 0  # others that passed too
 
 
 @dataclass(frozen=True)
@@ -301,6 +304,8 @@ def _check(state: _State, runtime: Runtime[Work]) -> _State:
                 return {"result": AgentResult(AgentKind.ANSWER, words, tuple(tools.steps))}
             return _told(state, call, problem)
         numbers = answer.product_numbers or tools.named_in(words)
+        if not numbers and (nothing := tools.none_passed()):
+            words, numbers = nothing
         known = " ".join(
             [*(line.text for line in work.conversation), *(s.result for s in state["steps"])]
         )
@@ -311,7 +316,9 @@ def _check(state: _State, runtime: Runtime[Work]) -> _State:
             views = _offer(work.searches, work.user_id, work.assessment, tools, numbers)
             words = tools.with_review_note(words, numbers) + tools.not_suggested_note()
             words += tools.together_note(numbers)
-            return {"result": AgentResult(AgentKind.ANSWER, words, tuple(tools.steps), views)}
+            more = tools.more_than(numbers)
+            done = AgentResult(AgentKind.ANSWER, words, tuple(tools.steps), views, more=more)
+            return {"result": done}
     return _told(state, call, problem)
 
 

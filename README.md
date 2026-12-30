@@ -27,7 +27,7 @@ LLM_PROVIDER=groq
 GROQ_API_KEY=your key
 ```
 
-The products load by themselves at the first start (about 5 minutes) and then once a day while the app runs. `docker compose logs reload` shows it. To load them by hand:
+The products load by themselves at the first start (about 12 minutes) and then once a day while the app runs. `docker compose logs reload` shows it. To load them by hand:
 
 ```powershell
 docker compose exec api python -m app.seed
