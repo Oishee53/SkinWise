@@ -11,6 +11,7 @@ from app.domain.ingredient_answer import (
     beside_text,
     fits_text,
     name_ingredient,
+    names_it,
     options_for,
     pair_text,
     reasons_against,
@@ -189,3 +190,18 @@ def test_the_verdict_comes_first_and_who_uses_it_is_not_told_how_to_start() -> N
 def test_an_ingredient_that_is_not_strong_has_no_time_or_sunscreen_rule() -> None:
     text = fits_text(named("niacinamide"), NEEDS)
     assert "evening" not in text and "needs a sunscreen" not in text
+
+
+@pytest.mark.parametrize(
+    ("words", "ingredient", "named"),
+    [
+        ("a product for my dry, acne prone skin", "niacinamide", False),
+        ("", "niacinamide", False),
+        ("a serum with niacinimide", "Niacinamide", True),
+        ("a cream with ceramides", "ceramide", True),
+        ("a vitamin c serum", "Ascorbic Acid", True),
+        ("a serum for dark spots", "tranexamic acid", False),
+    ],
+)
+def test_whether_the_user_named_the_ingredient(words: str, ingredient: str, named: bool) -> None:
+    assert names_it(words, ingredient) is named

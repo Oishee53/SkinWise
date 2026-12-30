@@ -28,7 +28,7 @@ A second list says what suits some skin less: fragrance, acids and retinoids for
 
 ## Score (`domain/concern_fit.py`, no AI)
 
-1. Needs: top goal (weight 10), other concerns (2), and what the skin details say (sensitive 2, dry, oily, acne-prone 1). A concern named in the chat becomes the top goal for that question.
+1. Needs: top goal (weight 10), other concerns (2), and what the skin details say (sensitive 2, dry, oily, acne-prone 1). Every concern named in the chat gets weight 10, and stays until the user names others (D-44).
 2. For each need the best ingredient counts: evidence level x amount.
 3. Amount: 3 when the product is named after the ingredient, else 2, or 1 when it stands low in the list (after a preservative or thickener that is normally at most about 1%, or after place 15). This is a guess from the label order. Ingredients that work at tiny amounts (retinoids, peptides, adenosine) are never counted as low.
 4. Rinsed off (cleansers): only 1 point, except acids and benzoyl peroxide, which were tested in washes.

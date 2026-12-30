@@ -123,14 +123,14 @@ class SearchService:
         assessment: StoredAssessment,
         category: Category,
         replaces_item_id: UUID | None = None,
-        goal: Concern | None = None,
+        goals: Sequence[Concern] = (),
     ) -> list[Product]:
         """For the agent: every product of the category that passes all fixed filters, the best
         fit for the user's concerns first."""
         setup = self._setup(user_id, assessment, limited=False)
         replaced = self._replaced(user_id, replaces_item_id)
         passed = self._passing(user_id, setup, category, replaced).products
-        ordered = by_fit(passed, needs_of(setup.profile.profile, goal))
+        ordered = by_fit(passed, needs_of(setup.profile.profile, goals))
         return apply_preferences(ordered, setup.exclusions)
 
     def advice(
@@ -140,13 +140,13 @@ class SearchService:
         category: Category,
         pool: Sequence[Product],
         replaces_item_id: UUID | None,
-        goal: Concern | None,
+        goals: Sequence[Concern],
     ) -> TeamAdvice:
         """For the agent: its two helpers look at products that `find` gave."""
         setup = self._setup(user_id, assessment, limited=False)
         replaced = self._replaced(user_id, replaces_item_id)
         found = self._passing(user_id, setup, category, replaced)
-        return self._advise(user_id, setup, category, pool, found, goal)
+        return self._advise(user_id, setup, category, pool, found, goals)
 
     def _advise(
         self,
@@ -155,15 +155,15 @@ class SearchService:
         category: Category,
         pool: Sequence[Product],
         found: "_Found",
-        goal: Concern | None = None,
+        goals: Sequence[Concern] = (),
     ) -> TeamAdvice:
         profile = setup.profile.profile
         advice = advise(
             self._ai,
             user_id,
             category,
-            skin_payload(profile, goal),
-            needs_of(profile, goal),
+            skin_payload(profile, goals),
+            needs_of(profile, goals),
             pool,
             found.kept,
             found.kept_products,
@@ -185,7 +185,7 @@ class SearchService:
         assessment: StoredAssessment,
         products: Sequence[Product],
         replaces_item_id: UUID | None,
-        goal: Concern | None = None,
+        goals: Sequence[Concern] = (),
         notes: Mapping[UUID, str] | None = None,
     ) -> SearchView:
         """For the agent: the products it wants to show, filtered again and saved as a search, so
@@ -198,7 +198,7 @@ class SearchService:
         }
         shown = apply_preferences([p for p in products if p.id in passing], setup.exclusions)
         replaced = self._replaced(user_id, replaces_item_id)
-        needs = needs_of(setup.profile.profile, goal)
+        needs = needs_of(setup.profile.profile, goals)
         beside = self._beside(user_id, replaced)
         status = SearchStatus.DONE if shown else SearchStatus.NO_MATCH
         run = replace(
@@ -263,11 +263,11 @@ class SearchService:
         return SearchView(run, recs, {p.id: p for p in top}, expired=False)
 
     def scratch_search(
-        self, user_id: UUID, assessment: StoredAssessment, goal: Concern | None = None
+        self, user_id: UUID, assessment: StoredAssessment, goals: Sequence[Concern] = ()
     ) -> SearchView:
         setup = self._setup(user_id, assessment)
         profile = setup.profile.profile
-        needs = needs_of(profile, goal)
+        needs = needs_of(profile, goals)
         items = self._repos.routine.for_user(user_id)
         taken = self._taken(items, products_of(self._repos, items))
         categories = [
@@ -294,7 +294,7 @@ class SearchService:
             self._repos.searches.add(run, [])
             return SearchView(run, [], {}, expired=False)
         built = build_routine(
-            self._ai, user_id, skin_payload(profile, goal), needs, pools, setup.exclusions
+            self._ai, user_id, skin_payload(profile, goals), needs, pools, setup.exclusions
         )
         if self._live and built.picks:
             built = check_routine(built, self._live, lambda: load()[0], needs)

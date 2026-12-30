@@ -155,7 +155,9 @@ _CLAIMS = tuple(
         r"\b(oil|alcohol|paraben|sul(ph|f)ate|silicone)s?[- ]free\b",
         r"comedogenic|hypoallergenic|\bvegan\b|cruelty[- ]free",
         r"\btextures?\b|\bfinish\b",
-        r"\bgentle\b|\bmild\b",
+        r"\bgentl[ey]\b|\bmild(ly)?\b|\bstrip(s|ped|ping)?\b",
+        r"\b(formulated|designed|developed|created|tailored|made|specially|specifically) "
+        r"(\w+ )?for\b",
         r"\bpopular\b|\bbest[- ]?sell\w*|\bfavou?rite\b|\bhighly rated\b",
     )
 )

@@ -47,16 +47,16 @@ AI_UNAVAILABLE = (
 )
 
 
-def skin_payload(profile: Profile, asked: Concern | None = None) -> dict[str, str]:
-    """Skin details, goals and climate only. A concern asked for in the chat is the top goal."""
-    goal = asked or profile.top_goal
-    others = [c for c in (profile.top_goal, *profile.other_concerns) if c is not goal]
+def skin_payload(profile: Profile, asked: Sequence[Concern] = ()) -> dict[str, str]:
+    """Skin details, goals and climate only. Concerns named in the chat are the top goal."""
+    top = tuple(asked) or (profile.top_goal,)
+    others = [c for c in (profile.top_goal, *profile.other_concerns) if c not in top]
     return {
         "skin_type": profile.skin_type.value,
         "acne_prone": profile.acne_prone.value,
         "dehydrated": profile.dehydrated.value,
         "sensitive": profile.sensitive.value,
-        "top_goal": goal.value,
+        "top_goal": ", ".join(c.value for c in top),
         "other_concerns": ", ".join(c.value for c in others),
         "weather": profile.weather.value,
         "air_conditioning": {True: "yes", False: "no", None: "not_sure"}[profile.air_conditioning],
@@ -143,13 +143,13 @@ def _apply(answer: object, pool: list[Product], needs: Needs) -> Shortlisted | N
     except InvalidAiAnswer:
         return None
     by_id = {str(p.id): p for p in pool}
-    top = needs.wanted[0].need
 
-    def place(product: Product) -> tuple[bool, int]:
-        """The agent orders; it cannot put a product with nothing for the top goal, or one that
+    def place(product: Product) -> tuple[int, int]:
+        """The agent orders; it cannot put a product with nothing for a top goal, or one that
         suits this skin less, before one without that problem."""
         fit = fit_of(product, needs)
-        return top not in {match.need for match in fit.matches}, len(fit.less_suited)
+        helped = {match.need for match in fit.matches}
+        return sum(need not in helped for need in needs.top), len(fit.less_suited)
 
     ordered = sorted((by_id[pick.id] for pick in picks), key=place)
     return Shortlisted(ordered, {by_id[p.id].id: p for p in picks}, True)

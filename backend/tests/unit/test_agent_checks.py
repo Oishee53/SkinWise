@@ -256,6 +256,11 @@ DATA = "Rice Sunscreen Water Zinc Oxide Felt good on the skin, but left a bit of
         ("It absorbs fast.", "absorbs"),
         ("Oil-free and non-comedogenic.", "oil-free"),
         ("It is our most popular one.", "popular"),
+        ("A foam to gently cleanse.", "gently"),
+        ("It cleans without stripping moisture.", "stripping"),
+        ("All are formulated for dry, acne\u2011prone skin.", "formulated for"),
+        ("It is specially made for oily skin.", "specially made for"),
+        ("This serum is designed specifically for you.", "designed specifically for"),
     ],
 )
 def test_a_claim_that_is_not_in_the_data_is_found(sentence: str, claim: str) -> None:

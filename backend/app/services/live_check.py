@@ -79,6 +79,11 @@ class LiveCheck:
         """The first products that pass with the data of this moment. `passing` reads the stored
         products and runs every filter."""
         self.opened = 0
+        return self._first(ordered, passing, wanted)
+
+    def _first(
+        self, ordered: Sequence[Product], passing: Callable[[], Sequence[Product]], wanted: int
+    ) -> list[Product]:
         confirmed: list[Product] = []
         for product in ordered:
             if len(confirmed) == wanted:
@@ -102,6 +107,20 @@ class LiveCheck:
             saved = [stored[p.id] for p in pool if p.id in stored and p.id not in ready]
             shown += saved[: size - len(shown)]
         return shown, self.lines(shown)
+
+    def first_of(
+        self, pool: Sequence[Product], passing: Callable[[], Sequence[Product]], *, new: bool
+    ) -> list[Product]:
+        """For the best of each kind: one product, or none. All kinds together are one search,
+        with one limit for the pages; `new` starts it."""
+        if new:
+            self.opened = 0
+        if found := self._first(pool, passing, 1):
+            return found
+        if self.problem or self.opened == MAX_PAGES:
+            stored = {p.id: p for p in passing()}
+            return [stored[p.id] for p in pool if p.id in stored][:1]
+        return []
 
     def lines(self, shown: Sequence[Product]) -> list[str]:
         """What the user reads under "What I did"."""

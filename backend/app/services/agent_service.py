@@ -129,6 +129,7 @@ class AgentService:
             assessment,
             memory.shown,
             self._live,
+            (*memory.asked, text),
         )
         result = work_on(Work(llm, self._ai, user_id, assessment, conversation, tools, searches))
         if result.kind is AgentKind.SAFETY_QUESTION:

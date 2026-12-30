@@ -188,3 +188,28 @@ def test_questions_can_read_the_shop_together_but_not_next_to_a_reload(app: Fast
             assert not got
     with whole_shop(engine), engine.connect() as one:
         assert not shop_is_free(one)
+
+
+def test_the_best_of_each_kind_share_one_limit_of_pages(app: FastAPI) -> None:
+    client, script = play(app, find("ANY"), answer("Here."))
+    shop = ScriptedShop(app, lambda page: with_page(page, in_stock=False))
+    ask(client, "something for acne")
+    result = last_result(script.seen[1])
+    assert len(shop.asked) == 5
+    assert all(p["price_bdt"] for p in result["products"])  # saved ones when no page is left
+
+
+def test_the_best_of_each_kind_when_the_shop_does_not_answer(app: FastAPI) -> None:
+    client, script = play(app, find("ANY"), answer("Here.", 1, 2, 3))
+    shop = ScriptedShop(app, down)
+    body = ask(client, "something for acne").json()
+    assert len(shop.asked) == 1 and len(last_result(script.seen[1])["products"]) == 3
+    assert any("could not be reached" in step for step in body["steps"])
+
+
+def test_the_best_of_each_kind_has_the_price_of_this_moment(app: FastAPI) -> None:
+    client, script = play(app, find("ANY"), answer("Here.", 1, 2, 3))
+    ScriptedShop(app, lambda page: with_page(page, price_bdt=777))
+    body = ask(client, "something for acne").json()
+    assert [p["price_bdt"] for p in last_result(script.seen[1])["products"]] == [777] * 3
+    assert "Checked 3 product pages on Skinnora just now" in body["steps"]

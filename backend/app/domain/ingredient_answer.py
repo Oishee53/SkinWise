@@ -6,6 +6,7 @@ never sees it, because a "no" follows from a safety answer (D-05). DRAFT rules, 
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from difflib import get_close_matches
 from itertools import groupby
 
 from app.domain.concern_fit import EVIDENCE_WORD, NEED_WORDS, Needs, known_in
@@ -104,6 +105,18 @@ def name_ingredient(typed: str) -> Named | None:
         return None
     name = entry.name if entry else info.name if info else label.capitalize()
     return Named(name, label, tags, entry, info.does if info else None)
+
+
+def names_it(text: str, ingredient: str) -> bool:
+    """Whether the user's words name this ingredient, also misspelled or by another name."""
+    words = normalise_name(text).split()
+    if any(get_close_matches(part, words, 1, 0.75) for part in normalise_name(ingredient).split()):
+        return True
+    known = name_ingredient(ingredient)
+    groups = (" ".join(words[i : i + n]) for n in (1, 2, 3) for i in range(len(words)))
+    return known is not None and any(
+        (named := name_ingredient(group)) and named.name == known.name for group in groups
+    )
 
 
 def reasons_against(

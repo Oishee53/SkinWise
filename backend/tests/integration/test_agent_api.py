@@ -150,7 +150,7 @@ def test_a_reaction_only_the_ai_noticed_is_asked_twice_and_shows_fixed_text(
 
 def test_a_wrong_reaction_topic_is_corrected(app: FastAPI) -> None:
     client, script = play(app, answer("Stop it", topic="reaction"), find(), answer("These.", 1))
-    body = ask(client, "is it suitable for me?").json()
+    body = ask(client, "is a sunscreen suitable for me?").json()
     assert body["kind"] == "answer" and body["searches"]
     assert "topic" in last_result(script.seen[1])["error"]
 
@@ -333,7 +333,7 @@ def test_a_claim_about_buyers_that_no_review_makes_is_refused(
     invented = answer("Buyers say it does not leave a white cast.", 2)
     honest = answer("One buyer saw a white cast.", 1)
     client, script = play(app, find(), invented, honest)
-    body = ask(client, "Which one has no white cast?").json()
+    body = ask(client, "Which sunscreen leaves a white cast?").json()
     assert (body["kind"], body["text"]) == ("answer", "One buyer saw a white cast.")
     assert "white cast" in last_result(script.seen[2])["error"]
 
@@ -886,7 +886,7 @@ def test_when_the_ai_is_down_code_finds_one_kind_of_product_for_the_concern(app:
 
 
 def test_the_concern_of_the_question_decides_the_order_and_the_reason(app: FastAPI) -> None:
-    client, script = play(app, find("TARGETED", concern="fine_lines"), answer("Here.", 1))
+    client, script = play(app, find("TARGETED", concerns=["fine_lines"]), answer("Here.", 1))
     body = ask(client, "a serum for wrinkles").json()
     helps = last_result(script.seen[1])["products"][0]["helps"]
     assert helps[0].startswith("fine lines")
@@ -913,7 +913,7 @@ def test_a_checked_compatibility_note_reaches_the_card(app: FastAPI) -> None:
     team = Team(find("TARGETED", ingredient="niacinamide"), answer("Here.", 1), notes=notes)
     client = with_team(app, team)
     own_cream(client, "My cream", "Water, Glycerin, Niacinamide, Squalane, Betaine")
-    body = ask(client).json()
+    body = ask(client, "Find a niacinamide serum").json()
     cards = [rec["compatibility"] for rec in body["searches"][0]["recommendations"]]
     assert "No clash found with My cream." in cards[0]
     assert "so does My cream" in cards[0] and "irritate" not in cards[0]
@@ -934,7 +934,7 @@ def test_two_shown_products_that_clash_are_named_by_code(app: FastAPI) -> None:
 def test_a_routine_uses_one_agent_for_each_category_and_then_compares_the_set(
     app: FastAPI,
 ) -> None:
-    team = Team(call("build_routine", {"concern": "fine_lines"}))
+    team = Team(call("build_routine", {"concerns": ["fine_lines"]}))
     client = with_team(app, team)
     search = ask(client, "a whole routine for wrinkles").json()["searches"][0]
     assert {request.category for request in team.ranked} == {
@@ -1009,7 +1009,7 @@ USED_UP = LlmUnavailable("limit", retry_after=864.0)
 def test_a_stand_in_goes_on_when_the_main_ai_is_used_up(app: FastAPI) -> None:
     client, script = play(app, USED_UP, find(), answer("These fit you.", 1))
     two_models(app)
-    body = ask(client, UNCLEAR).json()
+    body = ask(client, "Which sunscreen would my sister like?").json()
     assert body["kind"] == "answer" and body["searches"][0]["recommendations"]
     assert [request.stand_in for request in script.seen] == [False, True, True]
     assert any("smaller AI took over" in step for step in body["steps"])
@@ -1089,7 +1089,9 @@ def test_with_suggested_names_the_shown_product_that_clashes(app: FastAPI) -> No
     client, _ = play(app, acids, answer("This one.", 1), check(with_suggested=True))
     add_own(client, "My sunscreen", SUNSCREEN, "SUNSCREEN", "MORNING")
     add_own(client, "My cream", "Water, Glycerin, Squalane, Panthenol, Allantoin", "MOISTURISER")
-    shown = ask(client).json()["searches"][0]["recommendations"][0]["product"]["name"]
+    shown = ask(client, "Find a glycolic acid serum").json()["searches"][0]["recommendations"][0][
+        "product"
+    ]["name"]
     text = ask(client, NOT_REACTION).json()["text"]
     assert shown in text and "irritate" in text
 

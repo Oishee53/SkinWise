@@ -27,6 +27,7 @@ from app.domain.request_words import SimpleRequest, read_request
 from app.domain.safety_outcome import StoredAssessment
 from app.services.agent_tools import (
     ANSWER_TOOL,
+    ANY,
     TOOLS,
     AgentTools,
     AnswerArgs,
@@ -78,15 +79,18 @@ SYSTEM = (
     "does it go with another): call check_ingredient. Asking this is not a reaction.\n"
     "- A general skincare question without products or ingredients: give_answer with topic "
     "general. No brands, no treatment of illness, no product cards.\n"
-    "- If the user names a skin concern, pass it as concern. Say which ingredient helps with it, "
-    "from helps, and how good the evidence is when it is early. Never claim another effect.\n"
+    "- If the user names no kind of product, use category ANY: it gives the best of each kind. "
+    "Show all of them and say what each is for. Never choose a kind or an ingredient yourself.\n"
+    "- If the user names skin concerns, pass all of them as concerns. Say which "
+    "ingredient helps with it, from helps, and how good the evidence is when it is early. "
+    "Never claim another effect.\n"
     "- If a product you show has next_to_your_products, mention it.\n"
     "- For a cheaper product than before, set cheaper to true. "
     "Name only prices from the results or the user, never the limit you searched with.\n"
     "- For two kinds with one price together: search one kind, then the other with "
     "max_price_bdt set to what is left. Show one of each.\n"
     "- Look at the routine first when the request depends on the user's skin or products.\n"
-    "- If a search finds nothing, try again another way (other price, ingredient or type), and "
+    "- If a search finds nothing, try again another way (other price or type), and "
     "say so in the answer.\n"
     "- If a product you show has buyer complaints (disliked), mention one.\n"
     "- Never compare complaints when reviews is none: say there are no reviews.\n"
@@ -312,9 +316,10 @@ def _check(state: _State, runtime: Runtime[Work]) -> _State:
         problem = answer_problem(words, numbers, tools.offered, known)
         problem = problem or tools.invented(words, numbers)
         if problem is None:
-            numbers = tools.with_named(numbers, words)
+            numbers, others = tools.with_each_kind(tools.with_named(numbers, words))
             views = _offer(work.searches, work.user_id, work.assessment, tools, numbers)
             words = tools.with_review_note(words, numbers) + tools.not_suggested_note()
+            words += others
             words += tools.together_note(numbers)
             more = tools.more_than(numbers)
             done = AgentResult(AgentKind.ANSWER, words, tuple(tools.steps), views, more=more)
@@ -432,15 +437,16 @@ def _without_ai(
     user_id: UUID,
     assessment: StoredAssessment,
 ) -> AgentResult:
-    concern = {"concern": simple.concern.value} if simple.concern else {}
-    if simple.category is None:
-        tools.run(ToolCall("code", "build_routine", json.dumps(concern)))
+    concerns = {"concerns": [concern.value for concern in simple.concerns]}
+    if simple.whole_routine:
+        tools.run(ToolCall("code", "build_routine", json.dumps(concerns)))
         if tools.plan is None:  # refused, for example too many searches
             return AgentResult(AgentKind.UNAVAILABLE, UNAVAILABLE_TEXT)
         planned = _planned(tools, tools.plan)
         return replace(planned, text=WITHOUT_AI_TEXT + planned.text)
     limit = simple.max_price_bdt
-    wanted = {"category": simple.category.value, "max_price_bdt": limit, **concern}
+    kind = simple.category.value if simple.category else ANY
+    wanted = {"category": kind, "max_price_bdt": limit, **concerns}
     tools.run(ToolCall("code", "find_products", json.dumps(wanted)))
     found = tools.unfinished()
     if not found:
@@ -472,7 +478,7 @@ def _offer(
             assessment,
             [o.product for o in offers if o.replaces_item_id == item],
             item,
-            tools.goal,
+            tools.goals,
             tools.notes,
         )
         for item in replaced

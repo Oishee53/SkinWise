@@ -7,8 +7,9 @@ safety answer, the avoid list or the reason a product is missing (D-05).
 
 import json
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 from typing import Any, Literal
 from uuid import UUID
 
@@ -29,6 +30,7 @@ from app.domain.ingredient_answer import (
     in_list_text,
     in_use,
     name_ingredient,
+    names_it,
     needs_sunscreen_first,
     no_text,
     options_for,
@@ -42,12 +44,14 @@ from app.domain.product import Product, clean_text, normalise_product_name, prod
 from app.domain.product_filters import price_order
 from app.domain.product_search import match_words, name_key, names_in, shortened_in
 from app.domain.records import RoutineItem
+from app.domain.request_words import concerns_in, names_a_kind
 from app.domain.routine_item_rules import RoutineStatus
 from app.domain.routine_rules import SEARCHABLE_CATEGORIES, Category
 from app.domain.safety_outcome import StoredAssessment
 from app.domain.skin_profile import Concern
 from app.reference.concern_knowledge import Known
 from app.reference.product_reviews import notes_for
+from app.services.agent_team import goals_in_words
 from app.services.live_check import LiveCheck, with_new_list
 from app.services.ports import Repos, ToolCall, ToolSpec
 from app.services.refusal import Refused
@@ -70,6 +74,8 @@ KIND_WORDS = {
     Category.SUNSCREEN: "sunscreens",
     Category.TARGETED: "serums and treatments",
 }
+ANY = "ANY"  # no kind was named: the best one of each of these
+ANY_KINDS = (Category.CLEANSER, Category.TARGETED, Category.MOISTURISER)
 OPTIONS_TRIED = 3  # other ingredients looked for in the shop when one is ruled out
 # A leave-on product first: a cleanser is washed off again.
 WITH_IT_IN = (Category.TARGETED, Category.MOISTURISER, Category.SUNSCREEN, Category.CLEANSER)
@@ -91,7 +97,6 @@ class NoArgs(_Args):
 
 
 _Concern = Literal[
-    "",
     "breakouts",
     "dark_marks",
     "dryness",
@@ -103,17 +108,17 @@ _Concern = Literal[
 
 
 class FindArgs(_Args):
-    category: Literal["CLEANSER", "MOISTURISER", "SUNSCREEN", "TARGETED"]
+    category: Literal["CLEANSER", "MOISTURISER", "SUNSCREEN", "TARGETED", "ANY"]
     max_price_bdt: int = Field(default=0, ge=0)  # 0: only the user's own budget
     ingredient: str = Field(default="", max_length=60)
-    concern: _Concern = ""  # empty: the goals in the profile
+    concerns: list[_Concern] = Field(default_factory=list)  # empty: the goals in the profile
     replaces: int = Field(default=0, ge=0)  # 0: replaces nothing
     cheaper: bool = False  # than what the chat showed before
     more: bool = False  # only what the chat did not show yet
 
 
 class BuildArgs(_Args):
-    concern: _Concern = ""
+    concerns: list[_Concern] = Field(default_factory=list)
 
 
 class CheckArgs(_Args):
@@ -164,8 +169,10 @@ TOOLS = (
         "Up to 5 products, best first, that already fit the user, the budget and the routine. Two "
         "other agents rank them by concern and compare them with the user's products. Gives which "
         "ingredient helps with which concern, and what buyers liked and disliked. TARGETED means "
-        "serums and treatments. concern: only if the user names one now. ingredient: only "
-        "products with it. replaces: the number of a routine product to replace. "
+        "serums and treatments. ANY: the best cleanser, serum and moisturiser, when the user "
+        "names no kind. concerns: every one the user names. ingredient: only products with it, "
+        "and only if the user asks for that ingredient. replaces: the number of a routine "
+        "product to replace. "
         "cheaper: true if the user wants it cheaper than what you showed before. "
         "more: true if the user wants more or other products than you showed before.",
         FindArgs,
@@ -201,7 +208,7 @@ TOOLS = (
     _spec(
         "build_routine",
         "Build a complete new routine with a team of agents. Only if the user asks for a whole "
-        "routine. concern: only if the user names one now.",
+        "routine. concerns: every one the user names.",
         BuildArgs,
     ),
     ANSWER_TOOL,
@@ -227,6 +234,7 @@ class AgentTools:
         assessment: StoredAssessment,
         shown: Sequence[Sequence[Product]] = (),
         live: LiveCheck | None = None,
+        asked: Sequence[str] = (),
     ) -> None:
         self._repos = repos
         self._searches = searches
@@ -234,6 +242,11 @@ class AgentTools:
         self._assessment = assessment
         self._shown = shown  # by each earlier answer of this chat, the newest first
         self._live = live  # None: the sample products have no shop
+        self._newest = asked[-1] if asked else ""
+        self._request = _request_of(asked)
+        self._concerns = _newest_concerns(asked)
+        self._questioned: set[str] = set()  # what the AI chose by itself, asked about once
+        self._searched: set[str] = set()  # the kinds, ANY is one search
         self._done: set[tuple[str, str]] = set()
         self.offered: dict[int, Offered] = {}
         self._not_offered: list[Product] = []  # looked up by name, but it may not be suggested
@@ -245,7 +258,7 @@ class AgentTools:
         self._asked_about: list[int] = []  # looked up by name, and it may be suggested
         self.steps: list[str] = []  # what the user sees under "What I did"
         self.plan: SearchView | None = None
-        self.goal: Concern | None = None  # the concern named in this question
+        self.goals = self._concerns  # the concerns named in the chat
         self.notes: dict[UUID, str] = {}  # what the compatibility agent found
         self.written: tuple[str, list[int]] | None = None  # a text by code, and its cards
 
@@ -303,22 +316,24 @@ class AgentTools:
         }
 
     def _find(self, args: FindArgs) -> dict[str, Any]:
-        category = Category(args.category)
+        self._question(args)
         items = self._items()
         if args.replaces > len(items):
             raise ToolProblem("No routine product has this number. Use look_at_my_routine.")
         replaced = items[args.replaces - 1] if args.replaces else None
-        if replaced and replaced.category is not category:
+        if replaced and replaced.category != args.category:
             raise ToolProblem("The product to replace is in another category.")
         replaces_id = replaced.id if replaced else None
-        self.goal = Concern(args.concern) if args.concern else self.goal
+        self.goals = self._goals_with(args.concerns)
+        kinds = self._kinds(args)
         wanted = normalise_name(args.ingredient)
-        lowest = self._lowest_before(category) if args.cheaper else None
+        lowest = self._lowest_before(kinds) if args.cheaper else {}
+        kinds = tuple(lowest) or kinds
         seen = {p.id for shown in self._shown for p in shown} if args.more else set()
 
-        def at_any_price() -> list[Product]:
+        def at_any_price(kind: Category) -> list[Product]:
             found = self._searches.find(
-                self._user_id, self._assessment, category, replaces_id, self.goal
+                self._user_id, self._assessment, kind, replaces_id, self.goals
             )
             fits = [p for p in found if not wanted or _has_ingredient(p, wanted)]
             return [p for p in fits if p.id not in seen]
@@ -326,66 +341,140 @@ class AgentTools:
         def in_limit(products: list[Product]) -> list[Product]:
             if args.max_price_bdt:
                 products = [p for p in products if (p.price_bdt or 0) <= args.max_price_bdt]
-            if lowest is not None:
-                products = [p for p in products if (p.price_bdt or 0) < lowest]
+            if lowest:
+                products = [p for p in products if (p.price_bdt or 0) < lowest[p.category]]
             return products
 
-        every = at_any_price()
-        passed = in_limit(every)
-        cheapest = price_order(every)
+        every = {kind: at_any_price(kind) for kind in kinds}
+        passed = {kind: in_limit(products) for kind, products in every.items()}
+        count = sum(map(len, passed.values()))
+        cheapest = {kind: price_order(products) for kind, products in every.items()}
         note = "None at that price. These are the cheapest that pass."
         limit = f" under {args.max_price_bdt} taka" if args.max_price_bdt else ""
-        if lowest is not None:
-            cheapest = []  # they were shown already, or cost more
-            note = f"Nothing cheaper than {lowest} taka passes with these words. Say so."
-            limit = f" cheaper than {lowest} taka"
+        if lowest:
+            cheapest = {}  # they were shown already, or cost more
+            than = f"{next(iter(lowest.values()))} taka" if len(lowest) == 1 else "before"
+            note = f"Nothing cheaper than {than} passes with these words. Say so."
+            limit = f" cheaper than {than}"
         if seen:
-            cheapest = []  # the user asked for more of the same, not for another price
+            cheapest = {}  # the user asked for more of the same, not for another price
             note = "Everything that passes was shown already. Say so."
         team_steps: tuple[str, ...] = ()
-        checks: list[str] = []
-        if passed:
+        pools = passed if count else cheapest
+
+        def now(kind: Category) -> list[Product]:
+            return in_limit(at_any_price(kind)) if count else at_any_price(kind)
+
+        if args.category == ANY:
+            shown, checks = self._best_of_each(pools, now)
+            team_steps = (self._ordered_step(count),) if count else ()
+        elif count:
+            [kind] = kinds
             advice = self._searches.advice(
-                self._user_id, self._assessment, category, passed, replaces_id, self.goal
+                self._user_id, self._assessment, kind, passed[kind], replaces_id, self.goals
             )
             self.notes |= advice.notes
             team_steps = advice.steps
             pool = pool_for_ai(advice.ordered, len(advice.ordered))
-            shown, checks = self._at_the_shop(pool, lambda: in_limit(at_any_price()), FOUND)
+            shown, checks = self._at_the_shop(pool, lambda: now(kind), FOUND)
         else:  # nothing at that price: then the price matters most
-            shown, checks = self._at_the_shop(cheapest, at_any_price, MAX_SHOWN)
-        gone = bool(passed or cheapest) and not shown  # they passed until the shop was asked
+            [kind] = kinds
+            shown, checks = self._at_the_shop(pools.get(kind, []), lambda: now(kind), MAX_SHOWN)
+        gone = any(pools.values()) and not shown  # they passed until the shop was asked
         if gone:
-            passed = []
+            count = 0
             note = "None of the best ones passed the check at the shop just now. Say so."
         self.last_found = [self._number(p, replaces_id) for p in shown]
-        self._found[category] = self.last_found
-        self._all_passed = {p.id for p in passed}
-        kind = f"{args.category.lower()} products"
+        for kind in kinds:
+            self._found[kind] = [n for n in self.last_found if self._kind_of(n) is kind]
+        self._searched.add(args.category)
+        self._all_passed = {p.id for products in passed.values() for p in products if count}
+        kind_name = "products" if args.category == ANY else f"{args.category.lower()} products"
         word = f" with {clean_text(args.ingredient, 60)}" if wanted else ""
-        what = f"{KIND_WORDS[category]}{word}{limit}"
+        what = f"{KIND_WORDS[kinds[0]] if args.category != ANY else 'products'}{word}{limit}"
         self._none_passed = ""
-        if seen and not passed and not gone:
+        if seen and not count and not gone:
             self._none_passed = f"You have seen all the {what} that passed your checks."
-        elif not passed and not args.cheaper and not gone:
-            self._none_passed = self._nothing_text(category, wanted, args.max_price_bdt, what)
-        self.steps.append(f"Searched {kind}{word}{limit}: {len(passed)} passed every check")
+        elif not count and not args.cheaper and not gone:
+            self._none_passed = self._nothing_text(kinds, wanted, args.max_price_bdt, what)
+        self.steps.append(f"Searched {kind_name}{word}{limit}: {count} passed every check")
         self.steps += [*team_steps, *checks]
         return {
-            "passed": len(passed),
-            **({"note": note} if not passed and (every or args.cheaper or seen) else {}),
+            "passed": count,
+            **({"note": note} if not count and (any(every.values()) or lowest or seen) else {}),
             "products": [
                 self._short(n, p, wanted) for n, p in zip(self.last_found, shown, strict=True)
             ],
         }
 
-    def _nothing_text(self, category: Category, wanted: str, most: int, what: str) -> str:
+    def _question(self, args: FindArgs) -> None:
+        """The AI must not choose a kind or an ingredient that the user did not name. It is asked
+        about once: the user may have named it in words that code does not know."""
+        problem = ""
+        if args.category == ANY and args.replaces:
+            raise ToolProblem("Give the category of the product to replace.")
+        again = args.more or args.cheaper or args.replaces  # follows what was shown or is in use
+        if args.category == ANY:
+            if not again and names_a_kind(self._newest):
+                problem = "The user named a kind of product. Use its category, not ANY."
+        elif not again and self._request and not names_a_kind(self._request):
+            problem = "The user named no kind of product. Use category ANY."
+        if args.ingredient and self._request and not names_it(self._request, args.ingredient):
+            ingredient = clean_text(args.ingredient, 60)
+            problem += f' The user did not ask for "{ingredient}". Leave ingredient out.'
+        if problem and problem not in self._questioned:
+            self._questioned.add(problem)
+            self._done.discard(("find_products", args.model_dump_json()))
+            raise ToolProblem(f"{problem.strip()} Only if they did, in other words: call it again.")
+
+    def _goals_with(self, concerns: Sequence[str]) -> tuple[Concern, ...]:
+        """Every concern the user named. The AI may add one that code did not read, but not a goal
+        of the profile: that one counts already, and less."""
+        extra = [Concern(name) for name in concerns]
+        if self._concerns and (stored := self._repos.profiles.get(self._user_id)):
+            own = (stored.profile.top_goal, *stored.profile.other_concerns)
+            extra = [concern for concern in extra if concern not in own]
+        return tuple(dict.fromkeys([*self._concerns, *extra]))
+
+    def _kinds(self, args: FindArgs) -> tuple[Category, ...]:
+        if args.category != ANY:
+            return (Category(args.category),)
+        only_sun = self.goals == (Concern.SUN_PROTECTION,)
+        return (Category.SUNSCREEN,) if only_sun else ANY_KINDS
+
+    def _kind_of(self, number: int) -> Category:
+        return self.offered[number].product.category
+
+    def _ordered_step(self, count: int) -> str:
+        """The helper agents do not look at three kinds at once: that is six calls to the AI."""
+        stored = self._repos.profiles.get(self._user_id)
+        assert stored is not None  # the search needed it
+        words = goals_in_words(needs_of(stored.profile, self.goals))
+        return f"Knowledge base: ordered {count} products for {words}"
+
+    def _best_of_each(
+        self,
+        pools: Mapping[Category, Sequence[Product]],
+        passing: Callable[[Category], list[Product]],
+    ) -> tuple[list[Product], list[str]]:
+        """The best one of each kind that goes with those already taken."""
+        shown: list[Product] = []
+        for place, (kind, products) in enumerate(pools.items()):
+            pool = [p for p in products if not pair_problems([*shown, p])]
+            if self._live is None:
+                shown += pool[:1]
+            else:
+                shown += self._live.first_of(pool, partial(passing, kind), new=place == 0)
+        return shown, self._live.lines(shown) if self._live and pools else []
+
+    def _nothing_text(self, kinds: Sequence[Category], wanted: str, most: int, what: str) -> str:
         """For the user, never with the reason."""
         any_there = any(
             p.in_stock
             and (not most or (p.price_bdt or most + 1) <= most)
             and (not wanted or _has_ingredient(p, wanted))
-            for p in self._repos.products.in_category(category)
+            for kind in kinds
+            for p in self._repos.products.in_category(kind)
         )
         said = (
             f"None of our {what} passed your checks."
@@ -396,14 +485,14 @@ class AgentTools:
 
     def none_passed(self) -> tuple[str, list[int]] | None:
         """The answer when the only search gave nothing: the AI tends to write "no information"."""
-        if not self._none_passed or len(self._found) != 1 or self._asked_about:
+        if not self._none_passed or len(self._searched) != 1 or self._asked_about:
             return None
         return self._none_passed, self.last_found[:MAX_SHOWN]
 
     def more_than(self, numbers: list[int]) -> int:
         """How many others passed the same search. Only when the cards are all from it."""
         cards = {self.offered[number].product.id for number in numbers}
-        if not cards or len(self._found) != 1 or not cards <= self._all_passed:
+        if not cards or len(self._searched) != 1 or not cards <= self._all_passed:
             return 0
         return len(self._all_passed - cards)
 
@@ -419,12 +508,19 @@ class AgentTools:
             self.notes.pop(id_, None)
         return shown, steps
 
-    def _lowest_before(self, category: Category) -> int:
-        """The cheapest product of this kind in the newest answer that named one."""
-        for shown in self._shown:
-            if prices := [p.price_bdt for p in shown if p.category is category and p.price_bdt]:
-                return min(prices)
-        raise ToolProblem("No product of this kind was shown before. Use max_price_bdt instead.")
+    def _lowest_before(self, kinds: Sequence[Category]) -> dict[Category, int]:
+        """For each kind the cheapest product in the newest answer that named one."""
+        lowest: dict[Category, int] = {}
+        for kind in kinds:
+            for shown in self._shown:
+                if prices := [p.price_bdt for p in shown if p.category is kind and p.price_bdt]:
+                    lowest[kind] = min(prices)
+                    break
+        if not lowest:
+            raise ToolProblem(
+                "No product of this kind was shown before. Use max_price_bdt instead."
+            )
+        return lowest
 
     def unfinished(self) -> list[int]:
         """What to show when the AI gives no answer: the products the user named, or the best of
@@ -465,7 +561,7 @@ class AgentTools:
         stored = self._repos.profiles.get(self._user_id)
         if stored is None:
             return {}
-        fit = fit_of(product, needs_of(stored.profile, self.goal))
+        fit = fit_of(product, needs_of(stored.profile, self.goals))
         helps = [
             f"{NEED_WORDS[m.need]}: {m.ingredient} ({m.evidence} evidence)" for m in fit.matches
         ]
@@ -588,6 +684,15 @@ class AgentTools:
         for number in [*numbers, *self.named_in(text), *self._asked_about]:
             cards.setdefault(self.offered[number].product.id, number)
         return list(cards.values())[:MAX_SHOWN]
+
+    def with_each_kind(self, numbers: list[int]) -> tuple[list[int], str]:
+        """A new request without a kind gets the best of each kind, also when the AI shows only
+        one of them. "Which is the best one?" names no concern, so one is enough there."""
+        if self._searched != {ANY} or not numbers or not concerns_in(self._newest):
+            return numbers, ""
+        every = list(dict.fromkeys([*numbers, *self.last_found]))[:MAX_SHOWN]
+        added = len(every) > len(numbers)
+        return every, " The best of the other kinds are on the cards too." if added else ""
 
     def invented(self, text: str, numbers: list[int]) -> str | None:
         """What the answer says about products that their shop data and reviews do not say."""
@@ -780,10 +885,26 @@ class AgentTools:
         ]
 
     def _build(self, args: BuildArgs) -> dict[str, Any]:
-        self.goal = Concern(args.concern) if args.concern else None
-        self.plan = self._searches.scratch_search(self._user_id, self._assessment, self.goal)
+        self.goals = self._goals_with(args.concerns)
+        self.plan = self._searches.scratch_search(self._user_id, self._assessment, self.goals)
         self.steps += self.plan.run.agent_steps
         return {"done": True}
+
+
+def _request_of(asked: Sequence[str]) -> str:
+    """The newest question, with those before it back to the one that names a kind or a concern:
+    "show me more" or "which is best" is still about that one."""
+    lines: list[str] = []
+    for line in reversed(asked):
+        lines.append(line)
+        if names_a_kind(line) or concerns_in(line):
+            break
+    return " . ".join(reversed(lines))
+
+
+def _newest_concerns(asked: Sequence[str]) -> tuple[Concern, ...]:
+    """The concerns stay until the user names others."""
+    return next((named for line in reversed(asked) if (named := concerns_in(line))), ())
 
 
 def parse_args[A: _Args](model: type[A], raw: str) -> A:

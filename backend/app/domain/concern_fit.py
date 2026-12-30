@@ -57,6 +57,11 @@ class Needs:
     wanted: tuple[Wanted, ...]
     skin: frozenset[Skin]
 
+    @property
+    def top(self) -> tuple[Need, ...]:
+        """What counts most: the concerns named in the chat, or else the goal of the profile."""
+        return tuple(w.need for w in self.wanted if w.weight == TOP_GOAL)
+
 
 @dataclass(frozen=True)
 class Match:
@@ -74,12 +79,14 @@ class Fit:
     less_suited: tuple[str, ...]
 
 
-def needs_of(profile: Profile, asked: Concern | None = None) -> Needs:
-    """The needs in order. A concern asked for in the chat goes before the profile's top goal."""
-    goals = [c for c in (asked, profile.top_goal, *profile.other_concerns) if c is not None]
+def needs_of(profile: Profile, asked: Sequence[Concern] = ()) -> Needs:
+    """The needs in order. The concerns named in the chat count the same, and go before the
+    profile's own goals."""
+    top = tuple(asked) or (profile.top_goal,)
+    goals = [*top, profile.top_goal, *profile.other_concerns]
     weights: dict[Need, int] = {}
-    for place, concern in enumerate(goals):
-        weights.setdefault(Need(concern.value), OTHER_CONCERN if place else TOP_GOAL)
+    for concern in goals:
+        weights.setdefault(Need(concern.value), TOP_GOAL if concern in top else OTHER_CONCERN)
     dry = profile.skin_type is SkinType.DRY or profile.dehydrated is Tri.YES
     from_skin = (
         (profile.sensitive is Tri.YES, Need.CALMING, OTHER_CONCERN),
@@ -177,10 +184,10 @@ def fit_of(product: Product, needs: Needs) -> Fit:
     )
     needless = any(
         tags_for(name) & STRONG_ACTIVES
-        and not any(needs.wanted[0].need in entry.helps for entry in known_in(name))
+        and not any(need in entry.helps for entry in known_in(name) for need in needs.top)
         for name in product.ingredients or ()
     )
-    # Between equals, the one without a strong active that the top goal does not need.
+    # Between equals, the one without a strong active that no top goal needs.
     score -= LESS_SUITED_COST * len(notes) + needless
     return Fit(score, tuple(matches), notes)
 

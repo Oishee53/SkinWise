@@ -35,6 +35,7 @@ _SENTENCE = re.compile(r"(?<=[.!?;])\s+")
 class Memory:
     lines: tuple[ChatLine, ...]
     shown: tuple[tuple[Product, ...], ...]  # for each answer with products, the newest first
+    asked: tuple[str, ...] = ()  # every question of the user that the AI may read, in order
 
 
 def recall(turns: Sequence[ChatTurn], shown_in: Callable[[ChatTurn], Sequence[Product]]) -> Memory:
@@ -53,7 +54,8 @@ def recall(turns: Sequence[ChatTurn], shown_in: Callable[[ChatTurn], Sequence[Pr
         said = _allowed(turn.answer)[: max(0, MAX_LINE - len(behind) - 1)]
         if line := f"{said} {behind}".strip():
             lines.append(ChatLine("assistant", line))
-    return Memory(tuple(lines), tuple(reversed(shown)))
+    asked = tuple(turn.question for turn in turns if route(turn.question) is Route.AGENT)
+    return Memory(tuple(lines), tuple(reversed(shown)), asked)
 
 
 def _allowed(text: str) -> str:

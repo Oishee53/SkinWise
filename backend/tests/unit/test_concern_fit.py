@@ -131,9 +131,24 @@ def test_the_top_goal_counts_more_than_all_other_concerns_together() -> None:
 
 
 def test_a_concern_named_in_the_chat_goes_first_and_the_profile_goal_still_counts() -> None:
-    needs = needs_of(PROFILE, Concern.FINE_LINES).wanted
+    needs = needs_of(PROFILE, (Concern.FINE_LINES,)).wanted
     assert [need.need for need in needs][:2] == [Need.FINE_LINES, Need.DARK_MARKS]
     assert needs[0].weight > needs[1].weight
+
+
+def test_two_named_concerns_count_the_same_and_both_beat_the_profile() -> None:
+    needs = needs_of(PROFILE, (Concern.BREAKOUTS, Concern.DRYNESS))
+    assert [w.need for w in needs.wanted[:3]] == [Need.BREAKOUTS, Need.DRYNESS, Need.DARK_MARKS]
+    assert needs.wanted[0].weight == needs.wanted[1].weight > needs.wanted[2].weight
+    assert needs.top == (Need.BREAKOUTS, Need.DRYNESS)
+    both, marks = product("Niacinamide", "Ceramide NP"), product("Kojic Acid", "Tranexamic Acid")
+    assert by_fit([marks, both], needs)[0] is both
+
+
+def test_a_strong_active_for_the_second_named_concern_is_not_needless() -> None:
+    needs = needs_of(PROFILE, (Concern.DRYNESS, Concern.FINE_LINES))
+    plain = fit_of(product("Retinol"), needs_of(PROFILE, (Concern.DRYNESS,))).score
+    assert fit_of(product("Retinol"), needs).score > plain + 10
 
 
 def test_a_trace_at_the_end_counts_less_than_the_same_ingredient_near_the_start() -> None:
