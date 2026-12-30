@@ -3,6 +3,7 @@ rule it out, what it does not go with and how to start. Fixed text from our list
 never sees it, because a "no" follows from a safety answer (D-05). DRAFT rules, like all others.
 """
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import groupby
@@ -12,7 +13,7 @@ from app.domain.current_product_warnings import ASK, why_avoided
 from app.domain.how_to_use import NO_RULE
 from app.domain.ingredient_explainer import find_info
 from app.domain.ingredient_lists import ACIDS
-from app.domain.ingredient_matcher import avoid_hits, tags_for
+from app.domain.ingredient_matcher import avoid_hits, is_recognised_avoid_entry, tags_for
 from app.domain.ingredient_parser import name_variants, normalise_name
 from app.domain.routine_composer import time_of_day
 from app.domain.routine_rules import (
@@ -28,6 +29,8 @@ from app.domain.safety_outcome import IngredientTag
 from app.reference.concern_knowledge import KNOWLEDGE, LESS_SUITED, Known, Need
 
 INGREDIENT_START = "This is what our checks say about "  # also how such an answer is recognised
+LIST_START = "This is what the ingredient list says about "
+PACK_DECIDES = "This is the list on the shop's page. The pack decides: a recipe can change."
 WITH_SHOWN = "We found no rule against using it with the products shown last."
 NOT_A_DOCTOR = "This comes from fixed rules, not a doctor."
 SUNSCREEN_FIRST = (
@@ -258,3 +261,122 @@ def no_text(reasons: Sequence[str], goal: Need | None, option: Known | None) -> 
             f"({EVIDENCE_WORD[option.helps[goal]]} evidence). Your checks do not rule it out."
         )
     return "\n".join([*lines, NOT_A_DOCTOR])
+
+
+# One of these on both sides means the same group. The other tags are advice, not a family.
+_FAMILIES = frozenset(
+    {
+        IngredientTag.RETINOID,
+        IngredientTag.EXFOLIATING_ACID,
+        IngredientTag.SALICYLIC_ACID,
+        IngredientTag.BENZOYL_PEROXIDE,
+        IngredientTag.VITAMIN_C,
+        IngredientTag.FRAGRANCE,
+    }
+)
+
+
+def _relatives(text: str, label: str, names: Sequence[str]) -> list[str]:
+    """Other names for it, and other forms of it."""
+    item, info = name_ingredient(text), find_info(label)
+    tags = (item.tags if item else tags_for(label)) & _FAMILIES
+    entry = item.entry if item else None
+    return [
+        name
+        for name in names
+        if tags & tags_for(name)
+        or (entry and entry in known_in(name))
+        or (info and find_info(name) is info)
+        or avoid_hits([text], [name])
+    ]
+
+
+def _same(label: str, names: Sequence[str]) -> list[str]:
+    word = re.compile(rf"(?<!\w){re.escape(label.removesuffix('s'))}s?(?!\w)")
+    return [name for name in names if label and word.search(normalise_name(name))]
+
+
+def in_list_text(product: str, names: Sequence[str] | None, typed: str) -> str:
+    """Whether a product has this ingredient. It only says "no" about a word we know."""
+    start = f"{LIST_START}{product}:"
+    if not names:
+        return (
+            f"{start}\nWe do not have its full ingredient list, so we cannot say whether it has "
+            f"{typed}. Look at the pack."
+        )
+    text = normalise_name(typed)
+    label = _ALSO.get(text, text)
+    if same := _same(label, names):
+        said = f"Yes: its list has {', '.join(same)}."
+    elif others := _relatives(text, label, names):
+        said = (
+            f"There is no {typed} by that name, but its list has {', '.join(others)}. That is "
+            "another name for it or belongs to the same group."
+        )
+    elif name_ingredient(typed) or is_recognised_avoid_entry(typed):
+        said = f"No: {typed} is not one of the {len(names)} ingredients on its list."
+    else:
+        said = (
+            f'We do not see "{typed}" among the {len(names)} ingredients on its list, but we do '
+            "not know this word. Check the spelling, or look at the pack."
+        )
+    return f"{start}\n{said}\n{PACK_DECIDES}"
+
+
+_CLAUSE = re.compile(r"[,;:]\s|\b(?:but|although|though|while|which|because|so)\b")
+_HAS = re.compile(r"\b(?:contain\w*|includ\w*|has|have|formulated with|made with)\b")
+_DENIES = re.compile(r"\b(?:not|never|none|neither|cannot)\b|n't\b")
+_NONE_OF_IT = re.compile(r"\b(?:no|without|free of|free from)(?: (?:any|added|listed))?\s+$")
+_NOT_LISTED = re.compile(
+    r"^(?:[- ]free\b| (?:is|are|was) (?:not|absent|missing)\b| (?:is|are)n't\b)"
+)
+_UNKNOWN = re.compile(r"\bno (?:information|data|details)\b|\b(?:know|say|tell|confirm|sure)\b")
+_IN_IT = re.compile(
+    r"\bcontain|\binclud|\bingredient|\bin (?:it|this|that|the|these|its)\b|\bhas\b"
+)
+_WORD = re.compile(r"[\w-]*\w")
+_LONGEST_NAME = 3  # words
+
+
+def _named_parts(clause: str) -> list[tuple[int, int, str]]:
+    """Where a clause names an ingredient we know. The shortest name counts."""
+    words = [
+        (m.start(), m.start() + len(m[0].removesuffix("-free")), m[0])
+        for m in _WORD.finditer(clause)
+    ]
+    found: list[tuple[int, int, str]] = []
+    for length in range(1, _LONGEST_NAME + 1):
+        for first in range(len(words) - length + 1):
+            start, end = words[first][0], words[first + length - 1][1]
+            inside = any(start <= a and b <= end for a, b, _ in found)
+            if not inside and name_ingredient(clause[start:end]):
+                found.append((start, end, clause[start:end]))
+    return sorted(found)
+
+
+def unchecked_ingredient(sentence: str, lists: Sequence[Sequence[str] | None]) -> str | None:
+    """The ingredient that a sentence of the AI gives these products, or says they do not have,
+    against their whole lists. A list that is None confirms nothing."""
+    plain = re.sub("[\u2010-\u2015]", "-", sentence).replace("\u2019", "'").casefold()
+    for clause in _CLAUSE.split(plain):
+        for start, end, typed in _named_parts(clause):
+            before, after = clause[:start], clause[end:]
+            verb = _HAS.search(before)
+            if re.search(r"\byour (?:\w+ )?$", before):
+                continue  # a product of the user, not this one
+            if _UNKNOWN.search(clause):
+                if _IN_IT.search(clause):
+                    return typed  # the list can answer it
+                continue
+            denied = (
+                (verb and _DENIES.search(before))
+                or _NONE_OF_IT.search(before)
+                or _NOT_LISTED.search(after)
+            )
+            if not denied and not verb:
+                continue
+            label = _ALSO.get(normalise_name(typed), normalise_name(typed))
+            has = [bool(_same(label, n) or _relatives(typed, label, n)) for n in lists if n]
+            if None in lists or not has or (any(has) if denied else not any(has)):
+                return typed
+    return None

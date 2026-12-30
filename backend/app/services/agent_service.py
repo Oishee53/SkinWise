@@ -8,8 +8,7 @@ from datetime import datetime
 from uuid import UUID
 
 from app.domain.agent_checks import Route, route
-from app.domain.how_to_use import HOW_TO_START
-from app.domain.ingredient_answer import INGREDIENT_START
+from app.domain.routine_rules import Category
 from app.domain.safety_outcome import StoredAssessment
 from app.services.agent_graph import (
     ALLERGY_TEXT,
@@ -24,6 +23,7 @@ from app.services.agent_graph import (
 from app.services.agent_tools import AgentTools
 from app.services.ai_service import AiService
 from app.services.assessment_service import AssessmentService
+from app.services.chat_memory import recall
 from app.services.live_check import LiveCheck
 from app.services.ports import AgentLlm, ChatLine, Repos
 from app.services.reaction_service import ReactionService
@@ -31,7 +31,7 @@ from app.services.refusal import Refused
 from app.services.search_service import SearchService
 
 MAX_MESSAGE = 500
-MAX_EARLIER = 4
+MAX_EARLIER = 8  # the last four questions and their answers
 
 
 class AgentService:
@@ -82,20 +82,18 @@ class AgentService:
             raise Refused(
                 409, "profile_required", "Please fill in your profile first.", "Open your profile."
             )
-        remembered = tuple(
-            line
-            for line in earlier
-            if route(line.text) is Route.AGENT
-            and not line.text.startswith((HOW_TO_START, INGREDIENT_START))
+        memory = recall(
+            earlier[-MAX_EARLIER:],
+            lambda: [p for kind in Category for p in self._repos.products.in_category(kind)],
         )
-        conversation = (*remembered[-MAX_EARLIER:], ChatLine("user", text))
+        conversation = (*memory.lines, ChatLine("user", text))
         searches = SearchService(self._repos, self._ai, self._now, self._live)
         tools = AgentTools(
             self._repos,
             searches,
             user_id,
             assessment,
-            [line.text for line in remembered],
+            memory.shown,
             self._live,
         )
         result = work_on(Work(llm, self._ai, user_id, assessment, conversation, tools, searches))

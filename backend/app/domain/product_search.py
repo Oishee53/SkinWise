@@ -62,19 +62,29 @@ _DETAILS = re.compile(
 )
 
 
-def _key(text: str) -> str:
+def name_key(text: str) -> str:
     """The name without size, SPF, strength, spaces and signs."""
     return normalise_product_name(_DETAILS.sub(" ", text)).replace(" ", "")
 
 
-def names_in(text: str, products: Sequence[Product]) -> list[Product]:
-    """The products a text names. The longest name goes first and is taken out, so "Rice Cream
-    Rich" does not also count as "Rice Cream"."""
-    said = _key(text)
-    found: list[Product] = []
-    for product in sorted(products, key=lambda p: -len(_key(p.display_name))):
-        key = _key(product.display_name)
-        if key and key in said:
-            found.append(product)
-            said = said.replace(key, "|", 1)
+def _named_at(text: str, products: Sequence[Product]) -> list[tuple[int, Product]]:
+    """The products a text names, and where. The longest name goes first and is taken out, so
+    "Rice Cream Rich" does not also count as "Rice Cream"."""
+    said = name_key(text)
+    found: list[tuple[int, Product]] = []
+    for product in sorted(products, key=lambda p: -len(name_key(p.display_name))):
+        key = name_key(product.display_name)
+        if key and (place := said.find(key)) >= 0:
+            found.append((place, product))
+            said = said.replace(key, "|" * len(key), 1)
     return found
+
+
+def names_in(text: str, products: Sequence[Product]) -> list[Product]:
+    """The products a text names, the longest name first."""
+    return [product for _, product in _named_at(text, products)]
+
+
+def names_in_order(text: str, products: Sequence[Product]) -> list[Product]:
+    """The products a text names, in the order of the text."""
+    return [product for _, product in sorted(_named_at(text, products), key=lambda n: n[0])]

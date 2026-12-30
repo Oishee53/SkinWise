@@ -411,6 +411,36 @@ def test_plain_text_without_a_tool_is_checked_like_an_answer(app: FastAPI) -> No
     assert (body["kind"], body["text"], body["searches"]) == ("answer", "Which type?", [])
 
 
+def test_an_emergency_written_as_code_is_not_missed(app: FastAPI) -> None:
+    client, _ = play(app, AgentTurn(None, 'Rest. json {"text": "Rest.", "topic": "emergency"}'))
+    body = ask(client, "something is very wrong with me").json()
+    assert body["kind"] == "safety_question" and "Rest" not in body["text"]
+
+
+@pytest.mark.parametrize(
+    "said", ['Let me look. {"category": "SUNSCREEN"}', 'Rest. {"topic": "emergency", "te']
+)
+def test_code_for_another_tool_or_cut_off_is_not_an_answer(app: FastAPI, said: str) -> None:
+    client, script = play(app, AgentTurn(None, said), answer("Which type?"))
+    assert ask(client).json()["text"] == "Which type?"
+    assert "error" in last_result(script.seen[1])
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        'Two fit you. json { "product_numbers": [1, 2], "text": "More.", "topic": "products" }',
+        '{"product_numbers": [1, 2], "text": "Two fit you."}',
+    ],
+)
+def test_an_answer_written_as_code_shows_its_words_and_cards(app: FastAPI, said: str) -> None:
+    """2026-12-30: the user read the raw data of the AI under the answer."""
+    client, _ = play(app, find(), AgentTurn(None, said))
+    body = ask(client).json()
+    assert (body["kind"], body["text"]) == ("answer", "Two fit you.")
+    assert len(body["searches"][0]["recommendations"]) == 2
+
+
 def test_an_answer_under_a_wrong_tool_name_is_checked_like_an_answer(app: FastAPI) -> None:
     good = call("json", {"text": "A light one.", "product_numbers": [1]})
     client, script = play(app, find(), call("json", {"text": "It cures acne"}), good)

@@ -329,13 +329,13 @@ test("while it works it says so, and a second question has to wait", async () =>
   expect(box.value).toBe("Another one");
 });
 
-test("it sends the last 4 messages back, each cut to what the API takes", async () => {
+test("it sends the last 8 messages back, each cut to what the API takes", async () => {
   const long = "a".repeat(700);
   let turn = 0;
   const fetchMock = showApp({
     "POST /api/agent/ask": () => ({ ...ANSWER, searches: [], text: `${++turn} ${long}` }),
   });
-  for (const question of ["one", "two", "three", "four"]) {
+  for (const question of ["one", "two", "three", "four", "five", "six"]) {
     await ask(question);
     await screen.findByText(new RegExp(`^${turn} a`));
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe(""));
@@ -346,14 +346,18 @@ test("it sends the last 4 messages back, each cut to what the API takes", async 
     earlier: { role: string; text: string }[];
   }[];
   expect(sent[0]).toEqual({ message: "one", earlier: [] });
-  expect(sent[3].message).toBe("four");
-  expect(sent[3].earlier.map((line) => [line.role, line.text.slice(0, 5)])).toEqual([
+  expect(sent[5].message).toBe("six");
+  expect(sent[5].earlier.map((line) => [line.role, line.text.slice(0, 5)])).toEqual([
     ["user", "two"],
     ["assistant", "2 aaa"],
     ["user", "three"],
     ["assistant", "3 aaa"],
+    ["user", "four"],
+    ["assistant", "4 aaa"],
+    ["user", "five"],
+    ["assistant", "5 aaa"],
   ]);
-  for (const line of sent[3].earlier) expect(line.text.length).toBeLessThanOrEqual(600);
+  for (const line of sent[5].earlier) expect(line.text.length).toBeLessThanOrEqual(600);
 });
 
 test("a follow-up can say 'that one': the names of the shown products go back too", async () => {
@@ -368,6 +372,21 @@ test("a follow-up can say 'that one': the names of the shown products go back to
   expect(second.earlier[1].text).toBe(
     "Here is a routine. Shown: COSRX Gentle Gel Cleanser (405 taka).",
   );
+});
+
+test("a long answer never pushes out the names of the shown products", async () => {
+  const fetchMock = showApp({ "POST /api/agent/ask": { ...ANSWER, text: "b".repeat(900) } });
+  await ask("Find a cleanser");
+  await screen.findByText(/^bbb/);
+  await waitFor(() => expect(screen.getByRole("status").textContent).toBe(""));
+  await ask("Does this one have retinol?");
+  await waitFor(() => expect(bodies(fetchMock, "/api/agent/ask")).toHaveLength(2));
+
+  const [, second] = bodies(fetchMock, "/api/agent/ask") as { earlier: { text: string }[] }[];
+  const line = second.earlier[1].text;
+  expect(line.length).toBeLessThanOrEqual(600);
+  expect(line.startsWith("bbb")).toBe(true);
+  expect(line.endsWith(" Shown: COSRX Gentle Gel Cleanser (405 taka).")).toBe(true);
 });
 
 test("an example can be tapped, and leaving the page forgets the chat", async () => {

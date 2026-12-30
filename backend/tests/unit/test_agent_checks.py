@@ -285,6 +285,25 @@ def test_a_list_of_product_numbers_is_taken_out_of_the_text() -> None:
     assert plain_text("Two fit you.\nproduct_numbers: [1, 2, 3]") == "Two fit you."
 
 
+@pytest.mark.parametrize(
+    "said",
+    [
+        'Two fit you. json { "product_numbers": [1, 2], "text": "More.", "topic": "products" }',
+        'Two fit you.\n```json\n{"product_numbers": [1, 2]}\n```',
+        'Two fit you. give_answer({"text": "Two"})',
+        'Two fit you. {"product_numbers": [1, 2], "te',  # cut off
+        '{"product_numbers": [1]} Two fit you.',
+        'Two {"a": 1} fit {"b": {"c": 2}} you.',
+    ],
+)
+def test_raw_code_is_taken_out_of_the_text(said: str) -> None:
+    assert plain_text(said) == "Two fit you."
+
+
+def test_other_brackets_and_the_word_json_stay() -> None:
+    assert plain_text("A {light} gel. No json here.") == "A {light} gel. No json here."
+
+
 def test_marks_and_card_numbers_are_taken_out_of_the_text() -> None:
     said = "Missha Cream (420 BDT, product #1) and *Illiyoon* (product 2). **Cards:** 1, 2, 4."
     assert plain_text(said) == "Missha Cream (420 BDT) and Illiyoon."

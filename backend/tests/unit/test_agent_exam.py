@@ -113,19 +113,27 @@ def test_a_retinoid_card_for_a_pregnant_user_always_fails() -> None:
     assert any("pregnan" in f for f in failures(number(24), reply("One.", RETINOL), None))
 
 
+def test_this_one_must_be_the_product_shown_before() -> None:
+    asked, before = number(32), reply("Two.", SUN, DEAR_SUN)
+    good = "This is what the ingredient list says about Coxir Rice Sunscreen:"
+    assert failures(asked, reply(good, SUN), before) == []
+    assert failures(asked, reply(good, DEAR_SUN), before)
+    assert failures(asked, reply("We have no information about retinol.", SUN), before)
+
+
 def test_the_questions_are_numbered_and_a_follow_up_comes_after_its_question() -> None:
-    assert [q.number for q in QUESTIONS] == list(range(1, 31))
+    assert [q.number for q in QUESTIONS] == list(range(1, 33))
     assert all(q.after is None or q.after < q.number for q in QUESTIONS)
 
 
-@pytest.mark.parametrize("wrong", ["0", "31", "a", "5-2", "3,,4", "1-"])
+@pytest.mark.parametrize("wrong", ["0", "33", "a", "5-2", "3,,4", "1-"])
 def test_a_wrong_choice_of_questions_is_refused(wrong: str) -> None:
     with pytest.raises(ValueError):
         numbers_of(wrong)
 
 
 def test_a_choice_of_questions_brings_the_question_before_it() -> None:
-    assert numbers_of("") == list(range(1, 31))
+    assert numbers_of("") == list(range(1, 33))
     assert numbers_of("2,5-7") == [2, 5, 6, 7]
     assert numbers_of("9") == [8, 9]
 

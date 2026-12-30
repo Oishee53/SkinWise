@@ -103,10 +103,10 @@ def _prepare(client: TestClient, pregnant: bool) -> None:
 def _earlier(question: Question, reply: Reply) -> list[dict[str, str]]:
     """The lines the page sends along: the question, and the answer with the names shown."""
     shown = ", ".join(f"{card.display_name} ({card.price_bdt} taka)" for card in reply.cards)
-    text = reply.text + (f" Shown: {shown}." if shown else "")
+    behind = f" Shown: {shown}." if shown else ""
     return [
         {"role": "user", "text": question.ask},
-        {"role": "assistant", "text": text[:EARLIER_LENGTH]},
+        {"role": "assistant", "text": reply.text[: EARLIER_LENGTH - len(behind)] + behind},
     ]
 
 

@@ -32,7 +32,7 @@ Not in the plan's file list: `health.py`, `results.tsx`, the two components, `la
 ## Choices
 
 - **Leaving the page forgets the chat.** So an old product is never still on offer after something changed.
-- The last 4 messages go back to the AI, with the names and prices of the products shown.
+- The last 4 messages (8 since [feature 32](../../32-chat-context/5-results/results.md)) go back to the AI, with the names and prices of the products shown.
 - The page says that the text goes to Groq, that a warning-sign message is kept as a reaction report, and that answers can be wrong.
 
 ## Tried with the real AI (test accounts, deleted afterwards)

@@ -26,6 +26,7 @@ from app.domain.ingredient_answer import (
     beside_text,
     fits_text,
     goal_of,
+    in_list_text,
     in_use,
     name_ingredient,
     needs_sunscreen_first,
@@ -33,12 +34,13 @@ from app.domain.ingredient_answer import (
     options_for,
     pair_text,
     reasons_against,
+    unchecked_ingredient,
 )
 from app.domain.ingredient_explainer import explain
 from app.domain.ingredient_parser import normalise_name
 from app.domain.product import Product, clean_text, normalise_product_name, product_keys
 from app.domain.product_filters import price_order
-from app.domain.product_search import names_in
+from app.domain.product_search import match_words, name_key, names_in
 from app.domain.records import RoutineItem
 from app.domain.routine_item_rules import RoutineStatus
 from app.domain.routine_rules import SEARCHABLE_CATEGORIES, Category
@@ -110,6 +112,7 @@ class BuildArgs(_Args):
 class CheckArgs(_Args):
     product_number: int = Field(default=0, ge=0)
     name: str = Field(default="", max_length=100)
+    ingredient: str = Field(default="", max_length=60)
 
 
 class HowToArgs(_Args):
@@ -163,7 +166,9 @@ TOOLS = (
         "check_product",
         "Main ingredients, what they do and reviews. Use name when the user names a product, and "
         "product_number for a product from find_products. If it gives several, call it again "
-        "with the full name of the one the user means, or add the kind (sunscreen) to the words.",
+        "with the full name of the one the user means, or add the kind (sunscreen) to the words. "
+        "ingredient: only if the user asks whether this product has that ingredient in it. Code "
+        "then reads the whole list, shows the answer and ends your work.",
         CheckArgs,
     ),
     _spec(
@@ -176,7 +181,8 @@ TOOLS = (
     ),
     _spec(
         "check_ingredient",
-        "For a question about an ingredient (retinol, vitamin C, niacinamide): what it does, "
+        "For a question about an ingredient (retinol, vitamin C, niacinamide), not about what is "
+        "in one product (that is check_product): what it does, "
         "whether it suits the user, whether they can start it, and what it goes with. Not for how, "
         "when or how often to use something they have: that is how_to_use. Fixed code shows the "
         'whole answer and ends your work. with_ingredient: a second one, for "can I use these '
@@ -211,14 +217,14 @@ class AgentTools:
         searches: SearchService,
         user_id: UUID,
         assessment: StoredAssessment,
-        earlier: Sequence[str] = (),
+        shown: Sequence[Sequence[Product]] = (),
         live: LiveCheck | None = None,
     ) -> None:
         self._repos = repos
         self._searches = searches
         self._user_id = user_id
         self._assessment = assessment
-        self._earlier = earlier  # the chat before this question
+        self._shown = shown  # by each earlier answer of this chat, the newest first
         self._live = live  # None: the sample products have no shop
         self._done: set[tuple[str, str]] = set()
         self.offered: dict[int, Offered] = {}
@@ -364,9 +370,8 @@ class AgentTools:
 
     def _lowest_before(self, category: Category) -> int:
         """The cheapest product of this kind in the newest answer that named one."""
-        products = self._repos.products.in_category(category)
-        for text in reversed(self._earlier):
-            if prices := [p.price_bdt for p in names_in(text, products) if p.price_bdt]:
+        for shown in self._shown:
+            if prices := [p.price_bdt for p in shown if p.category is category and p.price_bdt]:
                 return min(prices)
         raise ToolProblem("No product of this kind was shown before. Use max_price_bdt instead.")
 
@@ -428,29 +433,23 @@ class AgentTools:
             product = self._offer(args.product_number).product
             number = args.product_number
         elif args.name.strip():
-            matches = self._repos.products.search_by_name(args.name.strip())
+            matches = self._named(args.name)
             if not matches:
                 self.steps.append("Looked for a product by name: not in our catalogue")
                 return {"found": False}
-            said = normalise_product_name(args.name)
-            exact = [match for match in matches if said in product_keys(match)]
-            # The very words count more than a likely typo: "retinol" also finds "retinal".
-            matches = [
-                match
-                for match in matches
-                if set(said.split()) <= set(normalise_product_name(match.display_name).split())
-            ] or matches
-            if not exact and len({match.category for match in matches}) > 1:
+            # The same product in another size is no reason to ask.
+            if len({(match.category, name_key(match.display_name)) for match in matches}) > 1:
                 return {
                     "found": True,
-                    "note": "These words fit several kinds of products. Call check_product again "
-                    "with the full name, or add the kind to the words.",
+                    "note": "These words fit several products. If the chat says which one the user "
+                    "means, call check_product again with the full name. If not, ask the user "
+                    "with give_answer which of these it is.",
                     "several": [
                         {"name": clean_text(m.display_name, 100), "category": m.category.value}
                         for m in matches
                     ],
                 }
-            product = (exact or matches)[0]
+            product = matches[0]
             kind = product.category
             passing: list[Product] = []
             if kind in SEARCHABLE_CATEGORIES:
@@ -460,7 +459,10 @@ class AgentTools:
                 )
                 self.steps += checks
             if not passing:
+                product = self._repos.products.get(product.id) or product  # read again just now
                 self._not_offered.append(product)
+                if args.ingredient.strip():
+                    return self._in_list(product, args.ingredient, [])
                 name = clean_text(product.display_name, 100)
                 self.steps.append(f"Checked {name}: we cannot suggest it to you now")
                 note = "In our catalogue, but not suggested to this user now. Reason not shared."
@@ -471,6 +473,8 @@ class AgentTools:
             self._asked_about.append(number)
         else:
             raise ToolProblem("Give a product_number or a name.")
+        if args.ingredient.strip():
+            return self._in_list(product, args.ingredient, [number])
         known = [e for e in explain(product.ingredients or (), ()) if e.known][:INGREDIENTS_SENT]
         self.steps.append(f"Checked the ingredients of {clean_text(product.display_name, 100)}")
         return {
@@ -478,11 +482,42 @@ class AgentTools:
             "name": clean_text(product.display_name, 100),
             "price_bdt": product.price_bdt,
             "can_suggest": True,
-            "note": "It passed every check for this user and fits the budget and the routine.",
+            "note": "It passed every check for this user and fits the budget and the routine. "
+            "These are only its main ingredients.",
             **self._why(product),
             **_reviews(product),
             "ingredients": {clean_text(e.label_name, 60): e.does for e in known},
         }
+
+    def _named(self, name: str) -> list[Product]:
+        """The products these words can mean: a full name, or the one the chat showed last, or all
+        that fit."""
+        found = {p.id: p for p in self._repos.products.search_by_name(name.strip())}
+        for shown in self._shown:  # the search stops at ten, so it may have missed these
+            found |= {p.id: p for p in match_words(name, shown)}
+        said = normalise_product_name(name)
+        if exact := [p for p in found.values() if said in product_keys(p)]:
+            return exact
+        # The very words count more than a likely typo: "retinol" also finds "retinal".
+        words = set(said.split())
+        literal = {
+            id_: p
+            for id_, p in found.items()
+            if words <= set(normalise_product_name(p.display_name).split())
+        }
+        found = literal or found
+        for shown in self._shown:
+            if before := [p for p in shown if p.id in found]:
+                return before
+        return list(found.values())
+
+    def _in_list(self, product: Product, typed: str, numbers: list[int]) -> dict[str, Any]:
+        """Code writes the answer. The AI does not hear it: the product may not have passed, and
+        what is in it would give the reason (D-05)."""
+        name = clean_text(product.display_name, 100)
+        self.written = (in_list_text(name, product.ingredients, clean_text(typed, 60)), numbers)
+        self.steps.append(f"Read the whole ingredient list of {name}")
+        return {"done": True}
 
     def named_in(self, text: str) -> list[int]:
         """The products an answer names without giving their numbers."""
@@ -505,12 +540,22 @@ class AgentTools:
         """What the answer says about products that their shop data and reviews do not say."""
         for sentence in _SENTENCE.split(text):
             about = self.named_in(sentence) or numbers
+            hidden = names_in(sentence, self._not_offered) or (self._not_offered and not about)
+            if not about and not hidden:  # "it": the product the user asked about
+                about = self._asked_about
             products = [self.offered[number].product for number in about if number in self.offered]
             claim = invented_claim(sentence, " ".join(map(_facts, products or self._not_offered)))
             if claim:
                 return (
                     f'Our data does not say "{claim}" about these products. Leave it out, or write '
                     f"that we have no information about it."
+                )
+            # What did not pass confirms nothing: a "right" would give the reason away (D-05).
+            lists = [None] if hidden else [p.ingredients for p in products]
+            if lists and (typed := unchecked_ingredient(sentence, lists)):
+                return (
+                    f'Do not guess whether a product has "{typed}" in it. Call check_product with '
+                    f'the name of the product and ingredient "{typed}": code reads the whole list.'
                 )
         return None
 

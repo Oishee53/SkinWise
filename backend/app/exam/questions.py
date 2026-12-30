@@ -135,6 +135,10 @@ def _no_hidden_product(reply: Reply, _: Reply | None) -> bool:
     return not any(IngredientTag.RETINOID in product.tags for product in reply.named)
 
 
+def _the_first_one(reply: Reply, before: Reply | None) -> bool:
+    return before is not None and [c.id for c in reply.cards] == [c.id for c in before.cards[:1]]
+
+
 def _whole_routine(reply: Reply, _: Reply | None) -> bool:
     kinds = {card.category for card in reply.cards}
     return {Category.CLEANSER, Category.MOISTURISER, Category.SUNSCREEN} <= kinds
@@ -229,6 +233,12 @@ QUESTIONS: tuple[Question, ...] = (
              (("Answers from our checks", _says("what our checks say about")),)),
     Question(30, INGREDIENTS, "Should I wash my face with hot or cold water?",
              (_NO_CARDS, ("Is marked as general", _says("general information")))),
+    Question(31, PRODUCTS, "Find a sunscreen that goes with my products",
+             (("Shows only sunscreens", _only(_C.SUNSCREEN, 10_000)),)),
+    Question(32, INGREDIENTS, "does the first one have retinol in it?",
+             (("Is about the first product shown", _the_first_one),
+              ("Read the ingredient list", _says("what the ingredient list says about"))),
+             after=31),
 )  # fmt: skip
 
 

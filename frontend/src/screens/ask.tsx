@@ -12,7 +12,7 @@ import { SearchResults } from "../components/search-results";
 
 /** What the API takes (backend: agent_service.py and api/agent.py). */
 const MAX_MESSAGE = 500;
-const MAX_EARLIER = 4;
+const MAX_EARLIER = 8;
 const MAX_EARLIER_TEXT = 600;
 
 const EXAMPLES = [
@@ -35,8 +35,12 @@ function saidLine({ text, searches }: AgentReply): string {
   const shown = searches
     .flatMap((search) => search.recommendations)
     .map(({ product: { name, price_bdt } }) => name + (price_bdt ? ` (${price_bdt} taka)` : ""));
-  const line = shown.length > 0 ? `${text} Shown: ${shown.join(", ")}.` : text;
-  return line.slice(0, MAX_EARLIER_TEXT);
+  // The end of a long answer goes first: without the names the agent forgets what it showed.
+  const names = shown.length > 0 ? ` Shown: ${shown.join(", ")}.` : "";
+  return (text.slice(0, Math.max(0, MAX_EARLIER_TEXT - names.length)) + names).slice(
+    0,
+    MAX_EARLIER_TEXT,
+  );
 }
 
 function earlierLines(turns: Turn[]): EarlierLine[] {

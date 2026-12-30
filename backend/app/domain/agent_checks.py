@@ -2,10 +2,12 @@
 it, and whether the agent's answer may be shown. DRAFT word lists, like the reaction keywords.
 """
 
+import json
 import re
 import unicodedata
 from collections.abc import Collection, Sequence
 from enum import StrEnum
+from typing import Any
 
 from app.domain.ai_checks import has_link
 from app.domain.korean_brands import brand_in_name
@@ -188,8 +190,29 @@ _CARD_NUMBER = re.compile(r"(, | ?\()product #?\d+(?=\))", re.IGNORECASE)
 _PRODUCT_NUMBER = re.compile(r"\bproduct (#|no\.? ?|number )?\d+\b(?! ?(ml|g)\b)", re.IGNORECASE)
 
 
+_CODE = re.compile(r'\{\s*"')
+_BEFORE_CODE = re.compile(r"(?:`{3}\s*)?(?:\bjson\b)?\s*(?:(?:functions\.)?give_answer\s*\(?)?\s*$")
+_AFTER_CODE = re.compile(r"^\s*\)?\s*(?:`{3})?")
+
+
+def split_code(text: str) -> tuple[str, dict[str, Any] | None]:
+    """The words, and the first JSON object the AI wrote between them. What cannot be read as
+    JSON was cut off, so the rest of the text goes with it."""
+    first: dict[str, Any] | None = None
+    while start := _CODE.search(text):
+        try:
+            data, end = json.JSONDecoder().raw_decode(text, start.start())
+        except ValueError:
+            data, end = {}, len(text)
+        first = data if first is None else first
+        before = _BEFORE_CODE.sub("", text[: start.start()])
+        text = f"{before} {_AFTER_CODE.sub('', text[end:])}"
+    return text.strip(), first
+
+
 def plain_text(text: str) -> str:
-    """The answer without markdown and without the numbers only the AI knows."""
+    """The answer without markdown, raw code and the numbers only the AI knows."""
+    text, _ = split_code(text)
     text = _CARD_LIST.sub("", _MARKS.sub("", text))
     text = _CARD_NUMBER.sub(lambda m: "" if m[1] == ", " else " (", text).replace(" ()", "")
     return " ".join(text.split())

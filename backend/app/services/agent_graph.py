@@ -15,14 +15,14 @@ import time
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from functools import partial
-from typing import TypedDict
+from typing import Any, TypedDict
 from uuid import UUID
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 
-from app.domain.agent_checks import answer_problem, general_problem, plain_text
+from app.domain.agent_checks import answer_problem, general_problem, plain_text, split_code
 from app.domain.request_words import SimpleRequest, read_request
 from app.domain.safety_outcome import StoredAssessment
 from app.services.agent_tools import (
@@ -55,6 +55,11 @@ SYSTEM = (
     "You are the SkinWise shopping agent for Korean skincare in Bangladesh. Use the tools to work "
     "on the user's request, one tool at a time, then call give_answer. Rules:\n"
     "- If the user names a product, call check_product with that name first.\n"
+    "- An earlier answer ends with Shown: these products are on the user's screen, in this order. "
+    "This one, that one or the first one means one of them: use its full name. If you cannot tell "
+    "which, ask.\n"
+    "- Whether a product has an ingredient in it: call check_product with the product and the "
+    "ingredient.\n"
     "- First decide the topic, in any language. If the user may be in danger now (swelling of the "
     "face, lips or throat, trouble breathing, feeling faint, something in the eye, or only that "
     "something is very wrong with them), call "
@@ -67,8 +72,8 @@ SYSTEM = (
     "no information about that.\n"
     "- How, when, how often or in what order to use products: call how_to_use at once, "
     "also for a product the user already has. Never write instructions yourself.\n"
-    "- Any question about an ingredient (does it suit me, can I start it, what does it do, does "
-    "it go with another): call check_ingredient. Asking this is not a reaction.\n"
+    "- Any other question about an ingredient (does it suit me, can I start it, what does it do, "
+    "does it go with another): call check_ingredient. Asking this is not a reaction.\n"
     "- A general skincare question without products or ingredients: give_answer with topic "
     "general. No brands, no treatment of illness, no product cards.\n"
     "- If the user names a skin concern, pass it as concern. Say which ingredient helps with it, "
@@ -390,7 +395,7 @@ def _as_answer(turn: AgentTurn) -> ToolCall:
     if turn == AgentTurn(None, None):
         return ToolCall("unreadable", ANSWER_TOOL.name, "{}")
     if turn.call is None:
-        return ToolCall("text", ANSWER_TOOL.name, json.dumps({"text": turn.text or ""}))
+        return ToolCall("text", ANSWER_TOOL.name, json.dumps(_written_out(turn.text or "")))
     if turn.call.name not in {tool.name for tool in TOOLS}:
         try:
             parse_args(AnswerArgs, turn.call.arguments)
@@ -398,6 +403,19 @@ def _as_answer(turn: AgentTurn) -> ToolCall:
             return turn.call
         return replace(turn.call, name=ANSWER_TOOL.name)
     return turn.call
+
+
+def _written_out(text: str) -> dict[str, Any]:
+    """An answer without a tool. Sometimes the arguments of give_answer stand in the text: they
+    count, because the topic may be an emergency. Code for another tool, or code that was cut
+    off, is not an answer."""
+    words, code = split_code(text)
+    if code is None:
+        return {"text": words}
+    arguments = {name: code[name] for name in AnswerArgs.model_fields if name in code}
+    if not arguments:
+        return {}
+    return arguments | ({"text": words} if words else {})
 
 
 def _without_ai(

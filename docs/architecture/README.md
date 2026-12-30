@@ -61,6 +61,7 @@ Build in the order A, B, C, D: each needs the one before. The shared design (flo
 - Knowledge base and agent team: [design](28-knowledge-and-agent-team/2-design/01-design.md) and [results](28-knowledge-and-agent-team/5-results/results.md). Built.
 - LangGraph and LangChain: [design](29-langgraph/2-design/01-design.md) and [results](29-langgraph/5-results/results.md). Built.
 - Live shop check and automatic reload: [plan](31-live-shop-check/2-design/01-plan.md). [Slice 1, the reload](31-live-shop-check/5-results/slice-1-reload.md), and [slice 2, the live check on the Ask page](31-live-shop-check/5-results/slice-2-live-check.md), are built. So is [slice 3, the routine and the normal search](31-live-shop-check/5-results/slice-3-routine-and-search.md).
+- The chat remembers what it showed: [plan](32-chat-context/2-design/01-plan.md) and [results](32-chat-context/5-results/results.md). Built.
 - Owner: click through the SkincareBD links once.
 - No medical, supervisor or code review will be done (D-32). The safety rules stay on and stay marked as drafts.
 - Owner: walk the full loop by hand (D-13).
