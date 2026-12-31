@@ -25,6 +25,7 @@ _REASON = {
     "R-PREG-02": "You said you may be pregnant, breastfeeding or trying",
     "R-PREG-03": "You said you may be pregnant, breastfeeding or trying",
     "R-ISO-01": "You said you finished isotretinoin in the last 12 months",
+    "R-ISO-02": "You said you are taking isotretinoin",
     "R-RX-01": "You said you use a prescribed skin product",
     "R-PROC-01": "You said you had a skin procedure in the last 4 weeks",
     "R-COND-01": "You said you have eczema or rosacea",

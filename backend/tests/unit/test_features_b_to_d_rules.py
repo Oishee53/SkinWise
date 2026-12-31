@@ -251,6 +251,61 @@ def test_safety_exclusions_and_the_avoid_list_reject() -> None:
     assert rejection(product(), constraints(avoid_texts=("squalane",))) is Rejection.AVOID_LIST
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Azelaic Acid 20% Cream (AZ20)",
+        "Oat In Gentle Exfoliating Face Cleanser",
+        "BHA Blackhead Clearing Facial Cleanser",
+        "DC Facial Drying Cream Face Sebum Control",
+        "Centella Blemish Cream",
+        "Kojic Acid Vitamin C Facial Cream",
+        "Vita C Dark Spot Care Cream",
+        "Anti-Melasma Cica Cream",
+        "Bakuchiol Plump Bounce Cream",
+        "Tea Tree Acne Foam",
+        "Sugar Scrub Wash",
+    ],
+)
+def test_gentle_only_refuses_a_treatment_sold_as_a_basic(name: str) -> None:
+    gentle = constraints(exclusions=Exclusions(gentle_only=True))
+
+    assert rejection(product(name=name), gentle) is Rejection.SAFETY
+    assert rejection(product(name=name), constraints()) is None
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Haruharu Wonder Black Rice Ceramide Barrier Cream",
+        "Hyaluronic Acid Aqua Gel Cream",
+        "Low pH Cleansing Foam",
+        "AtoBarrier 365 Cream",
+    ],
+)
+def test_gentle_only_keeps_a_plain_product(name: str) -> None:
+    assert (
+        rejection(product(name=name), constraints(exclusions=Exclusions(gentle_only=True))) is None
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "allowed"),
+    [
+        ("Daily Sun Lotion", False),  # no SPF in the name: we cannot tell
+        ("Sun Gel SPF 15", False),
+        ("Sun Gel SPF30 PA++++", True),
+        ("Sun Cream spf 50+", True),
+    ],
+)
+def test_gentle_only_needs_a_sunscreen_that_says_spf_30_or_more(name: str, allowed: bool) -> None:
+    sunscreen = product(name=name, category=Category.SUNSCREEN)
+    gentle = constraints(exclusions=Exclusions(gentle_only=True))
+
+    assert rejection(sunscreen, gentle) is (None if allowed else Rejection.SAFETY)
+    assert rejection(sunscreen, constraints()) is None
+
+
 def test_stock_and_budget_are_not_rechecked_at_start_using() -> None:
     assert rejection(product(in_stock=False), constraints(), check_stock_and_budget=False) is None
 

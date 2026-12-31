@@ -209,7 +209,7 @@ Shop and blog pages. **They are used only to make a rule stricter or to change t
 
 **Suggested rule**
 
-- R-DERM-06: keep "no actives, talk to your prescriber". Consider still allowing a plain moisturiser and sunscreen, since NHS advises sunscreen during treatment.
+- R-DERM-06 and R-ISO-02: done in D-46 (2026-12-31). Taking isotretinoin now gives gentle basics only; with a possible pregnancy it is a stop. NHS [S-10], read again on 2026-12-31: no salicylic acid or benzoyl peroxide, SPF 30 or more, no other acne treatments, never in pregnancy. The gentle cleanser, fragrance-free moisturiser and lip balm come from one clinic page, https://skingp.ie/isotretinoin-skincare.
 - R-ISO-01: record 12 months as a careful default chosen by the project, not as a sourced number.
 - R-RX-01: keep; record as a careful default.
 

@@ -208,8 +208,9 @@ def test_each_dermatologist_sign_alone_gives_see_dermatologist(
     assert result.rule_ids == (rule_id,)
 
 
-def test_taking_isotretinoin_now_gives_see_dermatologist() -> None:
-    result = evaluate(all_no(), health(isotretinoin_now=YES))
+@pytest.mark.parametrize("pregnant", [YES, SKIP])
+def test_isotretinoin_with_a_possible_pregnancy_is_a_stop(pregnant: Answer) -> None:
+    result = evaluate(all_no(), health(isotretinoin_now=YES, pregnant=pregnant))
 
     assert result.outcome is Outcome.SEE_DERMATOLOGIST
     assert result.rule_ids == ("R-DERM-06",)
@@ -217,6 +218,17 @@ def test_taking_isotretinoin_now_gives_see_dermatologist() -> None:
 
 def test_not_taking_isotretinoin_now_passes() -> None:
     assert "R-DERM-06" not in evaluate(all_no(), health(isotretinoin_now=NO)).rule_ids
+
+
+def test_isotretinoin_never_weakens_another_stop() -> None:
+    sign = evaluate(with_yes(WarningSign.DEEP_PAINFUL_SPOTS), health(isotretinoin_now=YES))
+    perioral = evaluate(
+        all_no(),
+        health(isotretinoin_now=YES, conditions=conditions(Condition.PERIORAL_DERMATITIS)),
+    )
+
+    assert (sign.outcome, sign.rule_ids) == (Outcome.SEE_DERMATOLOGIST, ("R-DERM-04",))
+    assert (perioral.outcome, perioral.rule_ids) == (Outcome.SEE_DERMATOLOGIST, ("R-DERM-08",))
 
 
 def test_perioral_dermatitis_gives_see_dermatologist() -> None:
@@ -248,7 +260,7 @@ def test_eczema_and_rosacea_without_perioral_dermatitis_is_not_a_stop() -> None:
 def test_emergency_and_dermatologist_together_give_emergency() -> None:
     answers = with_yes(WarningSign.CHANGED_MOLE, WarningSign.FACE_SWELLING)
 
-    result = evaluate(answers, health(isotretinoin_now=YES))
+    result = evaluate(answers, health(isotretinoin_now=YES, pregnant=YES))
 
     assert result.outcome is Outcome.EMERGENCY
     assert result.rule_ids == ("R-EMG-01", "R-DERM-03", "R-DERM-06")
@@ -294,6 +306,34 @@ def test_the_pregnancy_preference_rule_excludes_nothing() -> None:
     assert effect.excluded_tags == frozenset()
     assert effect.no_targeted_actives is False
     assert effect.prefer_pregnancy_preferred is True
+
+
+@pytest.mark.parametrize("finished", [NO, YES, SKIP])
+def test_taking_isotretinoin_now_means_gentle_products_only(finished: Answer) -> None:
+    result = evaluate(all_no(), health(isotretinoin_now=YES, isotretinoin_finished=finished))
+
+    assert result.outcome is Outcome.PROCEED_WITH_CAUTION
+    # Not R-ISO-01 as well: "you finished it" is wrong for someone who takes it now.
+    assert result.rule_ids == ("R-ISO-02",)
+    assert result.exclusions.excluded_tags == {
+        IngredientTag.EXFOLIATING_ACID,
+        IngredientTag.SALICYLIC_ACID,
+        IngredientTag.RETINOID,
+        IngredientTag.BENZOYL_PEROXIDE,
+        IngredientTag.FRAGRANCE,
+        IngredientTag.DRYING_CLEANSING_AGENT,
+    }
+    assert result.exclusions.no_targeted_actives is True
+    assert result.exclusions.gentle_only is True
+    notes = " ".join(result.exclusions.notes)
+    assert "SPF 30" in notes and "lip balm" in notes and "doctor who prescribed" in notes
+
+
+def test_gentle_only_stays_when_another_caution_is_added() -> None:
+    result = evaluate(all_no(), health(isotretinoin_now=YES, procedure=YES))
+
+    assert result.rule_ids == ("R-ISO-02", "R-PROC-01")
+    assert result.exclusions.gentle_only is True
 
 
 def test_isotretinoin_in_the_last_12_months_excludes_acids_and_retinoids() -> None:
@@ -398,6 +438,6 @@ def test_the_rule_list_is_the_one_in_the_design() -> None:
         "R-EMG-01", "R-EMG-02", "R-EMG-03", "R-EMG-04", "R-EMG-05", "R-EMG-06", "R-EMG-07",
         "R-DERM-01", "R-DERM-02", "R-DERM-03", "R-DERM-04", "R-DERM-05", "R-DERM-06", "R-DERM-08",
         "R-DERM-07",  # feature D: a severe reaction to a product (slice 6b)
-        "R-PREG-01", "R-PREG-02", "R-PREG-03", "R-PREG-04", "R-ISO-01", "R-RX-01", "R-PROC-01",
-        "R-COND-01", "R-COND-02",
+        "R-PREG-01", "R-PREG-02", "R-PREG-03", "R-PREG-04", "R-ISO-01", "R-ISO-02", "R-RX-01",
+        "R-PROC-01", "R-COND-01", "R-COND-02",
     ]  # fmt: skip

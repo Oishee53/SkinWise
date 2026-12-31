@@ -29,8 +29,12 @@ from app.domain.safety_outcome import (
     strongest,
 )
 
-RULES_VERSION = "2026-12-20"
+RULES_VERSION = "2026-12-31"
 
+GENTLE_NOTE = (
+    "Keep it gentle: a cleanser, a moisturiser, a sunscreen with SPF 30 or more and a lip balm. "
+    "Ask the doctor who prescribed isotretinoin before you add anything else."
+)
 PREGNANCY_NOTE = (
     "Ask your doctor before using a new product if you are pregnant, breastfeeding or trying"
 )
@@ -141,9 +145,10 @@ RULES: tuple[Rule, ...] = (
     _stop(
         "R-DERM-06",
         _D,
-        "You are taking isotretinoin. Ask the doctor who prescribed it before you use any new "
-        "skin product.",
-        "Partly: NHS isotretinoin https://www.nhs.uk/medicines/isotretinoin-roaccutane/",
+        "You are taking isotretinoin and may be pregnant, breastfeeding or trying, or you skipped "
+        "that question. Isotretinoin can seriously harm a baby: contact the doctor who prescribed "
+        "it now. If this is not about you, go back and answer the pregnancy question.",
+        "NHS isotretinoin https://www.nhs.uk/medicines/isotretinoin-roaccutane/",
     ),
     _stop(
         "R-DERM-08",
@@ -202,6 +207,30 @@ RULES: tuple[Rule, ...] = (
         "Partly: JAMA Dermatology review https://jamanetwork.com/journals/jamadermatology/"
         "fullarticle/2632046. 12 months is a careful default",
         Exclusions(excluded_tags=frozenset({_T.EXFOLIATING_ACID, _T.SALICYLIC_ACID, _T.RETINOID})),
+    ),
+    _caution(
+        "R-ISO-02",
+        "You are taking isotretinoin, which makes skin dry and easy to irritate: gentle basics "
+        "only.",
+        "NHS isotretinoin https://www.nhs.uk/medicines/isotretinoin-roaccutane/ (no salicylic "
+        "acid, benzoyl peroxide or other acne treatments; SPF 30 or more); SkinGP "
+        "https://skingp.ie/isotretinoin-skincare (one clinic: gentle cleanser and moisturiser, no "
+        "fragrance, acids or retinoids). Drying cleansers: careful default",
+        Exclusions(
+            excluded_tags=frozenset(
+                {
+                    _T.EXFOLIATING_ACID,
+                    _T.SALICYLIC_ACID,
+                    _T.RETINOID,
+                    _T.BENZOYL_PEROXIDE,
+                    _T.FRAGRANCE,
+                    _T.DRYING_CLEANSING_AGENT,
+                }
+            ),
+            no_targeted_actives=True,
+            gentle_only=True,
+            notes=(GENTLE_NOTE,),
+        ),
     ),
     _caution(
         "R-RX-01",
@@ -288,7 +317,9 @@ def _caution_rule_ids(health: HealthAnswers) -> set[str]:
     fired: set[str] = set()
     if _careful(health.pregnant):
         fired |= {"R-PREG-01", "R-PREG-02", "R-PREG-03", "R-PREG-04"}
-    if _careful(health.isotretinoin_finished):
+    if health.isotretinoin_now is Answer.YES:
+        fired.add("R-ISO-02")  # leaves out all that R-ISO-01 does, and more
+    elif _careful(health.isotretinoin_finished):
         fired.add("R-ISO-01")
     if _careful(health.prescription):
         fired.add("R-RX-01")
@@ -351,7 +382,7 @@ def evaluate(
         WARNING_SIGN_RULE[sign] for sign, answer in warning_signs.items() if answer is Answer.YES
     }
     if health is not None:
-        if health.isotretinoin_now is Answer.YES:
+        if health.isotretinoin_now is Answer.YES and _careful(health.pregnant):
             fired.add("R-DERM-06")
         if Condition.PERIORAL_DERMATITIS in health.conditions.selected:
             fired.add("R-DERM-08")

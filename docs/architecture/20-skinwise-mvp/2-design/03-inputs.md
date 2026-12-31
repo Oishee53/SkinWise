@@ -31,7 +31,7 @@ Pre-filled from last time.
 |---|---|---|---|
 | Pregnant, breastfeeding or trying? | yes, no, skip | R-PREG-01 to R-PREG-04 | Same as yes |
 | Using a prescribed skin product? | yes, no, skip | R-RX-01 | Same as yes |
-| Taking isotretinoin now? | yes, no | R-DERM-06 | Not allowed |
+| Taking isotretinoin now? | yes, no | R-ISO-02 (gentle basics only); R-DERM-06, a stop, if the pregnancy answer is yes or skipped (D-46) | Not allowed |
 | Finished isotretinoin in the last 12 months? | yes, no, skip | R-ISO-01 | Same as yes |
 | Skin procedure in the last 4 weeks (peel, laser, injections, waxing)? | yes, no, skip | R-PROC-01 | Same as yes |
 | Known skin condition? | all that apply: eczema, rosacea, perioral dermatitis (rash around the mouth, nose or eyes), other; or none; or skip | Every matching rule applies: R-COND-01, R-COND-02; any perioral choice is a stop (R-DERM-08) | Both caution rules apply; a skip never triggers R-DERM-08 |

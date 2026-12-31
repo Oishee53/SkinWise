@@ -80,6 +80,7 @@ def test_every_ingredient_of_the_knowledge_base_is_found_by_its_own_name() -> No
         (PREGNANT, "pregnant"),
         (replace(HEALTHY, pregnant=Answer.SKIP), "did not answer"),
         (replace(HEALTHY, isotretinoin_finished=Answer.YES), "isotretinoin"),
+        (replace(HEALTHY, isotretinoin_now=Answer.YES), "are taking isotretinoin"),
         (replace(HEALTHY, prescription=Answer.YES), "prescribed"),
         (replace(HEALTHY, procedure=Answer.YES), "procedure"),
         (

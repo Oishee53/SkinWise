@@ -29,3 +29,23 @@ test("all answers no leads to the two buttons", async ({ page }) => {
   // No profile yet: the search asks for it first.
   await expect(page.getByText("Please fill in your profile first.")).toBeVisible();
 });
+
+test("taking isotretinoin goes on with gentle basics, not to the doctor screen", async ({
+  page,
+}) => {
+  await registerAndOpenSafetyForm(page, "isotretinoin");
+  await answerWarningSignsNo(page);
+  await answerHealthNo(page);
+  await page
+    .getByRole("group", { name: "Taking isotretinoin now?" })
+    .getByLabel("Yes", { exact: true })
+    .check();
+
+  await page.getByRole("button", { name: "Check my answers" }).click();
+
+  await expect(page.getByRole("heading", { name: "We will be careful" })).toBeVisible();
+  await expect(page.getByText(/SPF 30 or more and a lip balm/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Please see a doctor" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("button", { name: "Start from scratch" })).toBeVisible();
+});

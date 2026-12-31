@@ -4,6 +4,7 @@ The search, the choose re-check and the start-using re-check all use `rejection`
 exist once.
 """
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -50,7 +51,7 @@ REJECTION_TEXT: dict[Rejection, str] = {
     Rejection.NOT_KOREAN: "It is not from a Korean brand on our reviewed list.",
     Rejection.NO_INGREDIENTS: REGISTERED["R-ING-01"].message,
     Rejection.HYDROQUINONE: REGISTERED["R-HQ-01"].message,
-    Rejection.SAFETY: "Your newest safety answers rule out an ingredient in it.",
+    Rejection.SAFETY: "Your newest safety answers rule it out.",
     Rejection.AVOID_LIST: REGISTERED["R-ALG-01"].message,
     Rejection.EXCLUDED: "You asked us not to show this product again.",
     Rejection.REPORTED: REGISTERED["R-HIST-01"].message,
@@ -60,8 +61,28 @@ REJECTION_TEXT: dict[Rejection, str] = {
 }
 
 
+# Words in a product name that mean a treatment, though the shop files it as a basic. Azelaic
+# acid, for example, is an acne treatment that no safety list holds.
+_TREATMENT = re.compile(
+    r"exfoliat|\bpeel|\bscrub|\b(aha|bha|pha)\b|\bacne\b|blemish|blackhead|azelaic|kojic"
+    r"|\bretin|bakuchiol|\bvita(min)? c\b|dark spot|melasma|\bdrying\b|sebum|oil control",
+    re.IGNORECASE,
+)
+_SPF = re.compile(r"\bspf\s*(\d+)", re.IGNORECASE)
+
+
+def _is_gentle(product: Product) -> bool:
+    """By the name only. A sunscreen that does not state its SPF is not offered."""
+    if _TREATMENT.search(product.name):
+        return False
+    spf = _SPF.search(product.name)
+    return product.category is not Category.SUNSCREEN or (spf is not None and int(spf[1]) >= 30)
+
+
 def excluded_by_safety(product: Product, exclusions: Exclusions) -> bool:
     tags = product.tags
+    if exclusions.gentle_only and not _is_gentle(product):
+        return True
     if tags & exclusions.excluded_tags:
         return True
     if exclusions.no_targeted_actives:

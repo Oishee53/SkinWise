@@ -57,6 +57,8 @@ class Exclusions:
     # No product in the TARGETED category, and none with a retinoid, acid, hydroquinone or
     # benzoyl peroxide ("basics only").
     no_targeted_actives: bool = False
+    # Also no product sold as a treatment, and only sunscreens that state SPF 30 or more.
+    gentle_only: bool = False
     prefer_mineral_sunscreen: bool = False
     prefer_pregnancy_preferred: bool = False
     notes: tuple[str, ...] = ()
@@ -66,6 +68,7 @@ class Exclusions:
         return Exclusions(
             excluded_tags=self.excluded_tags | other.excluded_tags,
             no_targeted_actives=self.no_targeted_actives or other.no_targeted_actives,
+            gentle_only=self.gentle_only or other.gentle_only,
             prefer_mineral_sunscreen=self.prefer_mineral_sunscreen
             or other.prefer_mineral_sunscreen,
             prefer_pregnancy_preferred=(

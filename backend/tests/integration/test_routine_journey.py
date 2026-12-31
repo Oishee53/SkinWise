@@ -233,6 +233,19 @@ def test_pregnancy_answers_remove_retinoids_from_results(app: FastAPI) -> None:
     assert not any("Retin" in name for name in names), names
 
 
+def test_taking_isotretinoin_still_gives_gentle_basics_but_no_treatment(app: FastAPI) -> None:
+    client = ready(app, isotretinoin_now="yes")
+
+    moisturisers = replace_search(client, "MOISTURISER")["recommendations"]
+    sunscreens = replace_search(client, "SUNSCREEN")["recommendations"]
+
+    assert moisturisers and sunscreens
+    assert all("SPF" in rec["product"]["name"] for rec in sunscreens)
+    for rec in (*moisturisers, *sunscreens):
+        assert any("doctor who prescribed isotretinoin" in caution for caution in rec["cautions"])
+    assert replace_search(client, "TARGETED")["recommendations"] == []
+
+
 def test_when_the_ai_is_down_results_follow_the_knowledge_base_with_a_banner(
     app: FastAPI,
 ) -> None:

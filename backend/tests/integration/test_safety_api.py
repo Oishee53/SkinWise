@@ -155,6 +155,22 @@ def test_skipping_isotretinoin_now_is_refused_and_not_saved(app: FastAPI) -> Non
     assert count(app) == 0
 
 
+def test_isotretinoin_now_is_a_stop_when_the_pregnancy_question_is_skipped(app: FastAPI) -> None:
+    body = submit(sign_up(app), answers(isotretinoin_now="yes", pregnant="skip")).json()
+
+    assert body["outcome"] == "SEE_DERMATOLOGIST"
+    assert "pregnancy question" in body["findings"][0]["message"]
+
+
+def test_isotretinoin_now_proceeds_with_gentle_products_only(app: FastAPI) -> None:
+    body = submit(sign_up(app), answers(isotretinoin_now="yes")).json()
+
+    assert body["outcome"] == "PROCEED_WITH_CAUTION"
+    assert [item["rule_id"] for item in body["findings"]] == ["R-ISO-02"]
+    assert body["exclusions"]["no_targeted_actives"] is True
+    assert {"FRAGRANCE", "BENZOYL_PEROXIDE"} <= set(body["exclusions"]["excluded_tags"])
+
+
 def test_a_sign_that_does_not_exist_is_refused(app: FastAPI) -> None:
     body = answers()
     body["warning_signs"]["made_up_sign"] = "no"
