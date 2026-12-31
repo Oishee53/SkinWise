@@ -66,9 +66,7 @@ async function contrastOf(page: Page, selector: string): Promise<number> {
 
 test("the emergency screen is clear and fits a phone", async ({ page }) => {
   await registerAndOpenSafetyForm(page, "layout");
-  await answerWarningSignsNo(page);
-  await answerHealthNo(page);
-  await page.getByRole("group", { name: /Swelling of face, lips/ }).getByLabel("Yes").check();
+  await page.getByRole("checkbox", { name: /Swelling of face, lips/ }).check();
   await page.getByRole("button", { name: "Check my answers" }).click();
 
   const instruction = page.getByText(
@@ -116,7 +114,7 @@ test("the safety form fits a phone and is readable", async ({ page }) => {
   await answerWarningSignsNo(page);
   await answerHealthNo(page);
   await expectNoSidewaysScroll(page);
-  await expect(page.locator('section[aria-label="Warning signs"] input:checked')).toHaveCount(12);
+  await expect(page.locator('section[aria-label="Warning signs"] input:checked')).toHaveCount(1);
 
   const fontSize = await page
     .getByRole("button", { name: "Check my answers" })
@@ -176,17 +174,17 @@ test("on a wide screen the pages are in the top bar and nothing scrolls sideways
 
 test("a chosen answer is easy to tap and visibly different", async ({ page }) => {
   await registerAndOpenSafetyForm(page, "layout-answers");
-  const question = page.getByRole("group", { name: /Swelling of face, lips/ });
-  await question.getByLabel("No", { exact: true }).check();
-  const [yes, no] = await question.locator("label").evaluateAll((labels) =>
+  await page.getByRole("checkbox", { name: "None of these" }).check();
+  const labels = page.locator('section[aria-label="Warning signs"] label');
+  await expect(labels).toHaveCount(13);
+  const signs = await labels.evaluateAll((labels) =>
     labels.map((label) => ({
       height: label.getBoundingClientRect().height,
       border: getComputedStyle(label).borderTopColor,
     })),
   );
-  expect(yes.height).toBeGreaterThanOrEqual(44);
-  expect(no.height).toBeGreaterThanOrEqual(44);
-  expect(no.border).not.toBe(yes.border);
+  for (const sign of signs) expect(sign.height).toBeGreaterThanOrEqual(44);
+  expect(signs[12]?.border).not.toBe(signs[0]?.border);
 });
 
 test("the top bar fits small phones and small laptops", async ({ page }) => {

@@ -623,6 +623,16 @@ label:has(> input:disabled) {
   margin: 0;
 }
 
+/* The warning signs: one on each line, "None of these" set apart. */
+.tick-list > label:has(> input) {
+  display: flex;
+  margin: 0 0 0.5rem;
+}
+
+.tick-list > label:last-child {
+  margin-top: 1rem;
+}
+
 input[type="radio"],
 input[type="checkbox"] {
   flex: none;
@@ -648,17 +658,6 @@ select {
   background: var(--paper);
   border: 1px solid var(--control);
   border-radius: var(--radius-small);
-}
-
-/* How far the user is; stays in view while the questions scroll. */
-.progress {
-  position: sticky;
-  top: var(--bar);
-  z-index: 5;
-  padding: 0.5rem 0 0.75rem;
-  font-size: 0.9rem;
-  font-weight: 600;
-  background: var(--page);
 }
 
 progress {

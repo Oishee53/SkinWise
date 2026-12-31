@@ -190,9 +190,8 @@ async function assess(outcome: string, onProfile: (() => void) | null): Promise<
     },
   });
   render(<SafetyFlow onHaveRoutine={vi.fn()} onScratch={vi.fn()} onProfile={onProfile} />);
-  const signs = within(await screen.findByRole("region", { name: "Warning signs" }));
-  for (const no of signs.getAllByLabelText("No")) fireEvent.click(no);
-  fireEvent.click(screen.getByRole("button", { name: "Check my answers" }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: "None of these" }));
+  fireEvent.click(screen.getByRole("button", { name: "No, nothing new" }));
 }
 
 test("after a pass, a user without a profile is asked to fill it in", async () => {

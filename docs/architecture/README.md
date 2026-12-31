@@ -65,6 +65,7 @@ Build in the order A, B, C, D: each needs the one before. The shared design (flo
 - The whole shop, and answers that say what passed: [plan](33-whole-shop/2-design/01-plan.md) and [results](33-whole-shop/5-results/results.md). Built.
 - Saved chats: [plan](34-saved-chats/2-design/01-plan.md) and [results](34-saved-chats/5-results/results.md). Built.
 - What the user names decides (concerns, kind, ingredient): [results](35-named-concerns/5-results/results.md). Built.
+- The shorter safety check: [results](36-shorter-safety-check/5-results/results.md). Built.
 - Owner: click through the SkincareBD links once.
 - No medical, supervisor or code review will be done (D-32). The safety rules stay on and stay marked as drafts.
 - Owner: walk the full loop by hand (D-13).

@@ -4,7 +4,7 @@ Added after the design review so that no safety behaviour is invented during cod
 
 ## Warning signs (A2)
 
-Required, never pre-filled, cannot be skipped. Each is yes or no.
+Required, never pre-filled, cannot be skipped. Shown as one list to tick, with "None of these" (D-45); each is sent as yes or no.
 
 | Question | Rule |
 |---|---|
@@ -37,7 +37,7 @@ Pre-filled from last time.
 | Known skin condition? | all that apply: eczema, rosacea, perioral dermatitis (rash around the mouth, nose or eyes), other; or none; or skip | Every matching rule applies: R-COND-01, R-COND-02; any perioral choice is a stop (R-DERM-08) | Both caution rules apply; a skip never triggers R-DERM-08 |
 
 - After 30 days the form opens with every section expanded and asks the user to check each answer.
-- "Is there anything new?" opens the same full form.
+- Before that, the last answers are shown in one line: "No, nothing new" sends them again, "Yes, change them" opens the questions (D-45).
 - The flowchart's "marks that stay dark for months" question drives no rule, so version 1 does not ask it.
 
 ## Profile (A1)

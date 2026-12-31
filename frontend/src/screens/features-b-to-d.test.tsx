@@ -6,7 +6,6 @@ import { CheckinScreen } from "./checkin";
 import { ReactionScreen } from "./reaction";
 import { Results } from "./results";
 import { RoutineScreen } from "./routine";
-import { PRODUCT_REACTION_QUESTION, SafetyCheck, WARNING_SIGNS } from "./safety-check";
 
 afterEach(() => {
   cleanup();
@@ -172,21 +171,6 @@ test("a typed message with a warning word asks the safety question before anythi
   expect(await screen.findByText("Do you have any of these right now?")).toBeDefined();
   expect(screen.getByRole("button", { name: "Yes, I have one of these" })).toBeDefined();
   expect(screen.getByRole("button", { name: "No, none of these" })).toBeDefined();
-});
-
-test("after a reaction stop the safety form also asks the product-reaction question", async () => {
-  const fetchMock = stub(() => ({ outcome: "PROCEED" }));
-  const latest = { answered_at: null, older_than_30_days: false, health: null };
-  render(<SafetyCheck latest={latest} askReaction onResult={vi.fn()} onUnavailable={vi.fn()} />);
-
-  for (const sign of WARNING_SIGNS) {
-    fireEvent.click(within(screen.getByRole("group", { name: sign.text })).getByLabelText("No"));
-  }
-  const question = screen.getByRole("group", { name: PRODUCT_REACTION_QUESTION });
-  expect(within(question).queryByLabelText("Skip")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Check my answers" }));
-  expect(screen.getByText("Answer every question before you continue.")).toBeDefined();
-  expect(fetchMock).not.toHaveBeenCalled();
 });
 
 test("results show the AI-down banner, sample label and fixed cautions", async () => {

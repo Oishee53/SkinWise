@@ -111,8 +111,8 @@ Exclusion rules never depend on the C5 explanation table. Their names and synony
 ## How the safety questions work
 
 - The full question list, what each answer does and what "skip" does: [03-inputs.md](20-skinwise-mvp/2-design/03-inputs.md).
-- Asked on every visit, pre-filled from last time, with an "is there anything new?" button.
-- **Current warning signs are never pre-filled.** The user answers them fresh each time (D-08).
+- Asked on every visit, pre-filled from last time. A returning user confirms them with "No, nothing new" (D-45).
+- **Current warning signs are never pre-filled.** The user answers them fresh each time (D-08), in one list with "None of these". An untouched list is never a "no".
 - After 30 days the user is asked to go through every question again (answers pre-filled).
 - Skipping a question gives the careful result (D-09). Warning signs cannot be skipped.
 - After a stop from a reaction or a check-in, the form also asks the R-DERM-07 question, until a "proceed" is saved.

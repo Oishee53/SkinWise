@@ -141,10 +141,11 @@ export async function getLatestAnswers(): Promise<LatestAnswers> {
 }
 
 /** Sends the answers to the rules. Any failure here must be shown as "cannot check safety".
+ * `health` may be missing only with a warning sign: the server refuses it otherwise.
  * `productReaction` is the R-DERM-07 answer, sent only when the form asked it. */
 export async function assess(
   warningSigns: Record<string, Answer>,
-  health: HealthAnswers,
+  health: HealthAnswers | null,
   productReaction: Answer | null = null,
 ): Promise<AssessmentResult> {
   const body: Record<string, unknown> = { warning_signs: warningSigns, health };

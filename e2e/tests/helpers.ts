@@ -15,12 +15,9 @@ export async function registerAndOpenSafetyForm(page: Page, name: string): Promi
   return email;
 }
 
-/** Answers every warning sign "No". */
+/** Says that none of the warning signs is there. */
 export async function answerWarningSignsNo(page: Page): Promise<void> {
-  const section = page.locator('section[aria-label="Warning signs"]');
-  const answers = section.getByLabel("No", { exact: true });
-  await expect(answers).toHaveCount(12); // waits until the form has loaded
-  for (const answer of await answers.all()) await answer.check();
+  await page.getByRole("checkbox", { name: "None of these" }).check();
 }
 
 /** Answers the five yes/no health questions "No" and the condition question "None". */
@@ -57,13 +54,14 @@ export async function saveProfile(page: Page): Promise<void> {
 export async function passSafetyCheck(page: Page): Promise<void> {
   await answerWarningSignsNo(page);
   const health = page.locator('section[aria-label="Your health answers"]');
-  // An open <details> has open="", so only a missing attribute (null) means closed.
-  if ((await health.locator("details").getAttribute("open")) === null) {
-    await health.getByText("Your health answers").click();
+  const nothingNew = page.getByRole("button", { name: "No, nothing new" });
+  if (await nothingNew.isVisible()) {
+    await nothingNew.click();
+  } else {
+    const checked = await health.locator('input[type="radio"]:checked').count();
+    if (checked < 6) await answerHealthNo(page);
+    await page.getByRole("button", { name: "Check my answers" }).click();
   }
-  const checked = await health.locator('input[type="radio"]:checked').count();
-  if (checked < 6) await answerHealthNo(page);
-  await page.getByRole("button", { name: "Check my answers" }).click();
   await expect(page.getByRole("button", { name: "I have a routine" })).toBeVisible();
 }
 

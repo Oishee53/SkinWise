@@ -6,9 +6,7 @@ test("J3: a mole that changed sends the user to a dermatologist, with no product
   page,
 }) => {
   await registerAndOpenSafetyForm(page, "j3");
-  await answerWarningSignsNo(page);
-  await answerHealthNo(page);
-  await page.getByRole("group", { name: /A mole that changed/ }).getByLabel("Yes").check();
+  await page.getByRole("checkbox", { name: /A mole that changed/ }).check();
 
   await page.getByRole("button", { name: "Check my answers" }).click();
 

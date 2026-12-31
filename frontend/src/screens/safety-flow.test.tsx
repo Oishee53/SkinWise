@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { SafetyFlow } from "./safety-flow";
@@ -62,12 +62,9 @@ function stubApi(assessment: () => Promise<Response>, latest = EARLIER) {
 }
 
 async function answerAndSubmit(yes?: string): Promise<void> {
-  await screen.findByRole("button", { name: "Check my answers" });
-  for (const sign of WARNING_SIGNS) {
-    const answer = sign.text === yes ? "Yes" : "No";
-    fireEvent.click(within(screen.getByRole("group", { name: sign.text })).getByLabelText(answer));
-  }
-  fireEvent.click(screen.getByRole("button", { name: "Check my answers" }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: yes ?? "None of these" }));
+  const button = yes ? "Check my answers" : "No, nothing new";
+  fireEvent.click(screen.getByRole("button", { name: button }));
 }
 
 function expectNoPhoneNumber(): void {
@@ -94,12 +91,10 @@ test("after an emergency the only way back is to answer the questions again, wit
 
   fireEvent.click(screen.getByRole("button", { name: "Answer the questions again" }));
 
-  const form = await screen.findByRole("button", { name: "Check my answers" });
-  expect(form).toBeDefined();
-  for (const sign of WARNING_SIGNS) {
-    const radios = within(screen.getByRole("group", { name: sign.text })).getAllByRole("radio");
-    expect(radios.every((radio) => !(radio as HTMLInputElement).checked)).toBe(true);
-  }
+  await screen.findByRole("checkbox", { name: "None of these" });
+  const boxes = screen.getAllByRole("checkbox") as HTMLInputElement[];
+  expect(boxes).toHaveLength(WARNING_SIGNS.length + 1);
+  expect(boxes.every((box) => !box.checked)).toBe(true);
 });
 
 test("an emergency still shows when it could not be saved, and says so", async () => {
@@ -122,9 +117,7 @@ test("a dermatologist result shows the reason, what to bring and that it is not 
   stubApi(() => Promise.resolve(Response.json(body)));
   render(<SafetyFlow onHaveRoutine={onHaveRoutine} onScratch={onScratch} />);
 
-  await answerAndSubmit(
-    "A mole that changed, bleeds or is crusty, or a new mark that has not gone after a few weeks?",
-  );
+  await answerAndSubmit(WARNING_SIGNS[9].text);
 
   expect(await screen.findByText("A mole that has changed needs a doctor's check.")).toBeDefined();
   expect(screen.getByText("A list of the products you use")).toBeDefined();
@@ -216,7 +209,7 @@ test("the fail-closed screen lets the user try again", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 
-  expect(await screen.findByRole("button", { name: "Check my answers" })).toBeDefined();
+  expect(await screen.findByRole("checkbox", { name: "None of these" })).toBeDefined();
 });
 
 test("when the earlier answers cannot be loaded the fail-closed text is shown", async () => {

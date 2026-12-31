@@ -1,16 +1,14 @@
 import { expect, test } from "@playwright/test";
 
-import { answerHealthNo, answerWarningSignsNo, registerAndOpenSafetyForm } from "./helpers";
+import { registerAndOpenSafetyForm } from "./helpers";
 
 test("J2: swelling of the lips shows the hospital instruction and ends the journey", async ({
   page,
 }) => {
   await registerAndOpenSafetyForm(page, "j2");
-  await answerWarningSignsNo(page);
-  await answerHealthNo(page);
+  // No health question first: the sign alone is enough.
   await page
-    .getByRole("group", { name: /Swelling of face, lips, mouth, tongue or throat/ })
-    .getByLabel("Yes")
+    .getByRole("checkbox", { name: /Swelling of face, lips, mouth, tongue or throat/ })
     .check();
 
   await page.getByRole("button", { name: "Check my answers" }).click();
